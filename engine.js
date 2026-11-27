@@ -436,6 +436,7 @@
     const p = $('panel');
     p.innerHTML = '';
     p.dataset.toggle = '';
+    p.park = null;
     const h = document.createElement('div');
     h.style.whiteSpace = 'pre-line';
     h.textContent = title;
@@ -639,17 +640,56 @@
     render();
   }
   // Chọn một món trong túi đồ để trình ra. Trả về id món đã chọn.
+  // Bảng câu đố đóng tạm được: người chơi đi tìm manh mối rồi mở lại bằng phím X
+  let parked = null;   // hàm mở lại bảng đang chờ
+  function showParked(on) {
+    let b = $('parked');
+    if (!b) {
+      b = document.createElement('button');
+      b.id = 'parked';
+      b.textContent = '📜 Câu đố đang chờ  ·  bấm X để trả lời';
+      b.onclick = () => { b.blur(); reopen(); };
+      $('wrap').appendChild(b);
+    }
+    b.style.display = on ? 'block' : 'none';
+  }
+  function reopen() { if (parked && !busy() && !monster && !menuMode) parked(); }
+  function parkable(canPark, build) {
+    return new Promise((resolve, reject) => {
+      const done = v => { closePanel(); resolve(v); };
+      const show = () => {
+        if (parked) { parked = null; waiting = null; objBase = ''; objective(''); showParked(false); }
+        const p = build(done);
+        if (!canPark) return;
+        const park = () => {
+          closePanel();
+          parked = show;
+          // Đang đi tìm mà bị bắt thì vẫn GAME OVER như thường
+          waiting = { ids: [], resolve() {}, reject: err => { parked = null; showParked(false); reject(err); } };
+          targets = [];
+          objBase = 'Xem lại manh mối. Bấm X để quay lại câu đố.';
+          refreshObjective();
+          showParked(true);
+        };
+        p.park = park;
+        const b = addButton(p, '✖ Đóng lại để đi tìm thêm manh mối (Esc)', park);
+        b.className = 'tool park';
+      };
+      show();
+    });
+  }
   function present(title, hint) {
-    return new Promise(resolve => {
+    return parkable(true, resolve => {
       const p = openPanel(title);
       const list = [...clueList(), ...invList()];
       if (!list.length) { const d = document.createElement('div'); d.textContent = '(Chưa có chứng cứ hay đồ vật nào)'; p.appendChild(d); }
       list.forEach((id, i) => {
         const [ic, nm, ds] = Story.ITEMS[id];
-        addButton(p, `${i + 1}. ${ic} ${nm} — ${ds}`, () => { closePanel(); resolve(id); });
+        addButton(p, `${i + 1}. ${ic} ${nm} — ${ds}`, () => resolve(id));
       });
-      addButton(p, '✖ Chưa có món cần trình (đi tìm, ghép đồ hoặc lấy từ rương rồi quay lại)', () => { closePanel(); resolve(null); });
+      addButton(p, '✖ Chưa có món cần trình (đi tìm, ghép đồ hoặc lấy từ rương rồi quay lại)', () => resolve(null));
       addTools(p, hint);
+      return p;
     });
   }
 
@@ -661,30 +701,32 @@
   }
 
   function choose(title, options, hint) {
-    return new Promise(resolve => {
+    return parkable(!!hint, resolve => {   // lựa chọn cốt truyện (không có gợi ý) thì phải trả lời ngay
       const p = openPanel(title);
-      options.forEach((o, i) => addButton(p, `${i + 1}. ${o}`, () => { closePanel(); resolve(i); }));
+      options.forEach((o, i) => addButton(p, `${i + 1}. ${o}`, () => resolve(i)));
       if (hint) addTools(p, hint);
+      return p;
     });
   }
 
   function code(title, hint) {
-    return new Promise(resolve => {
+    return parkable(true, resolve => {
       const p = openPanel(title);
       const input = document.createElement('input');
       input.maxLength = 8; input.autocomplete = 'off';
       p.appendChild(input);
-      const done = () => { closePanel(); resolve(input.value.trim()); };
-      input.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') done(); };
+      const done = () => resolve(input.value.trim());
+      input.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') done(); if (e.key === 'Escape' && p.park) p.park(); };
       addButton(p, 'Xác nhận', done);
       addTools(p, hint);
-      input.focus();
+      setTimeout(() => input.focus(), 0);
+      return p;
     });
   }
 
   // Bấm lần lượt theo thứ tự muốn xếp
   function order(title, items, hint) {
-    return new Promise(resolve => {
+    return parkable(!!hint, resolve => {
       const p = openPanel(title), picked = [];
       const out = document.createElement('div');
       out.textContent = 'Đã xếp: (trống)';
@@ -692,19 +734,20 @@
       const buttons = items.map((label, i) => addButton(p, label, () => {
         picked.push(i); buttons[i].disabled = true;
         out.textContent = 'Đã xếp: ' + picked.map(k => items[k].split('.')[0]).join(' → ');
-        if (picked.length === items.length) setTimeout(() => { closePanel(); resolve(picked); }, 400);
+        if (picked.length === items.length) { p.park = null; setTimeout(() => resolve(picked), 400); p.querySelector('.park')?.remove(); }
       }));
       addButton(p, '↺ Xếp lại', () => {
         picked.length = 0; buttons.forEach(b => { b.disabled = false; });
         out.textContent = 'Đã xếp: (trống)';
       });
       addTools(p, hint);
+      return p;
     });
   }
 
   // Phản xạ có giới hạn thời gian; trả về -1 nếu không bấm gì
   function rhythm(heading, beats, hint) {
-    return new Promise(resolve => {
+    return parkable(true, resolve => {
       const p = openPanel(heading);
       const show = mk('div', 'beats', '○ '.repeat(beats.length).trim()), typed_ = mk('div', 'muted', 'Bấm "Nghe" rồi gõ lại đúng thứ tự.');
       p.append(show, typed_);
@@ -725,12 +768,13 @@
         if (beats[at] !== c) { at = 0; SOUNDS.bad(); typed_.textContent = 'Sai nhịp. Nghe lại rồi gõ từ đầu.'; return; }
         at++;
         typed_.textContent = `Đúng ${at}/${beats.length}`;
-        if (at === beats.length) { closePanel(); SOUNDS.ok(); resolve(); }
+        if (at === beats.length) { SOUNDS.ok(); resolve(); }
       };
       addButton(p, '🔊 Nghe', play);
       addButton(p, '▲ Gõ cao', () => tap('C'));
       addButton(p, '▼ Gõ trầm', () => tap('T'));
       if (hint) p.appendChild(mk('div', 'muted', hint));
+      return p;
     });
   }
   function react(title, options, ms) {
@@ -843,7 +887,7 @@
     ['CÁC ĐÊM', '• Câu chuyện đi lần lượt qua 7 đêm. Không giới hạn thời gian, cứ thong thả khám phá.\n• Bị bắt, bị phát hiện hay chọn sai là GAME OVER: tải lại điểm lưu gần nhất. Mọi thứ nhặt được sau lần lưu đó sẽ mất, nên hãy lưu thường xuyên.\n• Mỗi đêm có một đồ vật trong lớp nằm sai chỗ. Hãy xem nó trước tiên.\n• Các trang sổ 2 đến 6 nằm đâu đó trong các màn, không có dấu chỉ đường. Hãy đi khắp nơi.'],
     ['ĐIỀU KHIỂN', [['Mũi tên / W A S D', 'Di chuyển (hoặc bấm chuột vào ô bên cạnh)'], ['Giữ Shift', 'Chạy nhanh (tốn thể lực, gây tiếng động)'],
       ['E / Space', 'Đứng cạnh bàn, tủ, kệ hoặc người rồi bấm: xem, nhặt đồ, nói chuyện, trốn'], ['F', 'Chiếu đèn pin'], ['R', 'Ném lon rỗng để dụ quái'], ['Q', 'Dùng thuốc hồi máu'],
-      ['N', 'Mở sổ tay manh mối'], ['I', 'Mở túi đồ, ghép đồ'], ['Giữ C', 'Khóa hướng nhìn để đi lùi'], ['M / Tab', 'Mở / đóng bản đồ trường'], ['V', 'Bật / tắt âm thanh'], ['Esc', 'Tạm dừng, cài đặt'], ['1 – 9', 'Chọn nhanh đáp án']]],
+      ['N', 'Mở sổ tay manh mối'], ['I', 'Mở túi đồ, ghép đồ'], ['Giữ C', 'Khóa hướng nhìn để đi lùi'], ['M / Tab', 'Mở / đóng bản đồ trường'], ['V', 'Bật / tắt âm thanh'], ['X', 'Mở lại câu đố đã đóng'], ['Esc', 'Đóng bảng câu đố / tạm dừng, cài đặt'], ['1 – 9', 'Chọn nhanh đáp án']]],
     ['TÚI ĐỒ, LÒNG TIN, LƯU GAME', '• Một số manh mối là vật phẩm, được cho vào túi đồ (phím I): bản tin thời tiết, tròng kính, sổ giao dịch, chìa khóa...\n• Khi đối chất, bạn phải TRÌNH đúng vật phẩm. Đúng ngay lần đầu: lòng tin +1. Đưa sai: lòng tin -1.\n• Có vật phẩm dùng để mở khu vực mới, ví dụ chìa khóa hầm.\n• Lòng tin là tài nguyên quan trọng: đủ lòng tin thì nhân chứng mới chịu đưa bằng chứng.\n• Máy tính đặt trong các phòng là điểm lưu (bấm E). Bị bắt hay hết giờ sẽ chơi lại từ điểm lưu gần nhất.'],
     ['LƯU GAME, BẪY, XẾP HẠNG', '• Mỗi lần lưu ở máy tính tốn 1 đĩa lưu 💾. Đầu mỗi đêm game tự lưu miễn phí. Tìm thêm đĩa rơi quanh trường.\n• Có những lựa chọn chết người. Hãy đọc kỹ sổ tay và các lời đồn trước khi quyết định.\n• Có 8 tài liệu sưu tầm rải rác, kể thêm về vụ việc năm 2010.\n• Hết game được xếp hạng S, A, B, C theo số lần chết, số lần lưu, tài liệu tìm được và thời gian chơi.\n• Phá đảo một lần sẽ mở New Game+ (giữ trang sổ và tài liệu) và chế độ Ác mộng.'],
     ['BẢN ĐỒ TRƯỜNG, BẠN ĐỒNG HÀNH', '• Cả trường là một bản đồ lớn: sân trước, vườn, sân sau, hành lang, lớp học, thư viện, nhà vệ sinh, nhà xe, phòng y tế. Cứ đi khắp nơi để tìm manh mối.\n• Radar ở góc dưới phải chỉ hướng mục tiêu. Bấm M hoặc Tab (hoặc bấm vào radar) để mở toàn bộ bản đồ: chấm trắng là bạn, ô vàng là mục tiêu, ô đỏ là cửa khóa.\n• Mũi tên vàng ở mép màn hình chỉ hướng tới mục tiêu.\n• Cửa khóa cần đúng vật phẩm trong túi (bấm E cạnh cửa).\n• Quái chỉ ở một số khu. Chạy sang khu khác khi nó không còn thấy bạn thì nó bỏ đi.\n• Bạn đồng hành đi theo sau và cảnh báo khi quái tới gần. Nếu quái chạm vào họ, họ bị kéo đi mất, và bạn sẽ không đạt được kết thật.'],
@@ -855,7 +899,7 @@
     ['TÚI ĐỒ, RƯƠNG, GHÉP ĐỒ', '• Túi chỉ đựng đồ vật cầm được, dùng được, ghép được (chìa khóa, thẻ, điện thoại...), tối đa 6 món. Khi đầy, món mới được gửi vào rương.\n• Giấy tờ, ảnh chụp, lời khai là manh mối, nằm trong HỒ SƠ CHỨNG CỨ, không chiếm chỗ trong túi.\n• Đồ dùng xong (như thẻ thư viện) tự bỏ đi.\n• Máy tính vừa là điểm lưu vừa là chỗ mở rương: cất bớt đồ, lấy đồ cần dùng.\n• Trong túi đồ (I), bấm "Ghép" ở hai món để ghép, ví dụ hai nửa tấm ảnh, điện thoại với sạc dự phòng.'],
     ['CÂU ĐỐ MÔI TRƯỜNG, PHÒNG BÍ MẬT', '• Cầu dao: đọc tờ giấy cạnh tủ điện rồi gạt đúng thứ tự.\n• Thùng gỗ: đi vào thùng để đẩy nó lên tấm sàn lõm. Kẹt thì dùng "cần đặt lại thùng".\n• Tìm đủ 7 manh mối phụ rồi tới kệ sách lạ trong thư viện sẽ mở được phòng bí mật: có quà, cộng điểm xếp hạng và thêm đoạn kết.'],
     ['SỔ TAY', '• Bấm N: thẻ 🎯 Nhiệm vụ cho biết việc phải làm ngay lúc này và đúng những manh mối cần dùng.\n• Ở các thẻ khác, manh mối đang cần có nhãn 🎯 và đứng đầu, manh mối cũ được làm mờ.'],
-    ['ĐIỀU TRA', '• Đi tới chỗ có dấu ! màu vàng để tiếp tục câu chuyện.\n• Trước mỗi câu đố, hãy xem hết các đồ vật được đánh dấu. Manh mối tự ghi vào sổ tay.\n• Bảng câu đố có nút 📓 Sổ tay và 💡 Gợi ý. Trả lời sai được thử lại.'],
+    ['ĐIỀU TRA', '• Đi tới chỗ có dấu ! màu vàng để tiếp tục câu chuyện.\n• Trước mỗi câu đố, hãy xem hết các đồ vật được đánh dấu. Manh mối tự ghi vào sổ tay.\n• Bảng câu đố đóng lại được (nút ✖ hoặc Esc) để đi tìm thêm manh mối, bấm X để mở lại. Đang đi tìm mà bị bắt vẫn GAME OVER.\n• Bảng câu đố có nút 📓 Sổ tay và 💡 Gợi ý. Trả lời sai được thử lại.'],
     ['SINH TỒN', '• Ở các màn đêm, Kẻ Điểm Danh đi tuần. Lại gần hoặc chạy gây tiếng động, nó sẽ lao tới.\n• Bị chạm vào mất 35 máu. Hết máu thì chơi lại từ đầu chương.\n• Trốn: đứng cạnh tủ, bàn hoặc kệ sách rồi bấm E.\n• Đèn pin (F) làm nó choáng, tốn 25 pin. Nhặt 🔋 để sạc pin, nhặt 💊 để có thuốc.'],
     ['KẾT THÚC', 'Có 4 kết thúc, trong đó có một kết bí mật. Lựa chọn khi nói chuyện làm tăng hoặc giảm Lòng tin. Kết thật cần đủ 7 trang sổ, đủ bằng chứng và trả lời đúng buổi điểm danh cuối cùng.'],
   ];
@@ -1951,7 +1995,9 @@
     // Bảng đang mở bằng phím nào thì bấm lại phím đó (hoặc Esc) để đóng
     const open = $('panel').style.display === 'block' && $('panel').dataset.toggle;
     if (open && (e.code === open || e.code === 'Escape' || (open === 'Tab' && e.code === 'KeyM'))) { e.preventDefault(); if (!e.repeat) closePanel(); return; }
+    if (e.code === 'Escape' && $('panel').style.display === 'block' && $('panel').park) { e.preventDefault(); if (!e.repeat) $('panel').park(); return; }
     if (e.code === 'Escape') { if (!busy() && !menuMode) pauseMenu(); return; }
+    if (e.code === 'KeyX' && !e.repeat) { reopen(); return; }
     if (e.code === 'KeyN' && !busy() && !monster && hero === 'huy') { showNotebook(); return; }
     if (e.code === 'KeyI' && !busy() && !monster && hero === 'huy') { showInventory(); return; }
     if ((e.code === 'Tab' || e.code === 'KeyM') && $('screen').style.display !== 'flex') { e.preventDefault(); if (!busy() && !monster && !menuMode && hero === 'huy') showSchoolMap(); return; }

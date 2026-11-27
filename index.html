@@ -107,6 +107,7 @@
   .choices { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
   .choice { font-size: 14px; padding: 5px 10px; }
   .choice.on { background: #8a2b2b; border-color: #ffb347; }
+  #parked { position: absolute; left: 50%; bottom: 52px; transform: translateX(-50%); display: none; width: auto; margin: 0; z-index: 3; padding: 6px 16px; font-size: 14px; white-space: nowrap; background: #2a1a0cf0; border: 1px solid #ffb347; border-radius: 99px; color: #ffe3a0; cursor: pointer; }
   #scare { position: absolute; inset: 0; width: 100%; height: 100%; display: none; image-rendering: pixelated; z-index: 10; }
   @keyframes blink { 50% { opacity: 0; } }
   @keyframes flicker { 0%, 92%, 100% { opacity: 1; } 93% { opacity: .3; } 95% { opacity: .9; } 96% { opacity: .2; } }
