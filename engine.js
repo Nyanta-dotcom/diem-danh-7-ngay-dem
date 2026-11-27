@@ -2329,7 +2329,7 @@
         }
         move(DIRS[code_]);
       }
-      if (!running) stamina = Math.min(100, stamina + .35);
+      if (!running) stamina = Math.min(100, stamina + Math.min(dt, 100) * (code_ ? .005 : .009));   // đang đi: 5/giây, đứng yên: 9/giây
       if (exhausted && stamina >= 30 && !shiftDown) exhausted = false;
       monsterStep(now);
       stalkerStep(now);
