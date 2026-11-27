@@ -42,6 +42,21 @@ const Campus = (() => {
     [19, 36, 20, 36],   // thư viện - lớp học (cửa hẹp)
     [39, 36, 40, 37],   // lớp học - phòng y tế
     [58, 25, 58, 26],   // nhà xe - phòng y tế
+    [37, 6, 40, 7],     // lối tắt sân trước - sân sau (cài then)
+    [14, 12, 15, 13],   // lối tắt vườn - nhà vệ sinh (cài then)
+  ];
+  // Lối tắt: cửa chỉ rút then được từ một phía
+  const SHORTCUTS = [
+    { id: 'sc1', cells: [[39, 6], [39, 7]], from: x => x >= 40 },
+    { id: 'sc2', cells: [[14, 13], [15, 13]], from: (x, y) => y <= 12 },
+  ];
+  // Chữ ẩn: [khu, x, y, nội dung] — chỉ hiện dưới đèn pin
+  const HIDDEN = [
+    ['classroom', 17, 3, '"Đừng tin người giữ chìa."'],
+    ['hall', 2, 7, '"Đêm 14, có người không về."'],
+    ['vesinh', 14, 7, '"Hầm C. Cửa thứ hai."'],
+    ['library', 2, 10, '"Thầy ấy không về quê."'],
+    ['nhaxe', 17, 6, '"Nghe tiếng gõ thì đừng bỏ đi."'],
   ];
   // Hai cửa vào thư viện (dùng khi thư viện bị khóa)
   const GATES = { library: [[12, 23], [19, 36]] };
@@ -139,6 +154,11 @@ const Campus = (() => {
       }
     }
     const taken = new Set(ents.map(e => e.x + ',' + e.y));
+    // Lối đi và hai bước trước mỗi cửa phải để trống, không đặt gì chắn ở đó
+    const clear = new Set();
+    if (inCampus) for (const [x1, y1, x2, y2] of PATHS)
+      for (let y = y1 - 2; y <= y2 + 2; y++) for (let x = x1 - 2; x <= x2 + 2; x++)
+        if (Math.max(x1 - x, 0, x - x2) + Math.max(y1 - y, 0, y - y2) <= 2) clear.add(x + ',' + y);
     for (const e of ents) {
       const prefs = e.id !== 'odd' && !e.lock && prefsFor(e);
       if (!prefs) continue;
@@ -166,8 +186,28 @@ const Campus = (() => {
         e.x = best.x; e.y = best.y; e.on = best.ch;
       } else e.stand = true;
     }
+    // Người, máy tính, đồ trang trí còn nằm trên sàn trước cửa thì dời sang chỗ trống gần nhất
+    for (const e of ents) {
+      if (e.on || e.flat || e.lock || e.push || e.fixed || e.id === 'odd' || !clear.has(e.x + ',' + e.y)) continue;
+      let best = null;
+      for (const k of reach) {
+        const [x, y] = k.split(',').map(Number);
+        if (clear.has(k) || taken.has(k) || zoneAt(x, y) !== zoneAt(e.x, e.y)) continue;
+        // Ưu tiên ô sát tường hoặc đồ đạc để không đứng giữa lối đi
+        const around = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => g[y + dy] && g[y + dy][x + dx]);
+        const walls = around.filter(c => c !== '.').length;
+        if (walls > 2) continue;
+        const score = Math.abs(x - e.x) + Math.abs(y - e.y) + (walls ? 0 : 3);
+        if (!best || score < best.score) best = { x, y, score };
+      }
+      if (best) {
+        taken.delete(e.x + ',' + e.y);
+        taken.add(best.x + ',' + best.y);
+        e.x = best.x; e.y = best.y;
+      }
+    }
     return ents;
   }
 
-  return { ZONES, GARDEN, PATHS, GATES, W, H, grid, zoneAt, AMBIENT, SIDE_TOTAL, ambient, placeItems };
+  return { SHORTCUTS, HIDDEN, ZONES, GARDEN, PATHS, GATES, W, H, grid, zoneAt, AMBIENT, SIDE_TOTAL, ambient, placeItems };
 })();

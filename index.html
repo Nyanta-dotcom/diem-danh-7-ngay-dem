@@ -78,6 +78,13 @@
   .kicker { color: #b88a5a; letter-spacing: 4px; font-size: 13px; }
   #screen.menu h1 { font-size: 58px; margin: 4px 0; }
   .sub { color: #a89a8a; margin-bottom: 26px; font-style: italic; }
+  .gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; width: min(760px, 100%); margin-bottom: 12px; }
+  .gallery figure { margin: 0; background: #0e0a12ee; border: 1px solid #3a2a3a; border-top: 3px solid #8a2b2b; padding: 6px; text-align: center; }
+  .gallery .portrait { width: 100%; aspect-ratio: 1; background-color: #1a1420; background-repeat: no-repeat; image-rendering: pixelated; display: block; }
+  .gallery figcaption { font-size: 13px; color: #f2e8d8; margin-top: 4px; }
+  .backside { margin: 2px 0 6px; padding: 6px 10px; background: #2a1e10; border-left: 3px solid #ffb347; font-size: 14px; color: #ffe3a0; }
+  .beats { font-size: 34px; letter-spacing: 6px; text-align: center; color: #ffb347; margin: 8px 0; }
+  .menu-list button:disabled { opacity: .45; cursor: default; }
   .menu-list { display: flex; flex-direction: column; gap: 6px; width: 320px; max-width: 100%; }
   #screen .menu-list button { width: 100%; text-align: left; font-size: 18px; padding: 10px 18px; background: #160e18d8; border: 1px solid #3a2a3a; border-left: 3px solid #8a2b2b; letter-spacing: 1px; transition: all .15s; }
   #screen .menu-list button:hover, #screen .menu-list button:focus-visible { background: #4a1a24; border-left-color: #ffb347; padding-left: 26px; outline: none; }
