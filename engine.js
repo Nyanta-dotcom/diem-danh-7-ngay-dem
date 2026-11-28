@@ -490,7 +490,7 @@
   }
   function addButton(parent, label, onClick) {
     const b = document.createElement('button');
-    b.textContent = label; b.onclick = onClick;
+    b.textContent = label; b.onclick = onClick; b.type = 'button';
     parent.appendChild(b);
     return b;
   }
@@ -1353,23 +1353,74 @@
     setMood('title');
     return new Promise(resolve => {
       const done = v => { closeScreen(); menuMode = false; $('hud').style.display = ''; resolve(v); };
+      // Một mục menu: biểu tượng, tên, dòng mô tả nhỏ
+      const item = (nav, icon, label, desc, fn, main) => {
+        const b = addButton(nav, '', fn);
+        b.className = 'mi' + (main ? ' main' : '');
+        const tx = mk('span', 'tx', label);
+        if (desc) tx.append(mk('small', '', desc));
+        b.append(mk('span', 'ic', icon), tx);
+        return b;
+      };
       const show = () => page(s => {
-        s.append(mk('div', 'kicker', 'TRINH THÁM · KINH DỊ · SINH TỒN'), mk('h1', '', 'BẢY ĐÊM'),
-          mk('div', 'sub', 'Sông Hàn · 21:30 đến 23:17. Đêm nào cũng mưa. Đêm nào cũng có người vắng mặt.'));
+        const logo = mk('h1', 'logo', 'BẢY ĐÊM');
+        logo.dataset.text = 'BẢY ĐÊM';
+        for (const [left, delay] of [[38, 0], [128, 1.7], [262, .8], [372, 2.6]]) {
+          const d = mk('span', 'drip');
+          d.style.left = left + 'px'; d.style.animationDelay = delay + 's';
+          logo.append(d);
+        }
+        const sub = mk('div', 'sub');
+        sub.append(mk('b', '', 'Sông Hàn, 14/11. '), document.createTextNode('Đêm nào cũng mưa. Đêm nào cũng có một người vắng mặt, và Kẻ Điểm Danh chưa gọi xong tên.'));
+        s.append(mk('div', 'kicker', 'TRINH THÁM · KINH DỊ · SINH TỒN'), logo, sub);
+        const resume = saved && (saved.chapter > 0 || saved.stage > 0);
+        if (resume) {
+          const card = mk('div', 'savecard'), bar = mk('div', 'nights');
+          card.append(mk('div', 't', 'BẢN LƯU'), mk('div', 'v', `Đêm ${saved.chapter + 1}${saved.stage ? ` · điểm lưu ${saved.stage}` : ' · đầu đêm'}`));
+          bar.append(document.createTextNode('Đêm'));
+          for (let i = 0; i < 7; i++) bar.append(mk('i', i < saved.chapter ? 'done' : i === saved.chapter ? 'now' : ''));
+          card.append(bar);
+          s.append(card);
+        }
         const nav = mk('nav', 'menu-list');
-        if (saved && (saved.chapter > 0 || saved.stage > 0)) addButton(nav, `▶  Chơi tiếp (Đêm ${saved.chapter + 1}${saved.stage ? ', điểm lưu ' + saved.stage : ''})`, () => done('continue'));
-        addButton(nav, '✚  Chơi mới', () => done('new'));
+        if (resume) item(nav, '▶', 'Chơi tiếp', 'Quay lại đúng chỗ đã lưu', () => done('continue'), true);
+        item(nav, '✚', 'Chơi mới', resume ? 'Bắt đầu lại từ đêm thứ nhất (xóa bản lưu)' : 'Bắt đầu đêm thứ nhất', () => done('new'), !resume);
         const clear = loadClear();
         if (clear.endings && clear.endings.length) {
-          addButton(nav, '↻  New Game+ (giữ trang sổ, tài liệu)', () => done('ngplus'));
-          addButton(nav, '☠  Thử thách: phản diện Ác mộng, không máy tính lưu', () => done('nightmare'));
-          addButton(nav, '🏆  Chọn đêm, phòng ảnh, kết thúc', async () => { const pick = await rewardPage(); if (pick) done(pick); else show(); });
+          item(nav, '↻', 'New Game+', 'Giữ trang sổ và tài liệu đã tìm', () => done('ngplus'));
+          item(nav, '☠', 'Thử thách Ác mộng', 'Phản diện mạnh nhất, không có máy tính lưu', () => done('nightmare'));
+          item(nav, '🏆', 'Chọn đêm, phòng ảnh, kết thúc', '', async () => { const pick = await rewardPage(); if (pick) done(pick); else show(); });
         }
-        addButton(nav, '📖  Hướng dẫn', async () => { await guidePage(); show(); });
-        addButton(nav, '⚙  Cài đặt', async () => { await settingsPage(); show(); });
-        const c = loadClear();
-        const best = c.endings && c.endings.length ? ` · Kết thúc đã mở ${c.endings.length}/4 · Hạng cao nhất ${c.best}` : '';
-        s.append(nav, mk('div', 'foot', `Mọi tình tiết đều là hư cấu · Nên đeo tai nghe${best}`));
+        item(nav, '📖', 'Hướng dẫn', 'Phím bấm, cách trốn, cách giải đố', async () => { await guidePage(); show(); });
+        item(nav, '⚙', 'Cài đặt', 'Độ khó, âm thanh, tốc độ chữ', async () => { await settingsPage(); show(); });
+        // Mũi tên lên xuống để chọn mục, Enter để vào
+        nav.onkeydown = e => {
+          const list = [...nav.querySelectorAll('button')], i = list.indexOf(document.activeElement);
+          const step = e.key === 'ArrowDown' || e.key === 's' ? 1 : e.key === 'ArrowUp' || e.key === 'w' ? -1 : 0;
+          if (!step) return;
+          e.preventDefault(); e.stopPropagation();
+          list[(i + step + list.length) % list.length].focus();
+          SOUNDS.blip();
+        };
+        const c = loadClear(), foot = mk('div', 'foot');
+        foot.append(mk('span', '', 'Mọi tình tiết đều là hư cấu'), mk('span', '', '🎧 Nên đeo tai nghe'));
+        const keys = mk('span');
+        keys.append(mk('kbd', '', '↑↓'), document.createTextNode(' chọn  '), mk('kbd', '', 'Enter'), document.createTextNode(' vào'));
+        foot.append(keys);
+        if (c.endings && c.endings.length) foot.append(mk('span', '', `Kết thúc ${c.endings.length}/4 · Hạng cao nhất ${c.best}`));
+        s.append(nav, foot);
+        // Sổ điểm danh 2010: dòng cuối bị đóng dấu VẮNG
+        const roll = mk('div', 'roll');
+        roll.append(mk('div', 'h', 'SỔ ĐIỂM DANH · 14/11/2010'));
+        for (const [name, mark] of [['Đinh Phùng Duy Huy', 'có'], ['Trương Đình Nhiên', '?'], ['Võ Xuân Phú', 'có'], ['Nguyễn Thành Long', '?'], ['Phạm Trọng Nghĩa', '']]) {
+          const row = mk('div', mark ? '' : 'miss');
+          row.append(mk('span', '', name), mk('span', '', mark || '...'));
+          roll.append(row);
+        }
+        const stamp = mk('span', 'stamp', 'VẮNG');
+        roll.append(stamp);
+        setTimeout(() => { if (stamp.isConnected) { stamp.classList.add('on'); SOUNDS.knock(1); } }, 1300);
+        s.append(roll);
       }, 'page menu');
       show();
     });

@@ -83,10 +83,54 @@
   #bar { height: 6px; background: #c33; margin-top: 8px; }
   /* Menu, hướng dẫn, cài đặt */
   #screen.page { background: radial-gradient(circle at 50% 35%, #1c0a10e6, #040205f7 75%); justify-content: flex-start; padding-top: 28px; }
-  #screen.menu { background: linear-gradient(90deg, #040205f5 0%, #040205d8 42%, #04020530 100%); align-items: flex-start; justify-content: center; text-align: left; padding: 24px 24px 24px 64px; }
-  .menu .foot { margin-top: 12px; }
+  #screen.menu { background: radial-gradient(ellipse at 78% 45%, #00000000 0%, #04020566 45%, #040205ee 100%), linear-gradient(90deg, #040205fa 0%, #040205e0 38%, #0402054d 70%, #04020599 100%);
+    align-items: flex-start; justify-content: center; text-align: left; padding: 24px 24px 24px 60px; overflow: hidden; }
+  /* Mưa xiên và chớp */
+  #screen.menu::before { content: ""; position: absolute; inset: -40px; pointer-events: none; opacity: .32;
+    background: repeating-linear-gradient(105deg, transparent 0 22px, #9ab4e055 22px 23px, transparent 23px 47px); animation: rain .55s linear infinite; }
+  #screen.menu::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: #dce6ff; opacity: 0; animation: bolt 9s infinite; }
+  @keyframes rain { to { transform: translate(-14px, 46px); } }
+  @keyframes bolt { 0%, 88%, 92%, 100% { opacity: 0; } 89% { opacity: .22; } 90% { opacity: .04; } 91% { opacity: .16; } }
+  #screen.menu > * { position: relative; z-index: 1; }
+  .menu .kicker { color: #c89a6a; letter-spacing: 6px; font-size: 12px; font-weight: 700; }
+  .menu .kicker::before { content: ""; display: inline-block; width: 28px; height: 1px; background: #8a2b2b; vertical-align: middle; margin-right: 10px; }
+  /* Tên game: chữ đỏ, máu nhỏ giọt, thỉnh thoảng nhòe */
+  .logo { position: relative; margin: 0; padding: 14px 6px 4px 0; font: 900 76px/1.05 "Times New Roman", serif; letter-spacing: 10px; color: #c8141c;
+    background: linear-gradient(#ff4a4a, #a8080e 55%, #4a0004); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+    filter: drop-shadow(0 0 16px #ff1a2a70) drop-shadow(3px 3px 0 #000); animation: flicker 6s infinite; }
+  .logo::after { content: attr(data-text); position: absolute; left: 3px; top: 14px; color: #ff2a2a; -webkit-text-fill-color: #ff2a2a50; clip-path: inset(0 0 100% 0); animation: glitch 7s infinite; }
+  @keyframes glitch { 0%, 93%, 100% { clip-path: inset(0 0 100% 0); transform: none; } 94% { clip-path: inset(20% 0 55% 0); transform: translateX(-6px); } 96% { clip-path: inset(60% 0 12% 0); transform: translateX(5px); } }
+  .drip { position: absolute; top: 84px; width: 4px; border-radius: 0 0 3px 3px; background: linear-gradient(#a8080e, #5a0006); animation: drip 4.5s ease-in infinite; }
+  @keyframes drip { 0% { height: 0; opacity: 1; } 70% { height: 26px; opacity: 1; } 100% { height: 34px; opacity: 0; } }
+  .menu .sub { color: #b8a898; margin: 6px 0 16px; font: italic 17px/1.5 "Times New Roman", serif; max-width: 430px; }
+  .menu .sub b { color: #e8c8a8; font-style: normal; }
+  /* Thẻ bản lưu */
+  .savecard { width: 440px; margin-bottom: 10px; padding: 10px 14px; background: #1a0c10e6; border: 1px solid #5a2028; border-left: 3px solid #ffb347; border-radius: 4px; }
+  .savecard .t { font-size: 11px; letter-spacing: 3px; color: #ffb347; font-weight: 700; }
+  .savecard .v { font-size: 15px; color: #f2e8d8; margin: 2px 0 6px; }
+  .nights { display: flex; gap: 6px; align-items: center; font-size: 11px; color: #887a76; }
+  .nights i { width: 22px; height: 6px; border-radius: 3px; background: #3a2a30; }
+  .nights i.done { background: #8a2b2b; }
+  .nights i.now { background: #ffb347; box-shadow: 0 0 8px #ffb347; }
+  /* Mục menu: biểu tượng, chữ, dòng mô tả */
+  #screen .menu-list button.mi { display: flex; align-items: center; gap: 12px; padding: 7px 14px; }
+  .mi .ic { width: 26px; text-align: center; font-size: 18px; flex: none; }
+  .mi .tx { display: flex; flex-direction: column; }
+  .mi .tx small { font-size: 12px; color: #9a8a86; letter-spacing: 0; }
+  #screen .menu-list button.mi.main { background: #5a1018e6; border-color: #8a2b2b; border-left-color: #ffb347; font-size: 18px; font-weight: 700; }
+  #screen .menu-list button.mi.main small { color: #f0c8b8; }
+  #screen .menu-list button.mi:focus-visible .ic, #screen .menu-list button.mi:hover .ic { animation: thump .8s infinite; }
+  .menu .foot { margin-top: 14px; display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+  .menu .foot kbd { font: 700 11px Consolas, monospace; color: #ffe3a0; border: 1px solid #6a5a7a; border-bottom-width: 2px; border-radius: 3px; padding: 0 5px; }
+  /* Sổ điểm danh ở góc phải */
+  .roll { position: absolute !important; right: 46px; bottom: 40px; width: 230px; padding: 12px 16px 14px; transform: rotate(3deg); z-index: 1;
+    background: linear-gradient(#e8dcc0, #cfbf98); color: #2a2018; font: 14px/1.6 "Times New Roman", serif; box-shadow: 0 10px 30px #000c; border-radius: 2px; opacity: .93; }
+  .roll .h { font-weight: 700; text-align: center; border-bottom: 1px solid #8a7a5a; margin-bottom: 4px; font-size: 12px; letter-spacing: 1px; }
+  .roll div { display: flex; justify-content: space-between; border-bottom: 1px dotted #a89a7a; }
+  .roll .miss { color: #8a1018; font-weight: 700; }
+  .roll .stamp { position: absolute; right: 8px; bottom: 6px; padding: 0 8px; border: 3px solid #b8101cd0; color: #b8101cd0; font: 900 22px "Times New Roman", serif; letter-spacing: 3px; opacity: 0; transform: rotate(-14deg) scale(1.8); transition: opacity .2s, transform .25s cubic-bezier(.5, 1.8, .6, 1); }
+  .roll .stamp.on { opacity: 1; transform: rotate(-14deg) scale(1); }
   .kicker { color: #b88a5a; letter-spacing: 4px; font-size: 13px; }
-  #screen.menu h1 { font-size: 52px; line-height: 1.15; margin: 2px 0; }
   .sub { color: #a89a8a; margin-bottom: 14px; font-style: italic; }
   .gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; width: min(760px, 100%); margin-bottom: 12px; }
   .gallery figure { margin: 0; background: #0e0a12ee; border: 1px solid #3a2a3a; border-top: 3px solid #8a2b2b; padding: 6px; text-align: center; }
