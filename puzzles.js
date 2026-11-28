@@ -254,6 +254,41 @@ const Puzzles = (() => {
     return null;
   }
 
+  // Đàn organ: nghe một đoạn rồi đàn lại. Phím sáng theo tiếng để tắt âm vẫn chơi được. Trả về chuỗi số phím.
+  const KEYS = ['Đồ', 'Rê', 'Mi', 'Fa', 'Sol', 'La', 'Si'];
+  function organ(host, ui, h) {
+    let typed = [], busy = false;
+    const screen = el('div', 'pz-screen'), bar = el('div', 'pz-row pz-organ');
+    const paint = () => { screen.textContent = ui.notes.map((_, i) => (i < typed.length ? '●' : '○')).join(' '); };
+    const light = i => { keys[i].classList.add('on'); h.note(i); setTimeout(() => keys[i].classList.remove('on'), 330); };
+    const press = i => {
+      if (busy) return;
+      light(i);
+      typed.push(i);
+      paint();
+      if (typed.length < ui.notes.length) return;
+      const text = typed.join('');
+      setTimeout(() => h.submit(text), 380);
+    };
+    const play = () => {
+      if (busy) return;
+      busy = true; typed = []; paint();
+      ui.notes.forEach((n, i) => setTimeout(() => { if (bar.isConnected) light(n); }, i * 520));
+      setTimeout(() => { busy = false; }, ui.notes.length * 520);
+    };
+    const keys = KEYS.map((name, i) => button('pz-pkey', name, `Phím ${name}`, () => press(i)));
+    bar.append(...keys);
+    paint();
+    host.append(screen, bar, row(confirm('🔊 Nghe', play), button('pz-key', '↺ Đàn lại', null, () => { typed = []; paint(); })),
+      el('div', 'pz-tip', 'Bấm phím đàn hoặc gõ 1 - 7'));
+    return e => {
+      const i = '1234567'.indexOf(e.key);
+      if (e.key.length !== 1 || i < 0) return false;
+      if (!e.repeat) press(i);
+      return true;
+    };
+  }
+
   const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
   function build(host, ui, h) {
     host.classList.add('pz');
@@ -269,6 +304,7 @@ const Puzzles = (() => {
       case 'timeline': return slots(host, h.items, ['1', '2', '3', '4'], 'pz-time', 'Trước', '→ Sau', h);
       case 'suspects': return suspects(host, ui, h);
       case 'door': return door(host, h);
+      case 'organ': return organ(host, ui, h);
       default: throw new Error('Không có kiểu câu đố: ' + ui.type);
     }
   }

@@ -198,6 +198,9 @@ const Story = (() => {
     schoolmap: ['🗺', 'Sơ đồ trường', 'Bấm M để xem các phòng, cửa khóa và mục tiêu.', 'clue'],
     libcard: ['💳', 'Thẻ thư viện của Nhiên', 'Quẹt để mở cửa thư viện. Mặt sau: "Kệ ảnh, album 2010".', 'item'],
     coat: ['🧥', 'Áo khoác của Nhiên', 'Còn hơi ấm. Nhiên vừa ở trong kho, còn sống.', 'item'],
+    torchpen: ['🔦', 'Đèn bút mất bóng', 'Thân đèn còn tốt, lắp bóng khác vào được.', 'item'],
+    uvbulb: ['🟣', 'Bóng đèn tím', 'Loại soi tiền giả. Phải có thân đèn mới sáng.', 'item'],
+    uvlamp: ['🔮', 'Đèn soi mực', 'Đứng gần mảng tường loang lổ rồi bấm F.', 'item'],
   };
 
   // Tài liệu sưu tầm (không bắt buộc), kể thêm về vụ năm 2010
@@ -217,6 +220,7 @@ const Story = (() => {
     ['photoL', 'photoR', 'photo', 'Ghép hai nửa tấm ảnh: thầy Phạm Trọng Nghĩa, mã cán bộ GV-0721.'],
     ['huyphone', 'powerbank', 'huyphone_on', 'Cắm sạc dự phòng vào điện thoại nứt. Màn hình sáng lên...'],
     ['brokenkey', 'wire', 'hamkey', 'Nối chìa gãy bằng dây kẽm: được một chiếc chìa tạm.'],
+    ['torchpen', 'uvbulb', 'uvlamp', 'Lắp bóng tím vào thân đèn bút: được đèn soi mực.'],
   ];
   const BAG = 6;
 
@@ -226,6 +230,7 @@ const Story = (() => {
     seats: ['Nhiên', 'Phú', 'Duy Anh', 'Triết', 'Huy'],   // ghế 1 (cửa sổ) → ghế 5 (cửa ra vào)
     photo: '20:15', word: 'THUVIEN', gate: '22:45', borrow: '22:50', books: [5, 3], holder: 'Phát',
     mirrors: ['bac', 'den', 'none'], memo: [3, 2, 0, 1], people: [0, 1, 2, 3], doorway: [0, 1, 2, 3], scratch: [0, 1, 2], latch: 0,
+    desk: 7, tune: [0, 2, 4, 2, 1], locker: [3, 47],   // bàn lệch, bài đàn, [số giường, số phút] của tủ đồ
   };
   const pick = list => list[Math.random() * list.length | 0];
   const mix = list => {
@@ -246,6 +251,9 @@ const Story = (() => {
     mirrors: mix(['bac', 'den', 'none']),
     memo: mix([0, 1, 2, 3]), people: mix([0, 1, 2, 3]), doorway: mix([0, 1, 2, 3]), scratch: mix([0, 1, 2]),
     latch: Math.floor(Math.random() * 4),
+    desk: Math.floor(Math.random() * 60),
+    tune: Array.from({ length: 5 }, () => Math.floor(Math.random() * 7)),
+    locker: [1 + Math.floor(Math.random() * 6), 10 + Math.floor(Math.random() * 50)],
   });
   const codes = () => ({ ...DEFAULT_CODES, ...(st().codes || {}) });
   const WIRE = { sw_r: 'ĐỎ', sw_g: 'XANH', sw_y: 'VÀNG' };
@@ -298,7 +306,7 @@ const Story = (() => {
   };
 
   const newState = () => ({ codes: rollCodes(), trust: 5, evidence: [], inv: [], notes: [], pages: [], docs: [], flags: {}, hp: 100, battery: 50, items: { med: 1, can: 1 },
-    clues: [], loops: 0, saves: 2, savesUsed: 0, deaths: 0, playMs: 0, mode: 'normal', box: [], lost: [] });
+    clues: [], files: [], loops: 0, saves: 2, savesUsed: 0, deaths: 0, playMs: 0, mode: 'normal', box: [], lost: [] });
 
   const person = (id, name, x, y, line, look) => ({ id, name, x, y, line, look });
   const thing = (id, kind, name, x, y, line) => ({ id, kind, name, x, y, line });
@@ -313,6 +321,9 @@ const Story = (() => {
   const disk = (x, y) => ({ id: `disk${x}_${y}`, kind: 'disk', name: 'Đĩa lưu', x, y, pickup: 'disk', flat: true });
   // Điểm lưu: máy tính. Bị bắt hay hết giờ sẽ chơi lại từ điểm lưu gần nhất trong đêm.
   const pc = (night, stage, x, y) => ({ id: `pc${night}_${stage}`, kind: 'pc', name: 'Máy tính (lưu game)', x, y, save: { night, stage } });
+
+  // Nút debug "Giải câu đố đang mở" trả về giá trị này: coi như trả lời đúng
+  const SKIP = '__skip__';
 
   let E;
   const st = () => E.state;
@@ -395,11 +406,15 @@ const Story = (() => {
       const c = left.get(id);
       left.delete(id);
       E.sound('open');
-      remember(`${c.name}: ${c.clue}`);
-      await note(`🔍 ${c.name}\n${c.clue}`);
+      if (c.file) await E.file(c.name, c.clue);
+      else {
+        remember(`${c.name}: ${c.clue}`);
+        await note(`🔍 ${c.name}\n${c.clue}`);
+      }
       if (c.item) give(c.item);
+      if (c.think) await say('Huy', c.think);
     }
-    await note('Đã ghi các manh mối vào sổ tay. Bấm N để xem sổ tay, I để xem túi đồ và hồ sơ chứng cứ.');
+    await note('Đã ghi vào sổ tay. Bấm N để xem manh mối và hồ sơ giấy tờ, I để xem túi đồ.');
   }
 
   // Câu đố chỉ mở khi bấm E đúng chỗ. at = [id vật hoặc người, việc cần làm, vừa bấm E ở đó rồi?]
@@ -419,19 +434,45 @@ const Story = (() => {
     }
     E.sound('ok');
   }
-  const judge = (answer, test) => (answer === null ? null : test(answer));
+  const judge = (answer, test) => (answer === null ? null : answer === SKIP || test(answer));
   // ui: kiểu thao tác (xem puzzles.js); bỏ trống thì là bảng chọn, ô gõ hay danh sách thường
-  const quiz = (at, question, options, correct, hint, ui) =>
-    retry(at, async () => judge(await E.choose(question, options, hint, ui), pick => pick === correct));
-  const typed = (at, question, answer, hint, ui) =>
-    retry(at, async () => judge(await E.code(question, hint, ui), text => text.toUpperCase().replace(/[\s:]/g, '') === answer));
-  const sorted = (at, question, items, answer, hint, ui) =>
-    retry(at, async () => judge(await E.order(question, items, hint, ui), list => list.join() === answer.join()));
+  // Câu Huy tự nói khi vừa giải ra (khóa là phần đầu của câu hỏi)
+  const EUREKA = {
+    'CÂU ĐỐ 1:': 'Ra rồi! Mỗi người một chỗ... và lớp này đúng là còn thiếu một người.',
+    'CÂU ĐỐ 2:': 'Đúng! Hai mốc giờ nằm ở hai nơi khác nhau, ghép lại mới thành chìa khóa.',
+    'CÂU ĐỐ 3:': 'Giải được rồi! Chỗ Nhiên hẹn nằm trong thư viện.',
+    'KHÓA ĐÀN': 'Cạch! Ngăn bàn bật ra. Bài này... Nhiên vẫn hay ngân nga.',
+    'CÂU ĐỐ 4:': 'Người đi rồi, số quay lưng. Tủ này giấu hồ sơ của thầy Nghĩa!',
+    'CÂU ĐỐ 5:': 'Gương lật trái phải. Giờ thật khác hẳn giờ mình nhìn thấy.',
+    'CÂU ĐỐ 7:': 'Xếp đúng thứ tự thì cả đêm đó hiện ra.',
+    'TỦ ĐỒ': 'Một nửa nằm trong sổ, một nửa trên tường. Ghép lại là ra!',
+    'CÂU ĐỐ 8:': 'Chỉ ngần ấy phút... từ lúc ông ta mượn chìa tới lúc Nhiên kêu cứu.',
+    'CÂU ĐỐ 9:': 'Tiền "sách vở" chảy hết vào túi thằng Phát!',
+    'CÂU ĐỐ 10:': 'Chỉ một người cầm chìa thì mới đúng hai câu. Chính là người đó.',
+    'CÂU ĐỐ 12:': 'Then giấu sau tủ sắt! Trang sổ cũ đã chỉ sẵn cho mình.',
+    'CÂU ĐỐ 13:': 'Mở được rồi. Ngày thầy không về... cũng là chìa khóa.',
+  };
+  const eureka = async question => {
+    const key = Object.keys(EUREKA).find(k => question.startsWith(k));
+    if (key) await E.insight(EUREKA[key]);
+  };
+  const quiz = async (at, question, options, correct, hint, ui) => {
+    await retry(at, async () => judge(await E.choose(question, options, hint, ui), pick => pick === correct));
+    await eureka(question);
+  };
+  const typed = async (at, question, answer, hint, ui) => {
+    await retry(at, async () => judge(await E.code(question, hint, ui), text => text.toUpperCase().replace(/[\s:]/g, '') === answer));
+    await eureka(question);
+  };
+  const sorted = async (at, question, items, answer, hint, ui) => {
+    await retry(at, async () => judge(await E.order(question, items, hint, ui), list => list.join() === answer.join()));
+    await eureka(question);
+  };
   // Câu hỏi bắt buộc phải trả lời: đóng bảng thì quay lại chỗ cũ bấm E
   async function ask(at, question, options, hint) {
     for (;;) {
       const pick = await E.choose(question, options, hint);
-      if (pick !== null) return pick;
+      if (pick !== null && pick !== SKIP) return pick;
       await E.waitFor([at[0]], at[1]);
     }
   }
@@ -445,7 +486,7 @@ const Story = (() => {
         await E.waitFor([target], 'Đi tìm, ghép hoặc lấy món cần trình, rồi quay lại đây bấm E');
         continue;
       }
-      if (id === want) {
+      if (id === want || id === SKIP) {
         E.sound('ok');
         if (!wrong && reward) { trust(1); await note('Đưa đúng chứng cứ! (lòng tin +1)'); }
         return;
@@ -461,23 +502,48 @@ const Story = (() => {
   async function trap(question, options, deadly, deathText) {
     E.sound('knock', 3);
     if (await E.choose(question, options) !== deadly) return;
+    if (E.god()) { E.toast('🛠 Bất tử: thoát chết.'); return; }
     await note(deathText);
     E.setDeath(deathText);
     throw new Error('TRAP');
   }
 
   // ---------- Khung chung của mỗi đêm ----------
+  // Mỗi đêm một kiểu "bàn lệch": [hình, Huy nhận ra gì]
+  const ODD_DESKS = [
+    ['desk_rotated', 'Khoan... bàn nào cũng quay lên bảng, chỉ mỗi chiếc này quay ngang. Ai vừa xê nó.'],
+    ['desk_scratch', 'Mặt bàn này có vết cào mới. Mấy bàn khác không có.'],
+    ['desk_wet', 'Chỉ mỗi bàn này đọng nước, mà trần chỗ đó đâu có dột.'],
+    ['desk_chair', 'Có một chiếc ghế đổ kẹt dưới bàn này. Như ai đó đứng bật dậy bỏ chạy.'],
+    ['desk_chalk', 'Có vòng phấn khoanh trên mặt bàn này. Ai đó đánh dấu cho mình thấy.'],
+    ['desk_wet', 'Nước nhỏ từ mặt bàn này xuống, thành một vệt chạy ra cửa.'],
+  ];
+  const PLAIN_DESK = ['Bàn này giống mấy bàn kia.', 'Chỉ là một chiếc bàn cũ.', 'Bàn này nằm đúng chỗ, không có gì lạ.'];
+  async function oddDesk(n) {
+    const [kind, thought] = ODD_DESKS[n - 1];
+    const hunt = E.deskHunt(kind, codes().desk + n * 4);
+    E.mark(hunt.odd);
+    for (;;) {
+      const id = await E.waitFor(hunt.ids, 'Có gì đó trong lớp nằm sai chỗ... Nhìn kỹ từng chiếc bàn.');
+      if (id === hunt.odd) break;
+      E.toast(pick(PLAIN_DESK), 2000);
+    }
+    await E.insight(thought);
+    hunt.ids.forEach(id => E.remove(id));
+    E.update('lech', { veiled: false });
+  }
   async function wake(n, name, lech, ents = []) {
     await E.title(`ĐÊM ${n}`, `${name}\n\n14/11 · trời mưa`);
     E.focus([]);
     E.beep(n);
-    E.setMap('classroom', { at: [16, 9], ents: [lech, ...ents, pc(n, 0, 1, 11)] });
+    E.setMap('classroom', { at: [16, 9], ents: [{ ...lech, veiled: true }, ...ents, pc(n, 0, 1, 11)] });
     E.clock.start(T(21, 30));
     st().hp = 100;
     E.refresh();
     E.toast('☀ BAN NGÀY: đi tìm manh mối. Phản diện chưa thức dậy.', 4500);
     await note('Huy giật mình tỉnh dậy trên ghế số 5. Bảng đen ghi ngày 14/11. Ngoài trời mưa.');
-    await E.waitFor(['lech'], 'Có gì đó trong lớp nằm sai chỗ...');
+    await oddDesk(n);
+    await E.waitFor(['lech'], 'Có thứ vừa lộ ra. Tới xem.');
   }
   // Chơi tiếp từ điểm lưu giữa đêm
   async function resume(n, stage) {
@@ -542,9 +608,9 @@ const Story = (() => {
       await E.waitFor(['phu'], 'Hỏi Phú, bạn thân của Nhiên.');
       await talk([['Phú', 'Nhiên hiền lắm, không gây với ai bao giờ.'], ['Phú', 'Mà chiều nay mày với nó cãi nhau to thế, mày còn hỏi tao?']]);
       await search([
-        { id: 'notice', name: 'Bảng tin hành lang', clue: 'Bản tin thời tiết tối nay: "Trời bắt đầu mưa lúc 21:30."', item: 'weather' },
-        { id: 'guard', name: 'Sổ trực bảo vệ', clue: 'Dòng ghi chép: "22:30 khóa cổng phụ."', item: 'guardlog' },
-        { id: 'groupphoto', name: 'Điện thoại Phú để quên', clue: `Ảnh Triết gửi vào nhóm lớp lúc ${codes().photo}. Sân trường còn khô ráo.`, item: 'groupphoto' },
+        { id: 'notice', name: 'Bảng tin hành lang', clue: 'Bản tin thời tiết tối nay: "Trời bắt đầu mưa lúc 21:30."', item: 'weather', file: true, think: 'Mưa từ 21:30. Ai nói khác là nói dối.' },
+        { id: 'guard', name: 'Sổ trực bảo vệ', clue: 'Dòng ghi chép: "22:30 khóa cổng phụ."', item: 'guardlog', file: true },
+        { id: 'groupphoto', name: 'Điện thoại Phú để quên', clue: `Ảnh Triết gửi vào nhóm lớp lúc ${codes().photo}. Sân trường còn khô ráo.`, item: 'groupphoto', file: true, think: 'Sân còn khô: ảnh này chụp trước cơn mưa. Giờ chụp có thể cần tới.' },
       ], 'Tìm khắp trường manh mối kiểm tra lời Triết');
       E.focus(['Triết:', 'Bảng tin hành lang', 'Sổ trực bảo vệ', 'Điện thoại Phú']);
       await E.waitFor(['triet'], 'Đối chất với Triết.');
@@ -577,6 +643,7 @@ const Story = (() => {
       await sorted(['bangden', 'CÂU ĐỐ 1: tới bảng sơ đồ chỗ ngồi trong lớp, bấm E'], 'CÂU ĐỐ 1: Ngồi đúng chỗ.\nĐặt từng tên vào đúng ghế, từ cửa sổ tới cửa ra vào.',
         ['Triết', 'Huy', 'Nhiên', 'Duy Anh', 'Phú'], seats.map(name => ['Triết', 'Huy', 'Nhiên', 'Duy Anh', 'Phú'].indexOf(name)),
         'Xếp trước những người có chỗ cố định. Người không được nhắc tới sẽ tự lộ ra.', { type: 'seats' });
+      E.openShortcut('sc3', 'Phía phòng y tế có tiếng then bật. Lối tắt từ lớp sang phòng y tế (phòng an toàn) đã mở.');
       await note('Phấn tự viết lên bảng: "Lớp còn thiếu một người. Ký tên: P.T.N"\nBên dưới: "Ngăn bàn mở bằng quãng chờ: từ lúc sân còn khô trong ảnh tới giọt mưa đầu tiên."');
       remember('Bảng đen: "Lớp còn thiếu một người. Ký tên: P.T.N"');
       E.focus(['Bảng tin hành lang', 'Bảng đen', 'Điện thoại Phú']);
@@ -645,7 +712,7 @@ const Story = (() => {
           person('duyanh', 'Duy Anh', 6, 5, 'Tao về đây. Mai còn trực nhật sớm.'),
         ] },
         lop: { map: 'classroom', title: 'Lớp học', ents: [
-          door('d_lop', 'Ra hành lang', 18, 11, 'hanhlang', 2, 6), thing('ngan', 'box', 'Ngăn bàn của Nhiên', 4, 5),
+          door('d_lop', 'Ra hành lang', 18, 11, 'hanhlang', 2, 6), thing('ngan', 'box', 'Ngăn bàn của Nhiên', 4, 5), thing('dan', 'organ', 'Đàn organ cũ', 1, 9),
         ] },
         thuvien: { map: 'library', title: 'Thư viện', ents: [
           door('d_tv', 'Ra hành lang', 12, 11, 'hanhlang', 17, 6),
@@ -679,8 +746,8 @@ const Story = (() => {
       remember('Thành Long nhặt được móc chìa khóa khắc "HẦM C" gần cửa hầm. Ông Vinh nhìn thấy và hỏi chỗ ở của Long.');
 
       await search([
-        { id: 'pagecode', name: 'Trang sổ của Nhiên', clue: `Chỉ có mấy chữ lạ: "${cipher(codes().word)}". Góc giấy ghi: "Đẩy mỗi chữ tiến một bước trong bảng chữ cái."` },
-        { id: 'tip', name: 'Mẩu giấy kẹp trong sổ', clue: 'Nét chữ Nhiên: "Giấu chỗ hẹn thì tao đẩy chữ xong còn lật cả câu, đuôi lên làm đầu."' },
+        { id: 'pagecode', name: 'Trang sổ của Nhiên', clue: `Chỉ có mấy chữ lạ: "${cipher(codes().word)}". Góc giấy ghi: "Đẩy mỗi chữ tiến một bước trong bảng chữ cái."`, file: true, think: 'Chữ bị xoay đi rồi. Chắc còn một mẩu nữa chỉ cách đọc.' },
+        { id: 'tip', name: 'Mẩu giấy kẹp trong sổ', clue: 'Nét chữ Nhiên: "Giấu chỗ hẹn thì tao đẩy chữ xong còn lật cả câu, đuôi lên làm đầu."', file: true, think: 'Hai bước. Giải thì phải đi ngược lại.' },
       ], 'Giấy tờ của Nhiên bay khắp nơi (sân trước, nhà xe)');
       await typed(['pagecode', 'CÂU ĐỐ 3: tới trang sổ của Nhiên ở sân trước, bấm E'], `CÂU ĐỐ 3: Giải "${cipher(codes().word)}". Nhiên hẹn chỗ nào? (xoay từng chữ, không dấu)`, codes().word,
         'Nhiên làm hai bước, ghi ở hai mẩu giấy. Giải mã thì đi ngược lại cả hai.', { type: 'wheels', length: codes().word.length });
@@ -688,12 +755,17 @@ const Story = (() => {
       give('schoolmap');
       await note('🗺 Nhận được sơ đồ trường (phím M).\nTừ giờ các phòng nối với nhau bằng cửa: sân trước → hành lang → lớp học, thư viện.\nĐứng cạnh cửa rồi bấm E để đi qua.');
       await E.waitFor(['ngan'], 'Lấy thẻ thư viện trong ngăn bàn của Nhiên');
+      await say('Huy', 'Ngăn bàn kẹt cứng. Có sợi dây luồn từ ổ khóa sang cây đàn organ cũ ở góc lớp... Đàn đúng bài thì mở?');
+      remember('Ngăn bàn của Nhiên nối dây với cây đàn organ trong lớp: đàn đúng bài mới mở.');
+      await typed(['dan', 'KHÓA ĐÀN: tới cây đàn organ trong lớp, bấm E'], 'KHÓA ĐÀN: Bấm "Nghe", rồi đàn lại đúng đoạn Nhiên đã cài.', codes().tune.join(''),
+        'Nghe bao nhiêu lần cũng được. Nhớ thứ tự phím sáng lên.', { type: 'organ', notes: codes().tune });
+      await E.waitFor(['ngan'], 'Ngăn bàn vừa bật: lấy đồ bên trong');
       give('libcard');
       await note('Trong ngăn bàn có thẻ thư viện của Nhiên. Mặt sau ghi: "Kệ ảnh, album 2010".');
     });
     if (!st().inv.includes('libcard')) give('libcard');
     roomHint(2);
-    await search([{ id: 'anhgv', name: 'Ảnh tập thể giảng viên', clue: `Nửa còn lại của tấm ảnh 2010, kẹp trong album. Có gương mặt thầy Phạm Trọng Nghĩa và phần cuối mã cán bộ: "...${codes().staff.slice(2)}".`, item: 'photoR' }],
+    await search([{ id: 'anhgv', name: 'Ảnh tập thể giảng viên', clue: `Nửa còn lại của tấm ảnh 2010, kẹp trong album. Có gương mặt thầy Phạm Trọng Nghĩa và phần cuối mã cán bộ: "...${codes().staff.slice(2)}".`, item: 'photoR', think: 'Mã bị xé đôi, mình đang giữ nửa kia. Ghép thử trong túi đồ.' }],
       'Tìm nửa còn lại của tấm ảnh trong thư viện (⚠ có Tiếng gõ: đừng chạy)');
     await trap('Tủ sắt bên cạnh rung lên. Giọng Nhiên vọng ra từ bên trong: "Huy ơi... mở cho tao..."',
       ['Mở tủ ra', 'Lùi lại. Nhiên không thể ở đây'], 0,
@@ -764,8 +836,8 @@ const Story = (() => {
       await note('👥 Phúc đi cùng bạn. Đừng để quái chạm vào Phúc.');
       roomHint(3);
       await search([
-        { id: 'lens', name: 'Bồn rửa', clue: 'Dưới bồn có một tròng kính nứt, còn dính mảnh gọng ĐEN.', item: 'lens' },
-        { id: 'clock', name: 'Đồng hồ vỡ', clue: `Đồng hồ treo đối diện đã chết. Nhìn nó QUA GƯƠNG: ${mirrorClock(codes().gate)}.` },
+        { id: 'lens', name: 'Bồn rửa', clue: 'Dưới bồn có một tròng kính nứt, còn dính mảnh gọng ĐEN.', item: 'lens', think: 'Gọng đen... trong lớp ai từng đeo gọng đen?' },
+        { id: 'clock', name: 'Đồng hồ vỡ', clue: `Đồng hồ treo đối diện đã chết. Nhìn nó QUA GƯƠNG: ${mirrorClock(codes().gate)}.`, think: 'Cái mình thấy là hình trong gương. Đừng đọc thẳng.' },
         { id: 'oldcard', name: 'Thẻ sinh viên cũ', clue: 'Ảnh thẻ của Nam: đeo kính GỌNG ĐEN. Cặp kính Nam đang đeo là gọng bạc, mới mua.', item: 'oldcard' },
       ], 'Lục soát nhà vệ sinh dãy C');
     });
@@ -780,6 +852,7 @@ const Story = (() => {
     const looks = { bac: 'Hình Nam đeo kính gọng bạc.', den: 'Hình Nam đeo kính gọng đen.', none: 'Hình Nam không đeo kính.' };
     const MIRRORS = Object.fromEntries(['m1', 'm2', 'm3'].map((id, i) => [id, looks[codes().mirrors[i]]]));
     for (;;) {
+      E.mark('m' + (codes().mirrors.indexOf('den') + 1));
       const id = await E.waitFor(['m1', 'm2', 'm3'], 'CÂU ĐỐ 6: Tìm tấm gương hiện đúng Nam của đêm đó');
       await note(MIRRORS[id]);
       if (await E.choose('Chạm vào tấm gương này?', ['Chạm', 'Xem gương khác']) === 1) continue;
@@ -788,6 +861,7 @@ const Story = (() => {
       await note('Cái bóng cười. Không phải tấm này.');
     }
     E.sound('ok');
+    await E.insight('Đúng tấm này. Chỉ hình đeo gọng đen mới là Nam của đêm đó.');
     await note('Ký ức hiện ra trong gương: ba bóng người trong mưa gần cổng phụ.');
     await note('Gương lại rung lên. Thứ trong đó vẫn chưa chịu đi. Phải có điện lại mới xua được nó.');
     await breakers();
@@ -827,6 +901,7 @@ const Story = (() => {
     await note('Cả trường đang mất điện. Ba cầu dao nằm ở ba nơi: ĐỎ trong nhà vệ sinh, XANH ngoài hành lang, VÀNG ở nhà xe.\nPhải bật đủ cả ba đúng thứ tự thì mới có điện. Tờ giấy dán ở hành lang ghi thứ tự.');
     let step = 0;
     while (step < order.length) {
+      E.mark(order[step]);
       const id = await E.waitFor(['sw_r', 'sw_g', 'sw_y'], `Chạy tới gạt ba cầu dao đúng thứ tự (${step}/3). Đọc tờ giấy ở hành lang.`);
       if (id === order[step]) {
         step++;
@@ -869,17 +944,19 @@ const Story = (() => {
       E.setMap('room', { at: [9, 7], keep: stage !== 2, ents: [person('dung', 'Anh Dũng', 9, 5),
         thing('mem1', 'phone', 'Điện thoại của Anh Dũng', 5, 8),
         { ...thing('mem2', 'paper', 'Biên bản của bảo vệ', 14, 7), zone: 'hall' },
-        { ...thing('mem3', 'bag', 'Áo khoác của Anh Dũng', 4, 4), zone: 'yard' }, { ...thing('sac', 'box', 'Tủ đồ ở hành lang', 4, 5), zone: 'hall' }, ...pg(4, 17, 10), pc(4, 2, 1, 11), ...doc('soyte', 12, 3)] });
+        { ...thing('mem3', 'bag', 'Áo khoác của Anh Dũng', 4, 4), zone: 'yard' }, { ...thing('sac', 'box', 'Tủ đồ ở hành lang', 4, 5), zone: 'hall' },
+        thing('soyta', 'paper', 'Sổ ghi của cô y tá', 14, 5), thing('tuthuoc', 'box', 'Tủ thuốc', 14, 2),
+        { ...thing('denbut', 'torch', 'Cây đèn bút', 6, 7), zone: 'hall' },
+        { ...thing('tuonguv', 'wall', 'Mảng tường loang lổ', 10, 4), zone: 'hall', uv: true }, ...pg(4, 17, 10), pc(4, 2, 1, 11), ...doc('soyte', 12, 3)] });
       roomHint(4);
-      await daytime('n4', 3, 2, [{ zone: 'hall' }, { zone: 'room' }], async () => {
+      await daytime('n4', 3, 2, [{ zone: 'hall' }, { zone: 'yard' }], async () => {
         await search([
           { id: 'mem1', name: 'Điện thoại của Anh Dũng', clue: 'Ảnh chụp lúc 22:05 dưới mưa: Nhiên đang cầm một cuốn sổ bìa xanh.' },
-          { id: 'mem2', name: 'Biên bản của bảo vệ', clue: `Cổng phụ bị mở lúc ${codes().gate} dù đã khóa từ 22:30.` },
+          { id: 'mem2', name: 'Biên bản của bảo vệ', clue: `Cổng phụ bị mở lúc ${codes().gate} dù đã khóa từ 22:30.`, file: true },
           { id: 'mem3', name: 'Áo khoác của Anh Dũng', clue: 'Tay áo rách, dính rêu tường rào. Đồng hồ đeo tay vỡ, dừng lúc 23:30.' },
         ], 'Tìm đồ vật giúp Anh Dũng nhớ lại');
       });
-      await search([{ id: 'sac', name: 'Tủ đồ ở hành lang', clue: 'Ai đó bỏ quên một cục sạc dự phòng trong ngăn tủ.', item: 'powerbank' }],
-        'Chiếc điện thoại nứt đã cạn pin: tìm đồ sạc trong bóng tối');
+      await lockedLocker();
       await E.waitFor(['dung'], 'Giúp Anh Dũng nhớ lại.');
       await sorted(['dung', 'CÂU ĐỐ 7: giúp Anh Dũng nhớ lại', true], 'CÂU ĐỐ 7: Đặt ký ức của Anh Dũng lên dòng thời gian.',
         // 0 gặp Nhiên, 1 nghe khóa cổng, 2 cổng mở, 3 trèo tường
@@ -897,6 +974,41 @@ const Story = (() => {
       await say('Huy', 'Mình đã đến... Vậy chuyện gì xảy ra với mình sau 23:30?');
       await ring('Đầu dây bên kia chỉ có tiếng thở rất yếu.', 'Lần này Huy biết rõ: chính mình từng để máy reo như vậy.');
     }
+  }
+
+  // Tủ đồ khóa ba số: một nửa mật mã trong sổ y tá, nửa kia viết bằng mực ẩn trên tường
+  async function lockedLocker() {
+    const [bed, minute] = codes().locker;
+    E.focus(['Sổ ghi của cô y tá', 'Mực ẩn']);
+    await E.waitFor(['sac'], 'Chiếc điện thoại nứt đã cạn pin: lục tủ đồ ở hành lang');
+    await say('Huy', 'Tủ khóa số, ba bánh. Khe cửa thò ra sợi dây sạc. Người trực chắc phải ghi mật mã ở đâu đó...');
+    const left = new Set(['soyta', 'denbut', 'tuthuoc']);
+    while (left.size) {
+      const id = await E.waitFor([...left], `Tìm mật mã tủ và đồ soi chữ ẩn (${3 - left.size}/3): phòng y tế, hành lang`);
+      left.delete(id);
+      E.sound('open');
+      if (id === 'soyta') {
+        await E.file('Sổ ghi của cô y tá', '"Tủ đồ hành lang tôi đặt số theo ca trực đêm đó: số giường đứng trước, rồi tới số phút lúc em ấy được đưa vào.\nGiờ nhập viện tôi không ghi sổ. Tôi viết lên tường hành lang bằng mực chỉ hiện dưới đèn tím, cho khỏi ai tẩy."');
+        await say('Huy', 'Mực chỉ hiện dưới đèn tím. Mình cần một cái đèn tím.');
+      } else if (id === 'denbut') {
+        give('torchpen');
+        await say('Huy', 'Cây đèn bút này mất bóng. Thân còn tốt, lắp bóng khác vào được.');
+      } else {
+        give('uvbulb');
+        await say('Huy', 'Bóng đèn tím, loại soi tiền giả. Không có thân đèn thì cũng vô dụng.');
+      }
+    }
+    await needItem('uvlamp', 'tuonguv', 'Mảng tường loang lổ như có chữ, mắt thường không đọc được.\nGhép thân đèn bút với bóng tím trong túi đồ (bấm I, chọn "Ghép" ở cả hai).');
+    for (;;) {
+      if (await E.waitFor(['tuonguv', 'uv'], 'Đứng gần mảng tường loang lổ ở hành lang rồi bấm F để soi') === 'uv') break;
+      await say('Huy', 'Đứng đây rồi bấm F để rọi đèn tím lên.');
+    }
+    await E.file('Mực ẩn trên tường', `Nét chữ tím hiện dần:\n"Giường số ${bed}. Đưa vào lúc 23:${minute}."`);
+    discard('uvlamp');
+    await typed(['sac', 'TỦ ĐỒ: tới tủ đồ ở hành lang, bấm E'], 'TỦ ĐỒ: Khóa ba số.', `${bed}${minute}`,
+      'Sổ y tá ghi số nào đứng trước, số nào đứng sau. Giờ thì lấy phút, bỏ giờ.', { type: 'lock', digits: 3 });
+    give('powerbank');
+    await say('Huy', 'Có cục sạc dự phòng. Cắm vào chiếc điện thoại nứt thử xem.');
   }
 
   // Đồ trong hành lang lúc bình thường: [x, y, hình]
@@ -950,7 +1062,7 @@ const Story = (() => {
     };
     const closer = async count => {
       strikes += count;
-      if (strikes >= limit) {
+      if (strikes >= limit && !E.god()) {
         const text = 'Hơi lạnh phả ngay sau gáy. Nó đã đứng sát bên từ lúc nào.';
         await note(text);
         E.setDeath(text);
@@ -966,6 +1078,7 @@ const Story = (() => {
     remember('Hành lang lặp: có gì khác lượt đầu thì quay lại cửa TRÁI, y như cũ thì đi cửa PHẢI.');
     await note('Hành lang lặp vô tận.\nLượt đầu tiên: NHÌN THẬT KỸ mọi thứ rồi đi sang cửa bên phải.');
     show(null);
+    E.mark('fwd');
     await E.waitFor(['fwd'], 'Hành lang lặp: ghi nhớ mọi thứ, rồi đi tiếp cửa PHẢI');
     await note(`Từ giờ:\n• Có gì KHÁC lượt đầu → quay lại cửa bên TRÁI.\n• Y như cũ → đi tiếp cửa bên PHẢI.\nĐúng 5 lượt thì thoát. Sai, hoặc đứng quá ${seconds} giây, thứ ở cuối hành lang sẽ bước lại gần.`);
 
@@ -984,6 +1097,7 @@ const Story = (() => {
         await say('Giọng Nhiên', 'Huy... tao ở bên này, cửa bên phải... mở đi, tao lạnh lắm...');
       }
       let choice;
+      E.mark(odd ? 'back' : 'fwd');
       for (;;) {
         choice = await E.waitFor(['back', 'fwd'], `Hành lang lặp: đúng ${streak}/5 lượt. Khác lượt đầu: cửa TRÁI. Y như cũ: cửa PHẢI.`, { left: seconds, label: 'Nó đang chờ' });
         if (choice !== 'timeout') break;
@@ -1014,12 +1128,12 @@ const Story = (() => {
     if (stage <= 0) {
       await wake(5, 'Sổ nợ', thing('lech', 'paper', 'Sổ trực chìa khóa', 11, 3));
       E.focus(['L.Q.V', 'Đơn nghỉ việc']);
-      await note('Sổ trực chìa khóa của bảo vệ đè lên sổ điểm danh năm 2010. Đêm 14/11 có ba dòng ký mượn chìa:\n• N.V.H — cổng chính — 21:00\n• H.T.S — cổng phụ — 22:20\n• L.Q.V — kho cũ dãy C — ' + codes().borrow);
+      await E.file('Sổ trực chìa khóa', 'Sổ trực chìa khóa của bảo vệ đè lên sổ điểm danh năm 2010. Đêm 14/11 có ba dòng ký mượn chìa:\n• N.V.H — cổng chính — 21:00\n• H.T.S — cổng phụ — 22:20\n• L.Q.V — kho cũ dãy C — ' + codes().borrow);
       give('keylog');
       await present('TRÌNH CHỨNG CỨ: Đối chiếu sổ trực chìa khóa. Món nào trong hồ sơ chứng cứ có cùng chữ ký "L.Q.V"?', 'resign',
         'Một giấy tờ cũ cũng có chữ ký viết tắt. Nếu không thấy trong túi, nhớ tới chiếc rương.', true, 'lech');
       await evidence('Chữ ký L.Q.V mượn chìa kho cũ đêm 14/11');
-      await note('L.Q.V... Lâm Quốc Vinh. Bác Vinh quản lý.');
+      await E.insight('L.Q.V... Lâm Quốc Vinh. Là bác Vinh quản lý!', 'dread');
       await typed(['lech', 'CÂU ĐỐ 8: xem lại sổ trực chìa khóa trên bục, bấm E'], 'CÂU ĐỐ 8: Từ lúc L.Q.V mượn chìa kho tới lúc Nhiên nhắn cầu cứu là bao nhiêu phút?', String(minutes('23:19') - minutes(codes().borrow)),
         'Một mốc ở sổ trực chìa khóa, mốc kia ở chiếc điện thoại đã sạc đêm trước.', { type: 'stopwatch' });
     }
@@ -1043,8 +1157,8 @@ const Story = (() => {
         await E.waitFor(['tdung'], 'Hỏi Thế Dũng về các giao dịch.');
         await talk([['Thế Dũng', 'Chuyển tiền thì có gì phạm pháp?'], ['Thế Dũng', '...Thằng Phát giữ giùm tiền cá độ. Nhiên phát hiện nó ôm luôn tiền của nhiều đứa.']]);
         await search([
-          { id: 'bank', name: 'Sao kê của Thế Dũng', clue: statement.map(line => `• ${line}`).join('\n') },
-          { id: 'pnote', name: 'Mảnh giấy của Nhiên', clue: '"Sách vở gì mà chuyển cho thằng P? Nó có bán đâu. Chỗ nào viết tắt tên nó cũng vậy."' },
+          { id: 'bank', name: 'Sao kê của Thế Dũng', clue: statement.map(line => `• ${line}`).join('\n'), file: true, think: 'Có dòng viết tên đầy đủ, có dòng chỉ viết tắt.' },
+          { id: 'pnote', name: 'Mảnh giấy của Nhiên', clue: '"Sách vở gì mà chuyển cho thằng P? Nó có bán đâu. Chỗ nào viết tắt tên nó cũng vậy."', file: true },
         ], 'Tìm giấy tờ khắp trường (thư viện, lớp học)');
         await E.waitFor(['case'], 'Mở chiếc vali nhỏ của Nhiên.');
         await typed(['case', 'CÂU ĐỐ 9: mở chiếc vali của Nhiên', true], 'CÂU ĐỐ 9: Khóa vali là tổng số TRIỆU đã vào túi "thằng P" dưới danh nghĩa sách vở.', String(codes().books[0] + codes().books[1]),
@@ -1152,7 +1266,7 @@ const Story = (() => {
     E.sound('keys');
     await note('Leng keng... leng keng... Chùm chìa khóa đang đi xuống cầu thang.');
     const act = await E.react('Ổ khóa đang xoay! Nhiên làm gì?', ['Nằm xuống giả ngủ', 'Đập cửa kêu cứu', 'Cầm đinh đứng nấp sau cửa'], 5000);
-    if (act !== 0) {
+    if (act !== 0 && !E.god()) {
       const text = 'Cánh cửa mở. Ánh đèn pin rọi thẳng vào mặt Nhiên. "Còn thức à?"';
       await note(text);
       E.setDeath(text);
@@ -1287,6 +1401,7 @@ const Story = (() => {
       { id: 'wall', name: 'Vết cào trên tường', clue: 'Chữ cào bằng móng tay, còn mới: "Huy ơi".' },
     ], 'Lục soát kho cũ');
     await evidence('Áo khoác của Nhiên (Nhiên vừa ở đây, còn sống)', 'coat');
+    await E.insight('Mười lăm năm nay thầy không hề về quê. Thầy nằm ngay đây.', 'dread');
     await evidence('Hài cốt và kính vỡ của thầy Nghĩa');
     E.sound('keys');
     await note('Tiếng chìa khóa leng keng ngay sau lưng.');
@@ -1325,8 +1440,8 @@ const Story = (() => {
         await search([
           { id: 'keole', name: 'Vệt kéo lê', clue: 'Một vệt dài trên nền xi măng, như ai đó bị kéo lê từ cửa hầm ra tận giữa nhà xe.' },
           { id: 'giay', name: 'Chiếc giày bê bết bùn', clue: 'Một chiếc giày thể thao, dây buộc kiểu Huy hay buộc. Huy nhìn xuống chân mình: vẫn đủ hai chiếc.' },
-          { id: 'chia', name: 'Chìa khóa gãy', clue: 'Một chiếc chìa cũ rơi khỏi chùm chìa của ai đó, khắc chữ "HẦM C". Nó gãy làm đôi.', item: 'brokenkey' },
-          { id: 'kem', name: 'Yên xe máy', clue: 'Một đoạn dây kẽm buộc quanh yên xe. Tháo ra được.', item: 'wire' },
+          { id: 'chia', name: 'Chìa khóa gãy', clue: 'Một chiếc chìa cũ rơi khỏi chùm chìa của ai đó, khắc chữ "HẦM C". Nó gãy làm đôi.', item: 'brokenkey', think: 'Gãy rồi. Có sợi gì cứng buộc lại thì dùng tạm được.' },
+          { id: 'kem', name: 'Yên xe máy', clue: 'Một đoạn dây kẽm buộc quanh yên xe. Tháo ra được.', item: 'wire', think: 'Dây kẽm cứng. Buộc được thứ đã gãy.' },
         ], 'Lần theo vệt nước trong nhà xe');
         remember('Nhà xe: vệt kéo lê từ cửa hầm ra giữa nhà xe, và một chiếc giày giống của Huy.');
       });
@@ -1501,6 +1616,44 @@ const Story = (() => {
     }
   }
 
+  // ---------- Cho nút debug ----------
+  // Những thứ lẽ ra đã có sau mỗi đêm, để nhảy thẳng tới đêm sau mà không kẹt
+  const CARRY = [
+    { clues: ['weather', 'guardlog', 'groupphoto', 'page1'] },
+    { clues: ['schoolmap', 'photo', 'resign'], evidence: ['Đơn nghỉ việc giả của thầy Nghĩa (người nhận ký L.Q.V)'] },
+    { clues: ['lens', 'oldcard'], evidence: ['Lời khai về người thứ ba có chìa mọi cửa'] },
+    { clues: ['huyphone_on'], evidence: ['Điện thoại của Huy'] },
+    { clues: ['keylog', 'ledger', 'video'], flags: { loc: true },
+      evidence: ['Chữ ký L.Q.V mượn chìa kho cũ đêm 14/11', 'Sổ giao dịch: Phát ôm tiền cá độ', 'Balo của Thành Long cạnh cửa hầm', 'Video của Tuấn Hưng'] },
+    { clues: ['coat'], flags: { long: true },
+      evidence: ['Lời khai của Thành Long', 'Áo khoác của Nhiên (Nhiên vừa ở đây, còn sống)', 'Hài cốt và kính vỡ của thầy Nghĩa'] },
+  ];
+  function debugState(night) {
+    const s = newState();
+    for (const had of CARRY.slice(0, night)) {
+      s.clues.push(...had.clues);
+      s.evidence.push(...(had.evidence || []));
+      Object.assign(s.flags, had.flags || {});
+    }
+    s.battery = 100;
+    return s;
+  }
+  // Đáp án của lượt chơi đang mở: [tên đêm, nội dung]
+  function answers(state) {
+    const c = { ...DEFAULT_CODES, ...(state.codes || {}) };
+    const NOTES = ['Đồ', 'Rê', 'Mi', 'Fa', 'Sol', 'La', 'Si'];
+    return [
+      ['Đêm 1', `Ghế (từ cửa sổ): ${c.seats.join(', ')}\nKhóa ngăn bàn: ${digits(minutes('21:30') - minutes(c.photo))}\nĐiểm danh: "Huy" → Có · "Nhiên" → Vắng · tên khác → không bấm`],
+      ['Đêm 2', `Mật thư: ${c.word}\nĐàn (phím): ${c.tune.map(n => n + 1).join(' ')} = ${c.tune.map(n => NOTES[n]).join(' ')}\nTủ hồ sơ: ${[...c.staff].reverse().join('')}`],
+      ['Đêm 3', `Đồng hồ: ${c.gate}\nGương đúng: ${['trái', 'giữa', 'phải'][c.mirrors.indexOf('den')]}\nCầu dao: ${c.order.map(x => WIRE[x]).join(' → ')}`],
+      ['Đêm 4', `Hành lang lặp: có khác → cửa trái, y cũ → cửa phải\nTủ đồ: ${c.locker[0]}${c.locker[1]}\nKý ức: ${[0, 1, 2, 3].map(k => 'ABCD'[c.memo.indexOf(k)]).join(' → ')}`],
+      ['Đêm 5', `Số phút: ${minutes('23:19') - minutes(c.borrow)}\nVali: ${c.books[0] + c.books[1]}\nNgười cầm chìa: ${c.holder}`],
+      ['Đêm 6', `Chữ cào: "Huy ơi"\nCửa kho: tìm then cài sau tủ sắt\nVòng khóa số: ${LATCH[c.latch][1]}`],
+      ['Đêm 7', '"Còn sống. Ở kho cũ dãy C." → "Hung thủ." → "Còn thầy..." → "Có mặt. Em về đây."'],
+      ['Bẫy', 'Không mở tủ · không ngoảnh lại · không đi theo tiếng gọi · nghe khóa xoay thì giả ngủ'],
+    ];
+  }
+
   // Người nói -> ảnh / hình chân dung trong hộp thoại
   const SPEAKERS = {
     'Huy': 'huy', 'Nhiên': 'nhien', 'Nguyên': 'nguyen', 'Duy Anh': 'duyanh', 'Phú': 'phu', 'Triết': 'triet', 'Long': 'long',
@@ -1513,5 +1666,5 @@ const Story = (() => {
 
   const ENDING_TITLES = Object.fromEntries(Object.entries(ENDINGS).map(([n, e]) => [n, e[0]]));
 
-  return { BACKS, ENDING_TITLES, SECRET_LETTER, MAPS, PAGES, ITEMS, DOCS, RECIPES, BAG, newState, run, SPEAKERS };
+  return { SKIP, debugState, answers, BACKS, ENDING_TITLES, SECRET_LETTER, MAPS, PAGES, ITEMS, DOCS, RECIPES, BAG, newState, run, SPEAKERS };
 })();

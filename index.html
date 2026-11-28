@@ -152,6 +152,38 @@
   #panel .pz .pz-spot { position: absolute; padding: 3px; background: #00000030; border: 2px solid transparent; line-height: 0; }
   #panel .pz .pz-spot:hover, #panel .pz .pz-spot.on { border-color: #ffd24a; background: #ffd24a18; }
   .pz-spot0 { left: 14px; bottom: 8px; } .pz-spot1 { left: 94px; bottom: 58px; } .pz-spot2 { right: 94px; bottom: 58px; } .pz-spot3 { right: 14px; bottom: 8px; }
+  .pz-organ { gap: 3px; flex-wrap: nowrap; }
+  #panel .pz .pz-pkey { width: 52px; height: 96px; padding: 0 0 6px; display: flex; align-items: flex-end; justify-content: center; color: #16181c; background: #f0ece0; border: 2px solid #16181c; border-radius: 0 0 6px 6px; }
+  #panel .pz .pz-pkey.on { background: #ffd24a; transform: translateY(3px); }
+  /* Tờ giấy đang đọc */
+  .paper { margin: 10px auto 0; padding: 16px 22px; max-width: 560px; white-space: pre-line; color: #2a2418; background: linear-gradient(#efe6cc, #dccfa8); border-radius: 3px; box-shadow: 0 4px 14px #0009; font: 17px/1.7 "Times New Roman", serif; }
+  /* Bảng câu đố khi quái còn đi lại */
+  .pzwarn { min-height: 0; text-align: center; font-weight: 700; color: #ffcf7a; font-size: 14px; }
+  .pzwarn:not(:empty) { margin-top: 8px; }
+  #panel[data-near="2"] { border-color: #ff2a2a; animation: dread .5s infinite alternate; }
+  #panel[data-near="2"] .pzwarn { color: #ff6a5a; }
+  @keyframes dread { from { box-shadow: 0 0 8px #a00; } to { box-shadow: 0 0 34px #ff1a1a; } }
+  /* Khoảnh khắc nhận ra điều quan trọng: chữ đổi màu, ảnh nhân vật áp sát */
+  #box.insight { border-color: #ffd24a; box-shadow: 0 0 22px #ffb34780; }
+  #box.dread { border-color: #ff3a3a; box-shadow: 0 0 22px #ff1a1a90; }
+  #box.insight #text { color: #ffe27a; font-weight: 700; }
+  #box.dread #text { color: #ff8a7a; font-weight: 700; }
+  #box.insight #words::before { content: "💡 NHẬN RA"; float: right; font-size: 12px; font-weight: 800; letter-spacing: 2px; color: #ffd24a; }
+  #box.dread #words::before { content: "❗ LẠNH SỐNG LƯNG"; float: right; font-size: 12px; font-weight: 800; letter-spacing: 2px; color: #ff6a5a; }
+  #box.insight #photo, #box.dread #photo { animation: resolve .5s ease-out forwards; border-color: #ffd24a; }
+  #box.dread #photo { border-color: #ff3a3a; }
+  @keyframes resolve { from { transform: scale(1); filter: brightness(.6); } to { transform: scale(1.12); filter: brightness(1.15) contrast(1.2); } }
+  /* Nút debug / cheat (chỉ hiện khi chơi trên máy hoặc mở với ?debug) */
+  #dbgbtn { position: absolute; right: 10px; top: 46px; z-index: 20; width: auto; margin: 0; padding: 2px 12px; font-size: 13px; background: #101c28e6; border: 1px solid #4a8ac8; border-radius: 99px; }
+  #dbgbtn.on { background: #1f6a34; border-color: #7fe08a; }
+  #dbg { position: absolute; right: 10px; top: 78px; bottom: 12px; width: 340px; overflow-y: auto; z-index: 20; display: none; padding: 10px 12px; background: #0c141cf7; border: 2px solid #4a8ac8; border-radius: 8px; font-size: 14px; }
+  #dbg h4 { margin: 10px 0 4px; font-size: 12px; letter-spacing: 2px; color: #8ac4ff; }
+  #dbg button { margin: 2px 0; padding: 4px 10px; font-size: 14px; text-align: left; }
+  #dbg button.on { background: #1f6a34; border-color: #7fe08a; }
+  #dbg .grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+  #dbg .grid button { text-align: center; padding: 4px 0; }
+  #dbg .note { color: #a89a8a; font-size: 12px; }
+  #dbg .ans { white-space: pre-line; background: #121c26; border-left: 3px solid #ffd24a; padding: 6px 8px; margin-top: 4px; font-size: 13px; }
   /* Dấu ✕ đóng bảng: luôn nằm góc trên bên phải, kể cả khi đã cuộn xuống */
   .xbar { position: sticky; top: 0; z-index: 6; height: 0; align-self: stretch; display: flex; justify-content: flex-end; flex: none; }
   #panel .xclose, #screen .xclose { width: 34px; height: 34px; flex: none; margin: 0; padding: 0; text-align: center; font-size: 17px; line-height: 30px; border-radius: 50%; background: #2a1218; border: 1px solid #8a2b2b; }

@@ -49,6 +49,8 @@ const Campus = (() => {
   const SHORTCUTS = [
     { id: 'sc1', kind: 'gate_side', cells: [[39, 6], [39, 7]], from: x => x >= 40 },
     { id: 'sc2', kind: 'door', cells: [[14, 13], [15, 13]], from: (x, y) => y <= 12 },
+    // lớp học - phòng y tế (phòng an toàn): then nằm phía phòng y tế
+    { id: 'sc3', kind: 'door_side', cells: [[39, 36], [39, 37]], from: x => x >= 40 },
   ];
   // Những lối nằm ngoài trời (số thứ tự trong PATHS). Còn lại là hành lang trong nhà hoặc cửa ra vào tòa nhà.
   const OUTDOOR = [0, 2, 10];
