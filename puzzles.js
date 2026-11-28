@@ -135,37 +135,6 @@ const Puzzles = (() => {
     return e => { if (e.key === 'Enter') { go(); return true; } return false; };
   }
 
-  // Đồng hồ bấm giờ: chỉnh số phút
-  function stopwatch(host, h) {
-    let value = 0;
-    const face = el('div', 'pz-art'), screen = el('div', 'pz-screen');
-    const paint = () => {
-      face.innerHTML = `<svg width="160" height="160" viewBox="0 0 160 160">${dialFace(60, 5)}${hand((value % 60) / 60, 62, 4, '#8a1018')}<circle cx="80" cy="80" r="6" fill="#16181c"/></svg>`;
-      screen.textContent = `${value} phút`;
-    };
-    const move = d => { value = Math.max(0, Math.min(120, value + d)); paint(); h.sound('tick'); };
-    const side = el('div', 'pz-col');
-    side.append(screen,
-      row(button('pz-key', '−10', null, () => move(-10)), button('pz-key', '+10', null, () => move(10))),
-      row(button('pz-key', '−1', null, () => move(-1)), button('pz-key', '+1', null, () => move(1))),
-      confirm('Bấm dừng', () => h.submit(String(value))));
-    paint();
-    host.append(row(face, side));
-    return e => { if (e.key === 'Enter') { h.submit(String(value)); return true; } return false; };
-  }
-
-  // Vali: khoanh dòng đáng ngờ trên sao kê (để tự cộng), rồi vặn khóa hai số
-  function suitcase(host, ui, h) {
-    const paper = el('div', 'pz-paper');
-    paper.append(el('div', 'pz-tip', 'Bấm vào dòng để khoanh đỏ'));
-    for (const line of ui.lines) {
-      const b = button('pz-line', line, null, () => { b.classList.toggle('on'); h.sound('tick'); });
-      paper.append(b);
-    }
-    host.append(paper);
-    return wheels(host, 2, '0123456789', 'Mở khóa vali', { ...h, submit: text => h.submit(String(Number(text))) });
-  }
-
   // ---------- Xếp thẻ ----------
 
   // Cầm một thẻ rồi đặt vào một chỗ; bấm chỗ đã có thẻ để gỡ ra
@@ -298,8 +267,6 @@ const Puzzles = (() => {
       case 'keypad': return keypad(host, ui.digits, h);
       case 'ring': return ring(host, ui.digits, h);
       case 'clock': return clock(host, h);
-      case 'stopwatch': return stopwatch(host, h);
-      case 'suitcase': return suitcase(host, ui, h);
       case 'seats': return slots(host, h.items, ['Ghế 1', 'Ghế 2', 'Ghế 3', 'Ghế 4', 'Ghế 5'], 'pz-seat', '🪟 Cửa sổ', '🚪 Cửa ra vào', h);
       case 'timeline': return slots(host, h.items, ['1', '2', '3', '4'], 'pz-time', 'Trước', '→ Sau', h);
       case 'suspects': return suspects(host, ui, h);

@@ -25,7 +25,13 @@
   #stats .meter { width: 3.4em; height: .5em; background: #33222a; border-radius: 9px; overflow: hidden; }
   #stats .meter i { display: block; height: 100%; background: linear-gradient(90deg, #c0282d, #ffb347); }
   .cluerow { font-size: 14px; padding: 3px 0 3px 8px; color: #d8cfc2; border-left: 2px solid #5a4a3a; margin: 2px 0; }
-  #box, #panel, #screen { position: absolute; display: none; }
+  #box, #panel, #screen { position: absolute; display: none; z-index: 2; }
+  /* Đang chiếu cắt cảnh: hai dải đen trên dưới, giấu thanh thông tin */
+  #wrap::before, #wrap::after { content: ""; position: absolute; left: 0; right: 0; height: 0; background: #000; z-index: 1; transition: height .35s; pointer-events: none; }
+  #wrap::before { top: 0; }
+  #wrap::after { bottom: 0; }
+  #wrap.cine::before, #wrap.cine::after { height: 52px; }
+  #wrap.cine #hud { visibility: hidden; }
   #box { left: 12px; right: 12px; bottom: 12px; min-height: 116px; gap: 14px; align-items: flex-start; padding: 12px 16px; cursor: pointer;
     background: linear-gradient(#17111ef5, #0b0810f5); border: 3px double #8a2b2b; border-radius: 4px; box-shadow: 0 6px 24px #000a; }
   #face { width: 96px; height: 84px; flex: none; image-rendering: pixelated; border: 2px solid #5a2a30; background: #1a1420; }
@@ -129,10 +135,6 @@
   #panel .pz .pz-ok { background: #24402a; border-color: #4a8a4a; }
   .pz-screen { min-width: 180px; padding: 5px 14px; text-align: center; font: 700 22px Consolas, monospace; color: #ffd24a; background: #0b0810; border: 2px solid #4a3a50; border-radius: 5px; }
   .pz-screen.pz-small { font: 14px "Segoe UI", sans-serif; min-width: 320px; }
-  .pz-paper { display: flex; flex-direction: column; align-items: stretch; gap: 2px; background: #e8dfc4; border-radius: 4px; padding: 6px 12px; min-width: 340px; }
-  .pz-paper .pz-tip { color: #6a5a3a; text-align: center; }
-  #panel .pz .pz-line { text-align: left; color: #2a2418; background: none; border: 2px solid transparent; border-radius: 999px; padding: 1px 12px; font-size: 14px; }
-  #panel .pz .pz-line.on { border-color: #c0282d; }
   #panel .pz .pz-card { max-width: 250px; padding: 5px 12px; font-size: 14px; background: #2a2012; border-color: #8a6a3a; text-align: left; }
   #panel .pz .pz-card.on { background: #8a2b2b; border-color: #ffb347; }
   .pz-slots { flex-wrap: nowrap; align-items: stretch; width: 100%; }
@@ -163,6 +165,16 @@
   #panel[data-near="2"] { border-color: #ff2a2a; animation: dread .5s infinite alternate; }
   #panel[data-near="2"] .pzwarn { color: #ff6a5a; }
   @keyframes dread { from { box-shadow: 0 0 8px #a00; } to { box-shadow: 0 0 34px #ff1a1a; } }
+  /* Giải đố trong đêm: giờ đếm và số bước nó đã tiến */
+  .tense { display: flex; align-items: center; gap: 10px; margin: 8px 46px 4px 0; font-size: 13px; color: #ff8a7a; }
+  .tense .heart { animation: thump 1s infinite; display: inline-block; }
+  .tbar { flex: 1; height: 8px; border-radius: 4px; background: #2a1a20; overflow: hidden; }
+  .tbar i { display: block; height: 100%; background: linear-gradient(90deg, #ff2a2a, #ffb347); }
+  .steps b { display: inline-block; width: 12px; height: 12px; margin-left: 5px; border-radius: 50%; border: 1px solid #8a3a3a; vertical-align: -1px; }
+  .steps b.on { background: #ff2a2a; box-shadow: 0 0 8px #ff2a2a; }
+  #panel.rush { border-color: #ff2a2a; animation: dread .45s infinite alternate; }
+  #panel.rush .tense .heart { animation-duration: .45s; }
+  @keyframes thump { 15% { transform: scale(1.5); } 30% { transform: scale(1); } }
   /* Khoảnh khắc nhận ra điều quan trọng: chữ đổi màu, ảnh nhân vật áp sát */
   #box.insight { border-color: #ffd24a; box-shadow: 0 0 22px #ffb34780; }
   #box.dread { border-color: #ff3a3a; box-shadow: 0 0 22px #ff1a1a90; }
@@ -184,6 +196,18 @@
   #dbg .grid button { text-align: center; padding: 4px 0; }
   #dbg .note { color: #a89a8a; font-size: 12px; }
   #dbg .ans { white-space: pre-line; background: #121c26; border-left: 3px solid #ffd24a; padding: 6px 8px; margin-top: 4px; font-size: 13px; }
+  /* Thanh đồ nhanh: bấm số để chọn, F để dùng; chạm vào cũng được */
+  #hotbar { position: absolute; left: 50%; bottom: 6px; transform: translateX(-50%); display: flex; gap: 5px; z-index: 1; }
+  #hotbar button { width: 58px; height: 52px; margin: 0; padding: 2px 0; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.15; font-size: 11px; position: relative; background: #120d17e6; border: 1px solid #4a2a34; border-radius: 8px; }
+  #hotbar button i { font-style: normal; font-size: 19px; }
+  #hotbar button b { position: absolute; left: 4px; top: 1px; font-size: 10px; color: #ffe3a0; }
+  #hotbar button.on { border: 2px solid #ffd24a; background: #3a2410f0; }
+  #hotbar button.empty { opacity: .45; }
+  #hotbar .use { position: absolute; left: 100%; top: 14px; margin-left: 8px; white-space: nowrap; font-size: 11px; color: #ffe3a0; text-shadow: 0 1px 2px #000; }
+  /* Ba thẻ Túi đồ, Sổ tay, Bản đồ trong cùng một bảng */
+  .hubbar { display: flex; gap: 6px; margin: 0 44px 10px 0; }
+  #panel .hubbar button { width: auto; margin: 0; font-size: 14px; padding: 5px 14px; background: #1a131f; border: 1px solid #4a3a50; border-radius: 99px; }
+  #panel .hubbar button.on { background: #8a2b2b; border-color: #ffb347; color: #fff; }
   /* Dấu ✕ đóng bảng: luôn nằm góc trên bên phải, kể cả khi đã cuộn xuống */
   .xbar { position: sticky; top: 0; z-index: 6; height: 0; align-self: stretch; display: flex; justify-content: flex-end; flex: none; }
   #panel .xclose, #screen .xclose { width: 34px; height: 34px; flex: none; margin: 0; padding: 0; text-align: center; font-size: 17px; line-height: 30px; border-radius: 50%; background: #2a1218; border: 1px solid #8a2b2b; }

@@ -306,5 +306,71 @@ const Campus = (() => {
     return out;
   }
 
-  return { hides, OUTDOOR, DOORWAYS, SHORTCUTS, HIDDEN, ZONES, GARDEN, PATHS, GATES, W, H, grid, zoneAt, AMBIENT, SIDE_TOTAL, ambient, placeItems };
+  // Trời tối: mỗi người nấp một kiểu hợp với mình. [kiểu hình, loại ô muốn tới ('.' = chỗ sàn sát tường)]
+  const HIDE_STYLE = {
+    yta: ['bed', 'H'], dung: ['bed', 'H'],                    // trùm chăn trên giường
+    thuthu: ['shelf', 'B'],                                   // nép trong kệ sách
+    laocong: ['bin', '.'],                                    // chui trong thùng rác
+    baove: ['bush', 'GP'], vy: ['bush', 'GP'], sy: ['bush', 'GP'],
+    sv1: ['locker', 'L'], duyanh: ['locker', 'L'], triet: ['locker', 'L'], phu: ['locker', 'L'],
+    nam: ['desk', 'D'], an: ['desk', 'D'], tdung: ['desk', 'D'],
+    thay: ['curtain', '.'],                                   // đứng sau tấm rèm
+    hung: ['bike', 'M'],
+    phat: ['box', '.'], loc: ['box', '.'], long: ['box', '.'],
+  };
+  const NOOKS = 'LSHDBCMQGP';
+  // Trả về [{ e, path: các ô sàn đi qua, spot: ô nấp, style }]. spot = null: nấp tại chỗ.
+  function folkHides(ents, g, folk) {
+    const inCampus = g[0].length === W;
+    const sides = [[0, -1], [1, 0], [-1, 0], [0, 1]];
+    const taken = new Set(ents.map(e => e.x + ',' + e.y));
+    const solid = new Set(ents.filter(e => !e.flat && !folk.includes(e)).map(e => e.x + ',' + e.y));
+    const free = (x, y) => (g[y] || '')[x] === '.' && !solid.has(x + ',' + y) && !taken.has(x + ',' + y);
+    const doorway = (x, y) => inCampus && PATHS.some(([x1, y1, x2, y2]) => Math.max(x1 - x, 0, x - x2) + Math.max(y1 - y, 0, y - y2) <= 2);
+    // Đứng vào ô sàn (x, y) thì các ô quanh nó có còn thông nhau không
+    const keepsWay = (x, y) => {
+      const walk = (a, b) => free(a, b) && !(a === x && b === y);
+      const around = sides.map(([dx, dy]) => [x + dx, y + dy]).filter(([a, b]) => walk(a, b));
+      if (!around.length) return false;
+      const seen = new Set([around[0].join()]), queue = [around[0]];
+      while (queue.length) {
+        const [a, b] = queue.shift();
+        if (Math.abs(a - x) > 6 || Math.abs(b - y) > 6) continue;
+        for (const [dx, dy] of sides) {
+          const k = (a + dx) + ',' + (b + dy);
+          if (!seen.has(k) && walk(a + dx, b + dy)) { seen.add(k); queue.push([a + dx, b + dy]); }
+        }
+      }
+      return around.every(n => seen.has(n.join()));
+    };
+    return folk.map(e => {
+      const [style, want] = HIDE_STYLE[e.look || e.id] || ['locker', 'LD'];
+      const zone = inCampus ? zoneAt(e.x, e.y) : null;
+      const prev = new Map([[e.x + ',' + e.y, null]]), queue = [[e.x, e.y, 0]];
+      let best = null;
+      const offer = (score, spot, from) => { if (!best || score < best.score) best = { score, spot, from }; };
+      while (queue.length) {
+        const [x, y, steps] = queue.shift();
+        if (want === '.' && steps && free(x, y) && !doorway(x, y) && sides.some(([dx, dy]) => (g[y + dy] || '')[x + dx] !== '.') && keepsWay(x, y))
+          offer(Math.abs(steps - 3), [x, y], prev.get(x + ',' + y));
+        for (const [dx, dy] of sides) {
+          const a = x + dx, b = y + dy, k = a + ',' + b, ch = (g[b] || '')[a];
+          if (!ch || (inCampus && zoneAt(a, b) !== zone)) continue;
+          if (ch === '.') {
+            if (!prev.has(k) && !solid.has(k) && steps < 9) { prev.set(k, [x, y]); queue.push([a, b, steps + 1]); }
+          } else if (NOOKS.includes(ch) && !taken.has(k)) {
+            // đúng loại mình thích thì hơn hẳn; không có thì tạm đồ nào gần cũng được
+            offer((want.includes(ch) ? 0 : 20 + NOOKS.indexOf(ch)) + Math.abs(steps - 3), [a, b], [x, y]);
+          }
+        }
+      }
+      if (!best) return { e, path: [], spot: null, style };
+      taken.add(best.spot.join());
+      const path = [];
+      for (let p = best.from; p && prev.get(p.join()); p = prev.get(p.join())) path.unshift(p);
+      return { e, path, spot: best.spot, style };
+    });
+  }
+
+  return { folkHides, hides, OUTDOOR, DOORWAYS, SHORTCUTS, HIDDEN, ZONES, GARDEN, PATHS, GATES, W, H, grid, zoneAt, AMBIENT, SIDE_TOTAL, ambient, placeItems };
 })();

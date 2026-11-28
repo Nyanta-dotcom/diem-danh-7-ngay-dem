@@ -349,6 +349,7 @@ const Sprites = (() => {
   const OBJ = {
     // Bàn trong lớp: bàn thường không vẽ gì thêm, chỉ bàn "lệch" mới có dấu khác
     desk_plain: () => {},
+
     desk_rotated: p => { p(3, 0, 10, 16, '#5a3c22'); p(4, 0, 8, 14, '#8a5f38'); p(4, 0, 1, 14, '#a8784a'); p(5, 15, 1, 1, '#3a2616'); p(10, 15, 1, 1, '#3a2616'); },
     desk_scratch: p => { for (let i = 0; i < 5; i++) { p(4 + i, 4 + i, 1, 1, '#e8cfa8'); p(7 + i, 4 + i, 1, 1, '#e8cfa8'); } },
     desk_wet: p => { p(3, 5, 10, 5, '#5a86b8c0'); p(5, 4, 5, 1, '#5a86b8a0'); p(5, 6, 4, 1, '#cfe6ff'); p(11, 11, 2, 3, '#5a86b8a0'); },
