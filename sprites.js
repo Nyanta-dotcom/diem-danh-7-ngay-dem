@@ -354,6 +354,10 @@ const Sprites = (() => {
     paper: p => { p(4, 4, 8, 9, '#e8e0c8'); p(5, 6, 6, 1, '#777'); p(5, 8, 5, 1, '#777'); p(5, 10, 6, 1, '#777'); p(10, 4, 2, 2, '#c9bfa5'); },
     chair: p => { p(2, 13, 12, 2, '#5c8fc080'); p(4, 2, 8, 6, '#6a4a2a'); p(4, 2, 8, 1, '#8a6a42'); p(3, 8, 10, 3, '#7a5532'); p(4, 11, 1, 4, '#4a3220'); p(11, 11, 1, 4, '#4a3220'); p(5, 9, 2, 1, '#9ac4ec'); },
     bag: p => { p(3, 14, 10, 1, '#00000040'); p(3, 5, 10, 9, '#35506a'); p(3, 5, 10, 2, '#46688a'); p(6, 2, 4, 3, '#243747'); p(5, 9, 6, 3, '#2b4258'); p(7, 8, 2, 1, '#c8a24a'); },
+    // Cửa nhìn nghiêng (nằm trên tường dọc), cổng sắt nghiêng và cổng sắt nhìn thẳng
+    door_side: p => { p(5, 0, 6, 16, '#3a2414'); p(6, 0, 4, 16, '#6a4428'); p(7, 0, 1, 16, '#8a5f38'); p(4, 0, 8, 2, '#2a180c'); p(4, 14, 8, 2, '#2a180c'); p(5, 8, 1, 2, '#d8b25a'); },
+    gate_side: p => { p(6, 0, 1, 16, '#c0c6ce'); p(9, 0, 1, 16, '#7a828c'); for (const y of [1, 7, 13]) p(5, y, 6, 2, '#3a4048'); p(10, 6, 2, 4, '#d8b25a'); },
+    door_gate: p => { p(0, 1, 2, 15, '#2a2e34'); p(14, 1, 2, 15, '#2a2e34'); for (let x = 3; x < 13; x += 3) { p(x, 3, 1, 13, '#9aa0a8'); p(x, 2, 1, 1, '#d8b25a'); } p(2, 5, 12, 1, '#5a626c'); p(2, 12, 12, 1, '#5a626c'); p(7, 8, 2, 2, '#d8b25a'); },
     door: p => { p(3, 0, 10, 16, '#3a2414'); p(4, 1, 8, 15, '#6a4428'); p(5, 2, 6, 5, '#5a381f'); p(5, 9, 6, 5, '#5a381f'); p(10, 8, 1, 2, '#d8b25a'); },
     mirror: p => { p(2, 1, 12, 14, '#8a8f99'); p(3, 2, 10, 12, '#a9c4d6'); p(4, 3, 3, 1, '#e8f4ff'); p(4, 4, 1, 3, '#e8f4ff'); p(9, 9, 3, 1, '#7a95a8'); p(6, 10, 1, 4, '#7a1010'); },
     clock: p => { p(3, 3, 10, 10, '#3a3a3a'); p(4, 4, 8, 8, '#e8e4d8'); p(8, 5, 1, 3, '#222'); p(5, 8, 3, 1, '#222'); p(10, 10, 1, 1, '#a33'); p(5, 4, 2, 1, '#fff'); },
@@ -378,6 +382,16 @@ const Sprites = (() => {
     board: p => { p(1, 2, 14, 10, '#6a4a2a'); p(2, 3, 12, 8, '#c8b080'); p(3, 4, 4, 5, '#f0ead8'); p(8, 4, 5, 3, '#e8e0f0'); p(9, 8, 3, 2, '#f0d8d8'); p(4, 4, 1, 1, '#c8282a'); p(10, 4, 1, 1, '#2a5ac8'); p(3, 12, 1, 3, '#4a3420'); p(12, 12, 1, 3, '#4a3420'); },
     bed: p => { p(1, 14, 14, 1, '#00000050'); p(2, 2, 12, 12, '#d8dde2'); p(3, 3, 10, 3, '#f8f8fa'); p(2, 7, 12, 7, '#8ab0c8'); p(2, 7, 12, 1, '#a8c8dc'); p(1, 1, 1, 14, '#8a929a'); p(14, 1, 1, 14, '#8a929a'); },
     crate: p => { p(1, 14, 14, 2, '#00000060'); p(1, 2, 14, 13, '#8a5f34'); p(2, 3, 12, 11, '#b8844a'); p(2, 3, 12, 2, '#d0a060'); p(1, 8, 14, 1, '#6a4524'); for (let i = 0; i < 10; i++) p(3 + i, 4 + i, 2, 1, '#7a5230'); p(2, 3, 2, 2, '#5a5a5a'); p(12, 3, 2, 2, '#5a5a5a'); p(2, 12, 2, 2, '#5a5a5a'); p(12, 12, 2, 2, '#5a5a5a'); },
+    hide_wardrobe: p => { p(1, 15, 14, 1, '#00000070'); p(2, 0, 12, 15, '#4a2c18'); p(3, 1, 10, 13, '#7a4c2a'); p(3, 1, 10, 1, '#9a6638'); p(7, 1, 2, 13, '#1a0c04'); p(6, 7, 1, 2, '#e8c060'); p(9, 7, 1, 2, '#e8c060'); p(4, 3, 3, 1, '#5a3418'); p(9, 3, 3, 1, '#5a3418'); },
+    // Tủ gỗ thường, hai cánh đang mở
+    hide_cupboard: p => { p(1, 15, 14, 1, '#00000070'); p(3, 0, 10, 15, '#5a3a22'); p(4, 1, 8, 13, '#140c06'); p(4, 4, 8, 1, '#7a4c2a'); p(5, 2, 2, 2, '#c8c0a8'); p(8, 5, 3, 1, '#3a2a1a'); p(0, 1, 3, 13, '#8a5f38'); p(13, 1, 3, 13, '#8a5f38'); p(0, 1, 3, 1, '#a8784a'); p(13, 1, 3, 1, '#a8784a'); p(2, 7, 1, 2, '#e8c060'); p(13, 7, 1, 2, '#e8c060'); p(3, 14, 10, 1, '#7a4c2a'); },
+    hide_boxes: p => { p(0, 15, 16, 1, '#00000070'); p(1, 7, 9, 8, '#a87c48'); p(1, 7, 9, 1, '#c89c62'); p(5, 7, 1, 8, '#6a4a28'); p(9, 9, 6, 6, '#8e6638'); p(9, 9, 6, 1, '#b08850'); p(3, 1, 8, 6, '#b88c54'); p(3, 1, 8, 1, '#d8b070'); p(6, 2, 2, 5, '#7a5830'); p(3, 11, 2, 1, '#e8d8b0'); },
+    // Khoảng tối dưới gầm giường, gầm ghế (vẽ đè lên đồ đạc sẵn có)
+    hide_underbed: p => { p(0, 9, 16, 1, '#e8f4f6'); p(0, 10, 16, 5, '#07050a'); p(1, 10, 2, 6, '#8f9aa2'); p(13, 10, 2, 6, '#8f9aa2'); p(5, 13, 4, 1, '#2a2430'); },
+    hide_underseat: p => { p(1, 9, 14, 1, '#6a9ae8'); p(1, 10, 14, 5, '#07050a'); p(2, 10, 1, 6, '#8d979c'); p(13, 10, 1, 6, '#8d979c'); p(6, 13, 3, 1, '#2a2430'); },
+    // Đống rác: thùng rác lớn hé nắp, vài bao rác đen
+    hide_trash: p => { p(0, 15, 16, 1, '#00000070'); p(2, 5, 10, 10, '#3f6a3c'); p(2, 5, 10, 1, '#6a9a62'); for (const x of [4, 7, 10]) p(x, 7, 1, 7, '#2c4c2a'); p(1, 2, 12, 2, '#2f5230'); p(1, 2, 12, 1, '#5a8a54'); p(3, 4, 8, 1, '#0c1409'); p(5, 3, 2, 2, '#d8d0b8'); p(10, 10, 6, 5, '#2a2a30'); p(11, 9, 3, 1, '#2a2a30'); p(12, 8, 1, 1, '#4a4a52'); p(11, 11, 2, 1, '#5a5a64'); p(0, 11, 4, 4, '#45454e'); p(1, 10, 2, 1, '#45454e'); },
+    hide_bush: p => { p(1, 14, 14, 2, '#00000070'); p(1, 7, 14, 8, '#1e4a1c'); p(3, 3, 10, 6, '#265a22'); p(5, 1, 6, 4, '#2f6a2a'); p(2, 8, 3, 3, '#38763060'); p(5, 4, 2, 2, '#4a8a3c'); p(10, 6, 3, 2, '#4a8a3c'); p(7, 10, 2, 2, '#4a8a3c'); p(6, 8, 5, 3, '#0e2a10'); },
     plate: p => { p(1, 1, 14, 14, '#2a2a2e'); p(2, 2, 12, 12, '#c8a030'); p(3, 3, 10, 10, '#3a3a40'); p(5, 5, 6, 6, '#4a4a52'); p(7, 7, 2, 2, '#ff6a3a'); },
     lever: p => { p(4, 14, 8, 1, '#00000050'); p(4, 8, 8, 6, '#4a4a52'); p(5, 9, 6, 2, '#6a6a74'); p(7, 2, 2, 8, '#c8c8c8'); p(5, 1, 6, 3, '#e8a030'); },
     sw_r: p => breaker(p, '#d0282c', false), sw_g: p => breaker(p, '#2aa84a', false), sw_y: p => breaker(p, '#e8c020', false),
@@ -687,35 +701,72 @@ const Sprites = (() => {
       else if (r < .21) { p(X + 3, Y + 7, 9, 4, '#223040'); p(X + 5, Y + 6, 5, 6, '#223040'); p(X + 5, Y + 8, 3, 1, '#4a6078'); }
       else if (r < .23) { p(X + 4, Y + 5, 2, 2, '#8a8aa8'); p(X + 10, Y + 9, 2, 2, '#a89a60'); }
     }
-    // Lối đi lát đá
-    const paths = new Set();
-    for (const [x1, y1, x2, y2] of Campus.PATHS)
-      for (let y = y1; y <= y2; y++) for (let x = x1; x <= x2; x++) paths.add(x + ',' + y);
-    for (const key2 of paths) {
-      const [x, y] = key2.split(',').map(Number), X = x * 16, Y = y * 16;
-      for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) {
-        p(X + i * 8, Y + j * 8, 8, 8, (i + j) % 2 ? '#8c877c' : '#a09a8d');
-        p(X + i * 8, Y + j * 8 + 7, 8, 1, '#6a655b'); p(X + i * 8 + 7, Y + j * 8, 1, 8, '#6a655b');
+    // Lối nối các khu. Chỉ lát ở chỗ vốn là tường hay đồ đạc: nền sẵn có của phòng thì giữ nguyên.
+    const outdoor = new Set(), indoor = new Set();
+    Campus.PATHS.forEach(([x1, y1, x2, y2], i) => {
+      for (let y = y1; y <= y2; y++) for (let x = x1; x <= x2; x++) (Campus.OUTDOOR.includes(i) ? outdoor : indoor).add(x + ',' + y);
+    });
+    const carved = (x, y) => {
+      const n = Campus.zoneAt(x, y);
+      if (!n) return true;
+      const z = Campus.ZONES[n], src = z.map === 'garden' ? Campus.GARDEN : maps[z.map];
+      return src[y - z.oy][x - z.ox] !== '.';
+    };
+    // Hành lang trong nhà được tường bao quanh, không để trống ra vườn
+    for (const k of indoor) {
+      const [x, y] = k.split(',').map(Number);
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        if (!wallAt(x + dx, y + dy)) continue;
+        const X = (x + dx) * 16, Y = (y + dy) * 16;
+        p(X, Y, 16, 16, '#4a4456'); p(X, Y, 16, 2, '#6a6479'); p(X, Y + 7, 16, 1, '#3a3446'); p(X, Y + 14, 16, 2, '#2a2430');
       }
-      if (rnd() < .3) p(X + (rnd() * 12 | 0), Y + (rnd() * 12 | 0), 3, 1, '#5f6a50');
-      // Viền xanh trắng ở cạnh giáp tường
-      if (wallAt(x - 1, y)) { p(X, Y, 3, 16, '#d6dbe2'); p(X + 1, Y, 1, 16, '#2f5ea8'); }
-      if (wallAt(x + 1, y)) { p(X + 13, Y, 3, 16, '#d6dbe2'); p(X + 14, Y, 1, 16, '#2f5ea8'); }
-      if (wallAt(x, y - 1)) { p(X, Y, 16, 3, '#d6dbe2'); p(X, Y + 1, 16, 1, '#2f5ea8'); }
-      if (wallAt(x, y + 1)) { p(X, Y + 13, 16, 3, '#d6dbe2'); p(X, Y + 14, 16, 1, '#2f5ea8'); }
     }
-    // Đèn và chậu cây đặt cạnh lối đi (đặt trên ô tường nên không chặn đường)
+    for (const k of [...outdoor, ...indoor]) {
+      const [x, y] = k.split(',').map(Number), X = x * 16, Y = y * 16, out = outdoor.has(k);
+      if (!carved(x, y)) continue;
+      for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) {
+        if (out) {   // đá lát ngoài trời
+          p(X + i * 8, Y + j * 8, 8, 8, (i + j) % 2 ? '#8c877c' : '#a09a8d');
+          p(X + i * 8, Y + j * 8 + 7, 8, 1, '#6a655b'); p(X + i * 8 + 7, Y + j * 8, 1, 8, '#6a655b');
+        } else {     // gạch hành lang trong nhà
+          p(X + i * 8, Y + j * 8, 8, 8, (i + j) % 2 ? '#8e9284' : '#a3a596');
+          p(X + i * 8, Y + j * 8, 8, 1, '#00000022'); p(X + i * 8, Y + j * 8, 1, 8, '#00000022');
+        }
+      }
+      if (out && rnd() < .3) p(X + (rnd() * 12 | 0), Y + (rnd() * 12 | 0), 3, 1, '#5f6a50');
+      const edge = out ? '#4f5a44' : '#2a2430';
+      if (wallAt(x - 1, y)) p(X, Y, 2, 16, edge);
+      if (wallAt(x + 1, y)) p(X + 14, Y, 2, 16, edge);
+      if (wallAt(x, y - 1)) p(X, Y, 16, 2, edge);
+      if (wallAt(x, y + 1)) p(X, Y + 14, 16, 2, edge);
+    }
+    // Đèn và chậu cây đặt cạnh lối ngoài trời (đặt trên ô tường nên không chặn đường)
     let n2 = 0;
-    for (const key2 of paths) {
+    for (const key2 of outdoor) {
       const [x, y] = key2.split(',').map(Number);
       for (const dx of [-1, 1]) {
-        if (!wallAt(x + dx, y) || ++n2 % 3) continue;
+        if (!wallAt(x + dx, y) || ++n2 % 2) continue;
         const X = (x + dx) * 16, Y = y * 16;
-        if (n2 % 2) {
+        if (n2 % 4) {
           dot(X + 8, Y + 4, 8, '#ffdc8028'); p(X + 7, Y + 4, 2, 11, '#3a3a40'); p(X + 5, Y + 1, 6, 4, '#2a2a30'); p(X + 6, Y + 2, 4, 3, '#ffe9a0');
         } else {
           p(X + 5, Y + 10, 6, 5, '#a8603a'); dot(X + 8, Y + 8, 4, '#2f6a2a'); dot(X + 7, Y + 6, 2, '#4a8a3a');
         }
+      }
+    }
+    // Khung cửa: gỗ (trong nhà), xanh trắng của tòa nhà (ra vào), cổng sắt (ngoài trời)
+    const FRAME = { indoor: ['#5a3a22', '#8a5f38', '#8a5f38'], entry: ['#d6dbe2', '#2f5ea8', '#7fa6c8'], gate: ['#2a2e34', '#5a626c', '#9aa0a8'] };
+    for (const [axis, x, y, len, style] of Campus.DOORWAYS) {
+      const [post, top, leaf] = FRAME[style], X = x * 16, Y = y * 16, L = len * 16;
+      if (axis === 'h') {   // nhìn thẳng: hai trụ, thanh ngang phía trên, hai cánh mở nép sát trụ
+        p(X - 3, Y - 4, 4, 20, post); p(X + L - 1, Y - 4, 4, 20, post); p(X - 3, Y - 4, L + 6, 4, top);
+        if (style === 'gate') for (const bx of [X + 2, X + 5, X + L - 6, X + L - 3]) p(bx, Y, 1, 14, leaf);
+        else { p(X + 1, Y, 3, 14, leaf); p(X + L - 4, Y, 3, 14, leaf); }
+        p(X + 1, Y + 14, L - 2, 2, '#00000050');
+      } else {              // nhìn nghiêng: trụ trên và dưới, hai cánh mở vào trong, ngưỡng cửa
+        p(X - 4, Y - 3, 8, 5, post); p(X - 4, Y + L - 2, 8, 5, post); p(X - 4, Y - 4, 8, 2, top);
+        p(X - 1, Y + 2, 2, L - 4, '#00000050');
+        p(X + 3, Y + 1, 9, 2, leaf); p(X + 3, Y + L - 3, 9, 2, leaf);
       }
     }
     cache.set(key, c);

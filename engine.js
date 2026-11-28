@@ -451,9 +451,11 @@
     const p = $('panel');
     p.innerHTML = '';
     p.dataset.toggle = '';
-    p.park = null;
+    p.dismiss = null;
+    p.typeKey = null;
     const h = document.createElement('div');
     h.style.whiteSpace = 'pre-line';
+    h.style.paddingRight = '42px';
     h.textContent = title;
     p.appendChild(h);
     p.style.display = 'block';
@@ -461,6 +463,16 @@
     return p;
   }
   const closePanel = () => { $('panel').style.display = 'none'; };
+  // Dấu ✕ ở góc trên bên phải, dùng cho mọi bảng và màn hình đóng được (Esc làm y hệt)
+  function addClose(parent, onClose) {
+    const bar = mk('div', 'xbar'), b = mk('button', 'xclose', '✕');
+    b.title = 'Đóng (Esc)';
+    b.setAttribute('aria-label', 'Đóng');
+    b.onclick = onClose;
+    bar.append(b);
+    parent.prepend(bar);
+    parent.dismiss = onClose;
+  }
   function addButton(parent, label, onClick) {
     const b = document.createElement('button');
     b.textContent = label; b.onclick = onClick;
@@ -627,7 +639,7 @@
           if (Story.BACKS[id]) itemRow(p, id, []);
           else p.appendChild(mk('div', 'cluerow', `${ic} ${nm} — ${ds}`));
         }
-        addButton(p, 'Đóng', () => { closePanel(); resolve(); });
+        addClose(p, () => { closePanel(); resolve(); });
       };
       render();
     });
@@ -637,7 +649,7 @@
     const p = openPanel('💻 MÁY TÍNH');
     addButton(p, `💾 Lưu game (tốn 1 đĩa, đang có ${state.saves || 0})`, () => { closePanel(); savePoint(e); });
     addButton(p, `📦 Mở rương đồ (${box().length} món)`, () => { closePanel(); showBox(); });
-    addButton(p, 'Đóng', closePanel);
+    addClose(p, closePanel);
   }
   function showBox() {
     const render = () => {
@@ -650,51 +662,21 @@
         if (invList().length >= BAG()) { SOUNDS.bad(); toast('Túi đầy! Cất bớt đồ trước.'); return; }
         state.box = box().filter(x => x !== id); state.inv.push(id); render();
       }]]);
-      addButton(p, 'Xong', () => { closePanel(); refreshHud(); });
+      addClose(p, () => { closePanel(); refreshHud(); });
     };
     render();
   }
   // Chọn một món trong túi đồ để trình ra. Trả về id món đã chọn.
-  // Bảng câu đố đóng tạm được: người chơi đi tìm manh mối rồi mở lại bằng phím X
-  let parked = null;   // hàm mở lại bảng đang chờ
-  function showParked(on) {
-    let b = $('parked');
-    if (!b) {
-      b = document.createElement('button');
-      b.id = 'parked';
-      b.textContent = '📜 Câu đố đang chờ  ·  bấm X để trả lời';
-      b.onclick = () => { b.blur(); reopen(); };
-      $('wrap').appendChild(b);
-    }
-    b.style.display = on ? 'block' : 'none';
-  }
-  function reopen() { if (parked && !busy() && !monster && !menuMode) parked(); }
-  function parkable(canPark, build) {
-    return new Promise((resolve, reject) => {
+  // Bảng câu đố đóng bằng dấu ✕ thì trả về null: cốt truyện chờ người chơi quay lại đúng chỗ bấm E
+  function closable(canClose, build) {
+    return new Promise(resolve => {
       const done = v => { closePanel(); resolve(v); };
-      const show = () => {
-        if (parked) { parked = null; waiting = null; objBase = ''; objective(''); showParked(false); }
-        const p = build(done);
-        if (!canPark) return;
-        const park = () => {
-          closePanel();
-          parked = show;
-          // Đang đi tìm mà bị bắt thì vẫn GAME OVER như thường
-          waiting = { ids: [], resolve() {}, reject: err => { parked = null; showParked(false); reject(err); } };
-          targets = [];
-          objBase = 'Xem lại manh mối. Bấm X để quay lại câu đố.';
-          refreshObjective();
-          showParked(true);
-        };
-        p.park = park;
-        const b = addButton(p, '✖ Đóng lại để đi tìm thêm manh mối (Esc)', park);
-        b.className = 'tool park';
-      };
-      show();
+      const p = build(done);
+      if (canClose) addClose(p, () => done(null));
     });
   }
   function present(title, hint) {
-    return parkable(true, resolve => {
+    return closable(true, resolve => {
       const p = openPanel(title);
       const list = [...clueList(), ...invList()];
       if (!list.length) { const d = document.createElement('div'); d.textContent = '(Chưa có chứng cứ hay đồ vật nào)'; p.appendChild(d); }
@@ -702,7 +684,6 @@
         const [ic, nm, ds] = Story.ITEMS[id];
         addButton(p, `${i + 1}. ${ic} ${nm} — ${ds}`, () => resolve(id));
       });
-      addButton(p, '✖ Chưa có món cần trình (đi tìm, ghép đồ hoặc lấy từ rương rồi quay lại)', () => resolve(null));
       addTools(p, hint);
       return p;
     });
@@ -712,11 +693,46 @@
     const p = openPanel('📓 SỔ TAY MANH MỐI   ·   bấm N để đóng');
     p.dataset.toggle = 'KeyN';
     p.appendChild(buildNotebook());
-    addButton(p, 'Đóng', closePanel);
+    addClose(p, closePanel);
   }
 
-  function choose(title, options, hint) {
-    return parkable(!!hint, resolve => {   // lựa chọn cốt truyện (không có gợi ý) thì phải trả lời ngay
+  // Bảng câu đố có kiểu thao tác riêng (puzzles.js). items: thẻ cần xếp; options: các lựa chọn.
+  function custom(title, ui, hint, canClose, extra) {
+    return closable(canClose, resolve => {
+      const p = openPanel(title), host = mk('div');
+      p.append(host);
+      let done = false;
+      p.typeKey = Puzzles.build(host, ui, {
+        ...extra,
+        submit: value => { if (!done) { done = true; resolve(value); } },
+        sound: name => (name === 'bad' ? SOUNDS.bad() : audio && tone(1300, .03, 'square', .035)),
+        portrait,
+      });
+      if (hint) addTools(p, hint);
+      return p;
+    });
+  }
+  // Chân dung nhỏ: ảnh thật của bạn bè nếu có, không thì hình pixel
+  function portrait(look) {
+    const pic = PHOTOS[look];
+    if (pic) {
+      const d = mk('div', 'pz-pic');
+      d.style.backgroundImage = `url("anh/${pic[0]}.png")`;
+      d.style.backgroundSize = pic[1] || 'cover';
+      d.style.backgroundPosition = pic[2] || 'center';
+      return d;
+    }
+    const c = mk('canvas', 'pz-pic');
+    c.width = c.height = 64;
+    const x = c.getContext('2d');
+    x.imageSmoothingEnabled = false;
+    x.drawImage(Sprites.person(look, 'down'), 0, 0, 64, 64);
+    return c;
+  }
+
+  function choose(title, options, hint, ui) {
+    if (ui) return custom(title, ui, hint, !!hint, { options });
+    return closable(!!hint, resolve => {   // lựa chọn cốt truyện (không có gợi ý) thì phải trả lời ngay
       const p = openPanel(title);
       options.forEach((o, i) => addButton(p, `${i + 1}. ${o}`, () => resolve(i)));
       if (hint) addTools(p, hint);
@@ -724,14 +740,15 @@
     });
   }
 
-  function code(title, hint) {
-    return parkable(true, resolve => {
+  function code(title, hint, ui) {
+    if (ui) return custom(title, ui, hint, true, {});
+    return closable(true, resolve => {
       const p = openPanel(title);
       const input = document.createElement('input');
       input.maxLength = 8; input.autocomplete = 'off';
       p.appendChild(input);
       const done = () => resolve(input.value.trim());
-      input.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') done(); if (e.key === 'Escape' && p.park) p.park(); };
+      input.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') done(); if (e.key === 'Escape' && p.dismiss) p.dismiss(); };
       addButton(p, 'Xác nhận', done);
       addTools(p, hint);
       setTimeout(() => input.focus(), 0);
@@ -740,8 +757,9 @@
   }
 
   // Bấm lần lượt theo thứ tự muốn xếp
-  function order(title, items, hint) {
-    return parkable(!!hint, resolve => {
+  function order(title, items, hint, ui) {
+    if (ui) return custom(title, ui, hint, !!hint, { items });
+    return closable(!!hint, resolve => {
       const p = openPanel(title), picked = [];
       const out = document.createElement('div');
       out.textContent = 'Đã xếp: (trống)';
@@ -749,7 +767,7 @@
       const buttons = items.map((label, i) => addButton(p, label, () => {
         picked.push(i); buttons[i].disabled = true;
         out.textContent = 'Đã xếp: ' + picked.map(k => items[k].split('.')[0]).join(' → ');
-        if (picked.length === items.length) { p.park = null; setTimeout(() => resolve(picked), 400); p.querySelector('.park')?.remove(); }
+        if (picked.length === items.length) { p.dismiss = null; p.querySelector('.xbar')?.remove(); setTimeout(() => resolve(picked), 400); }
       }));
       addButton(p, '↺ Xếp lại', () => {
         picked.length = 0; buttons.forEach(b => { b.disabled = false; });
@@ -762,7 +780,7 @@
 
   // Phản xạ có giới hạn thời gian; trả về -1 nếu không bấm gì
   function rhythm(heading, beats, hint) {
-    return parkable(true, resolve => {
+    return closable(true, resolve => {
       const p = openPanel(heading);
       const show = mk('div', 'beats', '○ '.repeat(beats.length).trim()), typed_ = mk('div', 'muted', 'Bấm "Nghe" rồi gõ lại đúng thứ tự.');
       p.append(show, typed_);
@@ -783,7 +801,7 @@
         if (beats[at] !== c) { at = 0; SOUNDS.bad(); typed_.textContent = 'Sai nhịp. Nghe lại rồi gõ từ đầu.'; return; }
         at++;
         typed_.textContent = `Đúng ${at}/${beats.length}`;
-        if (at === beats.length) { SOUNDS.ok(); resolve(); }
+        if (at === beats.length) { SOUNDS.ok(); resolve(true); }
       };
       addButton(p, '🔊 Nghe', play);
       addButton(p, '▲ Gõ cao', () => tap('C'));
@@ -809,7 +827,7 @@
   function title(heading, body, buttons = ['Tiếp tục']) {
     return new Promise(resolve => {
       const s = $('screen');
-      s.innerHTML = ''; s.className = '';
+      s.innerHTML = ''; s.className = ''; s.dismiss = null;
       const h = document.createElement('h1'); h.textContent = heading;
       const p = document.createElement('p'); p.textContent = body; p.style.whiteSpace = 'pre-line';
       s.append(h, p);
@@ -899,14 +917,14 @@
   }
   function page(build, cls = 'page') {
     const s = $('screen');
-    s.innerHTML = ''; s.className = cls;
+    s.innerHTML = ''; s.className = cls; s.dismiss = null;
     build(s);
     s.style.display = 'flex';
-    const b = s.querySelector('button');
+    const b = s.querySelector('button:not(.xclose)');
     if (b) b.focus({ preventScroll: true });
     s.scrollTop = 0;
   }
-  const closeScreen = () => { $('screen').style.display = 'none'; $('screen').className = ''; };
+  const closeScreen = () => { $('screen').style.display = 'none'; $('screen').className = ''; $('screen').dismiss = null; };
 
   const GUIDE = [
     ['MỤC TIÊU', 'Bạn là Huy, lớp trưởng. Đêm nào Huy cũng mơ thấy mình quay lại trường, đúng đêm Nhiên mất tích. Hãy đi hết 7 đêm, tìm 7 trang sổ của thầy Phạm Trọng Nghĩa và tìm ra sự thật.'],
@@ -915,19 +933,19 @@
     ['CÁC ĐÊM', '• Câu chuyện đi lần lượt qua 7 đêm. Không giới hạn thời gian, cứ thong thả khám phá.\n• Bị bắt, bị phát hiện hay chọn sai là GAME OVER: tải lại điểm lưu gần nhất. Mọi thứ nhặt được sau lần lưu đó sẽ mất, nên hãy lưu thường xuyên.\n• Mỗi đêm có một đồ vật trong lớp nằm sai chỗ. Hãy xem nó trước tiên.\n• Các trang sổ 2 đến 6 nằm đâu đó trong các màn, không có dấu chỉ đường. Hãy đi khắp nơi.'],
     ['ĐIỀU KHIỂN', [['Mũi tên / W A S D', 'Di chuyển (hoặc bấm chuột vào ô bên cạnh)'], ['Giữ Shift', 'Chạy nhanh (tốn thể lực, gây tiếng động)'],
       ['E / Space', 'Đứng cạnh bàn, tủ, kệ hoặc người rồi bấm: xem, nhặt đồ, nói chuyện, trốn'], ['F', 'Chiếu đèn pin'], ['R', 'Ném lon rỗng để dụ quái'], ['Q', 'Dùng thuốc hồi máu'],
-      ['N', 'Mở sổ tay manh mối'], ['I', 'Mở túi đồ, ghép đồ'], ['Giữ C', 'Khóa hướng nhìn để đi lùi'], ['M / Tab', 'Mở / đóng bản đồ trường'], ['V', 'Bật / tắt âm thanh'], ['X', 'Mở lại câu đố đã đóng'], ['Esc', 'Đóng bảng câu đố / tạm dừng, cài đặt'], ['1 – 9', 'Chọn nhanh đáp án']]],
+      ['N', 'Mở sổ tay manh mối'], ['I', 'Mở túi đồ, ghép đồ'], ['Giữ C', 'Khóa hướng nhìn để đi lùi'], ['M / Tab', 'Mở / đóng bản đồ trường'], ['V', 'Bật / tắt âm thanh'], ['Esc', 'Đóng bảng đang mở (như bấm ✕) / tạm dừng, cài đặt'], ['1 – 9', 'Chọn nhanh đáp án']]],
     ['TÚI ĐỒ, LÒNG TIN, LƯU GAME', '• Một số manh mối là vật phẩm, được cho vào túi đồ (phím I): bản tin thời tiết, tròng kính, sổ giao dịch, chìa khóa...\n• Khi đối chất, bạn phải TRÌNH đúng vật phẩm. Đúng ngay lần đầu: lòng tin +1. Đưa sai: lòng tin -1.\n• Có vật phẩm dùng để mở khu vực mới, ví dụ chìa khóa hầm.\n• Lòng tin là tài nguyên quan trọng: đủ lòng tin thì nhân chứng mới chịu đưa bằng chứng.\n• Máy tính đặt trong các phòng là điểm lưu (bấm E). Bị bắt hay hết giờ sẽ chơi lại từ điểm lưu gần nhất.'],
     ['LƯU GAME, BẪY, XẾP HẠNG', '• Mỗi lần lưu ở máy tính tốn 1 đĩa lưu 💾. Đầu mỗi đêm game tự lưu miễn phí. Tìm thêm đĩa rơi quanh trường.\n• Có những lựa chọn chết người. Hãy đọc kỹ sổ tay và các lời đồn trước khi quyết định.\n• Có 8 tài liệu sưu tầm rải rác, kể thêm về vụ việc năm 2010.\n• Hết game được xếp hạng S, A, B, C theo số lần chết, số lần lưu, tài liệu tìm được và thời gian chơi.\n• Phá đảo một lần sẽ mở New Game+ (giữ trang sổ và tài liệu) và thử thách không máy tính lưu.'],
-    ['BẢN ĐỒ TRƯỜNG, BẠN ĐỒNG HÀNH', '• Cả trường là một bản đồ lớn: sân trước, vườn, sân sau, hành lang, lớp học, thư viện, nhà vệ sinh, nhà xe, phòng y tế. Cứ đi khắp nơi để tìm manh mối.\n• Radar ở góc dưới phải chỉ hướng mục tiêu. Bấm M hoặc Tab (hoặc bấm vào radar) để mở toàn bộ bản đồ: chấm trắng là bạn, ô vàng là mục tiêu, ô đỏ là cửa khóa.\n• Mũi tên vàng ở mép màn hình chỉ hướng tới mục tiêu.\n• Cửa khóa cần đúng vật phẩm trong túi (bấm E cạnh cửa).\n• Quái chỉ ở một số khu. Chạy sang khu khác khi nó không còn thấy bạn thì nó bỏ đi.\n• Bạn đồng hành đi theo sau và cảnh báo khi quái tới gần. Nếu quái chạm vào họ, họ bị kéo đi mất, và bạn sẽ không đạt được kết thật.'],
+    ['BẢN ĐỒ TRƯỜNG, BẠN ĐỒNG HÀNH', '• Cả trường là một bản đồ lớn: sân trước, vườn, sân sau, hành lang, lớp học, thư viện, nhà vệ sinh, nhà xe, phòng y tế. Cứ đi khắp nơi để tìm manh mối.\n• Radar ở góc dưới phải chỉ hướng mục tiêu. Bấm M hoặc Tab (hoặc bấm vào radar) để mở toàn bộ bản đồ: chấm trắng là bạn, ô vàng là mục tiêu, ô đỏ là cửa khóa.\n• Mũi tên vàng ở mép màn hình chỉ hướng tới mục tiêu.\n• Cửa khóa cần đúng vật phẩm trong túi (bấm E cạnh cửa).\n• Đã tối thì phản diện đi khắp trường, không đứng yên ở một khu. Cắt đuôi bằng cách trốn, ném lon hoặc chạy thật xa.\n• Bạn đồng hành đi theo sau và cảnh báo khi quái tới gần. Nếu quái chạm vào họ, họ bị kéo đi mất, và bạn sẽ không đạt được kết thật.'],
     ['NÉM LON, THỂ LỰC', '• Nhặt lon rỗng 🥫 (cầm tối đa 3), quay mặt về hướng muốn ném rồi bấm R. Tiếng keng dụ Kẻ Điểm Danh, Tiếng gõ và bác Vinh đi chỗ khác vài giây.\n• Bóng trong gương không nghe tiếng động.\n• Hết thể lực là tự ngừng chạy. Thả Shift, đợi thanh ⚡ hồi lại.\n• Phá đảo một lần sẽ mở Chọn đêm, Phòng ảnh và danh sách kết thúc.'],
-    ['TRỐN VÀ RƯỢT ĐUỔI', '• Quái đã thấy bạn thì còn đuổi một lúc, kể cả sang khu khác. Cắt đuôi bằng cách trốn, ném lon hoặc chạy thật xa.\n• Trốn ngay trước mặt nó, hoặc để nó tới quá gần, nó sẽ lục chỗ trốn: bấm E/Space đúng lúc vạch nằm trong vùng xanh để nín thở.\n• Thùng chắn gần cửa: đi vào để đẩy ra chắn lối. Nó phải đập 3 lần mới qua. Bấm E để dẹp.\n• Máu từ 40 trở xuống: đi chậm lại, tim đập dồn. Đêm càng về sau quái càng nhanh.'],
+    ['TRỐN VÀ RƯỢT ĐUỔI', '• Khu nào cũng có vài chỗ trốn: tủ, rèm, bụi cây, đống thùng (ô xanh lá trên bản đồ). Đứng cạnh rồi bấm E. Nó chỉ lục chỗ đó khi thấy bạn chui vào hoặc đi sát qua. Nép tạm cạnh bàn ghế vẫn được nhưng dễ bị lục hơn.\n• Quái đã thấy bạn thì còn đuổi một lúc, kể cả sang khu khác. Cắt đuôi bằng cách trốn, ném lon hoặc chạy thật xa.\n• Trốn ngay trước mặt nó, hoặc để nó tới quá gần, nó sẽ lục chỗ trốn: bấm E/Space đúng lúc vạch nằm trong vùng xanh để nín thở.\n• Thùng chắn gần cửa: đi vào để đẩy ra chắn lối. Nó phải đập 3 lần mới qua. Bấm E để dẹp.\n• Máu từ 40 trở xuống: đi chậm lại, tim đập dồn. Đêm càng về sau quái càng nhanh.'],
     ['BẠN ĐỒNG HÀNH', '• T: nhờ kỹ năng. Phú nghe ngóng vị trí quái, Phúc cạy tủ lấy đồ, Lộc ném đá dụ đi.\n• G: đưa một hộp thuốc để bạn thoát được một lần bị tóm.\n• Bạn bị kéo đi: có 25 giây chạy tới bấm E để kéo lại.'],
     ['KHÁM PHÁ', '• Trong túi đồ (I), nút 🔄 Lật cho xem mặt sau của đồ vật.\n• Có chữ ẩn trên tường, chỉ hiện khi chiếu đèn pin (F) lại gần.\n• Cửa cài then chỉ mở được từ một phía, mở rồi thành đường tắt.\n• Mã tủ hồ sơ và thứ tự cầu dao đổi theo mỗi lượt chơi.\n• Lúc được hỏi, bạn có thể nói thật hoặc giấu. Giấu có thể bị lộ về sau.'],
-    ['QUÁI VẬT', '• Kẻ Điểm Danh (lớp học): thấy bạn trong 5 ô, nghe tiếng chạy trong 9 ô. Trốn hoặc chiếu đèn pin.\n• Tiếng gõ (thư viện): không có mắt, chỉ săn theo tiếng. Đừng chạy; khi nó ở gần thì đứng im.\n• Bóng trong gương (nhà vệ sinh): chỉ di chuyển khi bạn quay lưng. Giữ C rồi đi để luôn nhìn về phía nó.\n• Bác Vinh (tầng hầm): đi tuần với đèn pin, bị chiếu trúng là thua.'],
+    ['QUÁI VẬT', '• Kẻ Điểm Danh (đêm 1, 4, 5, 6): thấy bạn trong 5 ô, nghe tiếng chạy trong 9 ô. Trốn hoặc chiếu đèn pin.\n• Tiếng gõ (đêm 2): không có mắt, chỉ săn theo tiếng. Đừng chạy; khi nó ở gần thì đứng im.\n• Bóng trong gương (đêm 3): ở gần mà bị bạn nhìn thẳng thì đứng im, quay lưng là tiến lại. Giữ C rồi đi để luôn nhìn về phía nó.\n• Bác Vinh (tầng hầm): đi tuần với đèn pin, bị chiếu trúng là thua.'],
     ['TÚI ĐỒ, RƯƠNG, GHÉP ĐỒ', '• Túi chỉ đựng đồ vật cầm được, dùng được, ghép được (chìa khóa, thẻ, điện thoại...), tối đa 6 món. Khi đầy, món mới được gửi vào rương.\n• Giấy tờ, ảnh chụp, lời khai là manh mối, nằm trong HỒ SƠ CHỨNG CỨ, không chiếm chỗ trong túi.\n• Đồ dùng xong (như thẻ thư viện) tự bỏ đi.\n• Máy tính vừa là điểm lưu vừa là chỗ mở rương: cất bớt đồ, lấy đồ cần dùng.\n• Trong túi đồ (I), bấm "Ghép" ở hai món để ghép, ví dụ hai nửa tấm ảnh, điện thoại với sạc dự phòng.'],
-    ['CÂU ĐỐ MÔI TRƯỜNG, PHÒNG BÍ MẬT', '• Cầu dao: đọc tờ giấy cạnh tủ điện rồi gạt đúng thứ tự.\n• Thùng gỗ: đi vào thùng để đẩy nó lên tấm sàn lõm. Kẹt thì dùng "cần đặt lại thùng".\n• Tìm đủ 7 manh mối phụ rồi tới kệ sách lạ trong thư viện sẽ mở được phòng bí mật: có quà, cộng điểm xếp hạng và thêm đoạn kết.'],
+    ['CÂU ĐỐ MÔI TRƯỜNG, PHÒNG BÍ MẬT', '• Cầu dao (đêm 3): ba cầu dao nằm ở nhà vệ sinh, hành lang, nhà xe. Đọc tờ giấy ở hành lang rồi chạy tới gạt đúng thứ tự. Đúng thì khu đó sáng đèn, sai thì tối lại hết.\n• Thùng gỗ: đi vào thùng để đẩy nó lên tấm sàn lõm. Kẹt thì dùng "cần đặt lại thùng".\n• Tìm đủ 7 manh mối phụ rồi tới kệ sách lạ trong thư viện sẽ mở được phòng bí mật: có quà, cộng điểm xếp hạng và thêm đoạn kết.'],
     ['SỔ TAY', '• Bấm N: thẻ 🎯 Nhiệm vụ cho biết việc phải làm ngay lúc này và đúng những manh mối cần dùng.\n• Ở các thẻ khác, manh mối đang cần có nhãn 🎯 và đứng đầu, manh mối cũ được làm mờ.'],
-    ['ĐIỀU TRA', '• Đi tới chỗ có dấu ! màu vàng để tiếp tục câu chuyện.\n• Trước mỗi câu đố, hãy xem hết các đồ vật được đánh dấu. Manh mối tự ghi vào sổ tay.\n• Bảng câu đố đóng lại được (nút ✖ hoặc Esc) để đi tìm thêm manh mối, bấm X để mở lại. Đang đi tìm mà bị bắt vẫn GAME OVER.\n• Bảng câu đố có nút 📓 Sổ tay và 💡 Gợi ý. Trả lời sai được thử lại.'],
+    ['ĐIỀU TRA', '• Đi tới chỗ có dấu ! màu vàng để tiếp tục câu chuyện.\n• Trước mỗi câu đố, hãy xem hết các đồ vật được đánh dấu. Manh mối tự ghi vào sổ tay.\n• Câu đố chỉ mở khi bạn đứng đúng chỗ (theo dấu ! và radar) rồi bấm E. Đóng bảng bằng dấu ✕ để đi tìm thêm manh mối, quay lại bấm E để mở lại.\n• Mỗi câu đố một kiểu thao tác: vặn ổ khóa, bấm phím, chỉnh đồng hồ, xếp thẻ, soi đồ vật... Gõ phím cũng được với các ổ khóa.\n• Bảng câu đố có nút 📓 Sổ tay và 💡 Gợi ý. Trả lời sai được thử lại.'],
     ['SINH TỒN', '• Ở các màn đêm, Kẻ Điểm Danh đi tuần. Lại gần hoặc chạy gây tiếng động, nó sẽ lao tới.\n• Bị chạm vào mất máu (tùy độ khó). Hết máu thì chơi lại từ điểm lưu gần nhất.\n• Trốn: đứng cạnh tủ, bàn hoặc kệ sách rồi bấm E.\n• Đèn pin (F) làm nó choáng, tốn 25 pin. Nhặt 🔋 để sạc pin, nhặt 💊 để có thuốc.'],
     ['KẾT THÚC', 'Có 4 kết thúc, trong đó có một kết bí mật. Lựa chọn khi nói chuyện làm tăng hoặc giảm Lòng tin. Kết thật cần đủ 7 trang sổ, đủ bằng chứng và trả lời đúng buổi điểm danh cuối cùng.'],
   ];
@@ -943,7 +961,7 @@
         box.append(t);
       }
       s.append(box);
-      addButton(s, '← Quay lại', () => { closeScreen(); resolve(); });
+      addClose(s, () => { closeScreen(); resolve(); });
     }));
   }
 
@@ -987,7 +1005,7 @@
       row('Tốc độ chữ', choice('text', [['Chậm', 35], ['Vừa', 18], ['Nhanh', 6], ['Hiện ngay', 0]]));
       row('Nhiễu hình VHS', toggle('grain', 'Bật', 'Tắt'));
       s.append(box);
-      addButton(s, '← Quay lại', () => { closeScreen(); resolve(); });
+      addClose(s, () => { closeScreen(); resolve(); });
     }));
   }
 
@@ -1004,7 +1022,7 @@
         b.disabled = !open;
       }
       s.append(nav, mk('div', 'foot', 'Chơi lại một đêm sẽ thay điểm "Chơi tiếp" hiện tại.'));
-      addButton(s, '← Quay lại', () => { closeScreen(); resolve(null); });
+      addClose(s, () => { closeScreen(); resolve(null); });
     }));
   }
   function galleryPage() {
@@ -1032,7 +1050,7 @@
         grid_.append(card);
       }
       s.append(grid_);
-      addButton(s, '← Quay lại', () => { closeScreen(); resolve(); });
+      addClose(s, () => { closeScreen(); resolve(); });
     }));
   }
   function endingsPage() {
@@ -1044,7 +1062,7 @@
         box.append(mk('h3', '', seen.includes(+n) ? `✔ ENDING ${n} · ${name}` : `🔒 ENDING ${n} · ???`));
       box.append(mk('p', '', `Đã mở ${seen.length}/4 · Hạng cao nhất ${loadClear().best || '-'}`));
       s.append(box);
-      addButton(s, '← Quay lại', () => { closeScreen(); resolve(); });
+      addClose(s, () => { closeScreen(); resolve(); });
     }));
   }
 
@@ -1063,9 +1081,10 @@
       const what = await new Promise(resolve => page(s => {
         s.append(mk('h2', '', 'PHẦN THƯỞNG PHÁ ĐẢO'));
         const nav = mk('nav', 'menu-list');
-        for (const [label, v] of [['🌙  Chọn đêm', 'night'], ['🖼  Phòng ảnh', 'photo'], ['🏁  Các kết thúc', 'end'], ['←  Quay lại', null]])
+        for (const [label, v] of [['🌙  Chọn đêm', 'night'], ['🖼  Phòng ảnh', 'photo'], ['🏁  Các kết thúc', 'end']])
           addButton(nav, label, () => resolve(v));
         s.append(nav);
+        addClose(s, () => resolve(null));
       }));
       if (!what) { closeScreen(); return null; }
       if (what === 'photo') await galleryPage();
@@ -1112,9 +1131,10 @@
       const pick = await new Promise(resolve => page(s => {
         s.append(mk('h2', '', 'TẠM DỪNG'));
         const nav = mk('nav', 'menu-list');
-        for (const [label, v] of [['▶  Tiếp tục', 'back'], ['🎒  Túi đồ', 'inv'], ['📓  Sổ tay manh mối', 'notes'], ['📖  Hướng dẫn', 'guide'], ['⚙  Cài đặt', 'settings'],['⌂  Về menu chính', 'quit']])
+        for (const [label, v] of [['🎒  Túi đồ', 'inv'], ['📓  Sổ tay manh mối', 'notes'], ['📖  Hướng dẫn', 'guide'], ['⚙  Cài đặt', 'settings'],['⌂  Về menu chính', 'quit']])
           addButton(nav, label, () => resolve(v));
-        s.append(nav, mk('div', 'foot', 'Game tự lưu ở đầu mỗi chương. Về menu chính sẽ mất tiến độ trong chương đang chơi.'));
+        s.append(nav, mk('div', 'foot', 'Bấm ✕ hoặc Esc để chơi tiếp. Về menu chính sẽ mất tiến độ từ lần tự lưu gần nhất.'));
+        addClose(s, () => resolve('back'));
       }));
       if (pick === 'guide') await guidePage();
       else if (pick === 'settings') await settingsPage();
@@ -1132,6 +1152,8 @@
   // campusMode: đang ở bản đồ trường lớn. Ngược lại là một phòng riêng (tầng hầm, ảo giác...).
   let campusMode = false, curZone = null, sceneNight = false, zoneNight = {}, huntZones = [], camX = 0, camY = 0;
   const W = () => grid[0].length, H = () => grid.length;
+  // Còn đang bị săn: kể cả khi đứng trong khu vừa bật đèn thì vẫn trốn được
+  const danger = () => night || huntZones.length > 0;
   const zoneOf = e => (campusMode ? Campus.zoneAt(e.x, e.y) : null);
   const nightOf = z => (z in zoneNight ? zoneNight[z] : sceneNight);
   const huntDelay = () => cfg().delay;
@@ -1194,7 +1216,7 @@
   function campusExtras() {
     for (const sc of Campus.SHORTCUTS) {
       if ((state.shortcuts || []).includes(sc.id)) continue;
-      sc.cells.forEach(([x, y], i) => ents.push({ id: `${sc.id}_${i}`, kind: 'door', name: 'Cửa cài then', x, y, shortcut: sc.id, fixed: true }));
+      sc.cells.forEach(([x, y], i) => ents.push({ id: `${sc.id}_${i}`, kind: sc.kind, name: sc.kind === 'door' ? 'Cửa cài then' : 'Cổng cài then', x, y, shortcut: sc.id, fixed: true }));
     }
     Campus.HIDDEN.forEach(([zone, x, y, text], i) => {
       const z = Campus.ZONES[zone], e = { id: 'hid' + i, kind: 'wall', name: 'Chữ ẩn', x: z.ox + x, y: z.oy + y, line: text, flat: true, secretInk: true };
@@ -1238,6 +1260,7 @@
     if (campusMode) { campusExtras(); ents.push(...Campus.ambient(ents, huntZones.map(h => h.zone), [player.x, player.y])); }
     Campus.placeItems(ents, campusMode ? Campus.grid(Story.MAPS) : grid, [player.x, player.y]);
     if (stay) stepAside(campusMode ? Campus.grid(Story.MAPS) : grid);
+    if (campusMode || opts.guard) ents.push(...Campus.hides(ents, campusMode ? Campus.grid(Story.MAPS) : grid, [player.x, player.y], opts.guard && opts.guard.path));
     for (const h of huntZones) scatterCans(campusMode ? Campus.grid(Story.MAPS) : grid, h.zone, 2);
     if (campusMode) for (const h of huntZones) scatterBars(Campus.grid(Story.MAPS), h.zone);
     if (opts.guard) scatterCans(grid, null, 3);
@@ -1250,7 +1273,8 @@
   function setWorld(def) {
     giveUpCaptive();
     const stay = def.keep && campusMode;
-    world = true; campusMode = true; sceneNight = true; zoneNight = {}; huntZones = [];
+    // Cả trường mặc định là ban ngày; trời tối thì nightfall() tắt đèn mọi khu
+    world = true; campusMode = true; sceneNight = false; zoneNight = {}; huntZones = [];
     hero = 'huy'; dark = false; $('stats').style.display = '';
     ents = [];
     const zoneName = r => r.zone || r.map;
@@ -1265,7 +1289,7 @@
       }
       for (const e of r.ents) if (e.to && e.lock) {
         const target = zoneName(def.rooms[e.to[0]]);
-        (Campus.GATES[target] || []).forEach(([x, y], i) => ents.push({ id: e.id + '_' + i, kind: 'door',
+        (Campus.GATES[target] || []).forEach(([x, y, kind], i) => ents.push({ id: e.id + '_' + i, kind,
           name: e.name, x, y, lock: e.lock, consume: e.consume }));
       }
     }
@@ -1275,6 +1299,7 @@
     ents.push(...Campus.ambient(ents, huntZones.map(h => h.zone), [player.x, player.y]));
     Campus.placeItems(ents, Campus.grid(Story.MAPS), [player.x, player.y]);
     if (stay) stepAside(Campus.grid(Story.MAPS));
+    ents.push(...Campus.hides(ents, Campus.grid(Story.MAPS), [player.x, player.y]));
     for (const h of huntZones) { scatterCans(Campus.grid(Story.MAPS), h.zone, 2); scatterBars(Campus.grid(Story.MAPS), h.zone); }
     startScene();
   }
@@ -1309,7 +1334,7 @@
     curZone = z;
     night = nightOf(z);
     mapName = Campus.ZONES[z].map;
-    if (!(stalker && stalker.hunting)) setMood(night ? 'night' : 'day');
+    if (!(stalker && stalker.hunting)) setMood(danger() ? 'night' : 'day');
     toast(`📍 ${Campus.ZONES[z].title}`, 1500);
     refreshObjective();
   }
@@ -1362,6 +1387,7 @@
       x.fillStyle = ch === '.' ? (z ? Campus.ZONES[z].color : '#7a746a') : ch === '#' ? '#0c0a10' : '#2a2430';
       x.fillRect(Math.floor(i * scale), Math.floor(j * scale), Math.ceil(scale), Math.ceil(scale));
     }
+    for (const e of ents) if (e.hide) { x.fillStyle = '#3ce07a'; x.fillRect(e.x * scale, e.y * scale, scale, scale); }
     for (const e of ents) if (e.lock) { x.fillStyle = '#ff3030'; x.fillRect(e.x * scale - 1, e.y * scale - 1, scale + 2, scale + 2); }
     if (campusMode) {
       x.font = `bold ${Math.max(8, Math.round(scale * 2.7))}px Segoe UI`; x.textAlign = 'center';
@@ -1433,8 +1459,8 @@
     x.drawImage(base, 0, 0);
     drawMiniMarks(x, 0, 0, scale, performance.now());
     p.appendChild(c);
-    p.appendChild(mk('div', 'muted', 'Chấm trắng xanh: bạn · Ô vàng: mục tiêu · Ô đỏ: cửa đang khóa'));
-    addButton(p, 'Đóng', closePanel);
+    p.appendChild(mk('div', 'muted', 'Chấm trắng xanh: bạn · Ô vàng: mục tiêu · Ô đỏ: cửa đang khóa · Ô xanh lá: chỗ trốn'));
+    addClose(p, closePanel);
   }
 
   // Manh mối phụ: không bắt buộc, kể thêm chuyện, ghi vào sổ tay
@@ -1612,12 +1638,12 @@
   }
   function updateEnt(id, change) { const e = ents.find(x => x.id === id); if (e) Object.assign(e, change); }
   // Bật đèn một khu
-  function lightZone(zone) {
-    zoneNight[zone] = false;
+  function lightZone(zone, lit = true) {
+    zoneNight[zone] = !lit;
     if (!campusMode) return;
     bg = Sprites.campus(Story.MAPS, nightOf);
-    if (curZone === zone) { night = false; setMood('day'); }
-    flash = .6;
+    if (curZone === zone) { night = !lit; if (!(stalker && stalker.hunting)) setMood(danger() ? 'night' : 'day'); }
+    if (lit) flash = .6;
   }
 
   // Phòng bí mật sau kệ sách thư viện: mở khi đủ manh mối phụ. Cảnh đang chơi được giữ nguyên.
@@ -1725,7 +1751,29 @@
     return t.length ? t[Math.random() * t.length | 0] : null;
   };
   // Người chơi có đang ở khu có quái không
-  const huntHere = () => huntZones.find(h => !h.zone || h.zone === curZone);
+  // Đã thức thì nó đi khắp trường, không chỉ quanh quẩn ở một khu
+  const huntHere = () => huntZones.find(h => !h.zone || h.zone === curZone) || (campusMode ? huntZones[0] : undefined);
+  // Chỗ nó hiện ra: đâu đó trong trường, không quá gần mà cũng không quá xa, và đi tới được chỗ người chơi
+  const spawnTile = () => {
+    if (!campusMode) return farTile();
+    const t = floorTiles(null).filter(([x, y]) => { const d = Math.abs(x - player.x) + Math.abs(y - player.y); return d >= 10 && d <= 24; });
+    for (let i = 0; i < 8 && t.length; i++) {
+      const [x, y] = takeAny(t);
+      if (pathStep({ x, y }, player)) return [x, y];
+    }
+    return farTile();
+  };
+  // Đi tuần: hơn nửa số lần mò về khu người chơi đang đứng, còn lại sang một khu bất kỳ
+  const roamGoal = () => {
+    let zone = null;
+    if (campusMode) {
+      const all = Object.keys(Campus.ZONES);
+      zone = Math.random() < .55 ? curZone : all[Math.random() * all.length | 0];
+    }
+    const t = floorTiles(zone);
+    return t[Math.random() * t.length | 0];
+  };
+  let hidSpot = null;   // đang núp trong chỗ trốn nào (null = nép tạm cạnh đồ đạc)
   const canHide = () => [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => 'LDBMGPSHC'.includes((grid[player.y + dy] || '')[player.x + dx] || '#'));
 
   function setHunting(on) {
@@ -1748,14 +1796,14 @@
       if (!spawnAt) { spawnAt = now + huntDelay(); huntType = here.type; return; }
       if (now > spawnAt) {
         spawnAt = 0;
-        const t = farTile();
+        const t = spawnTile();
         if (t) {
           stalker = { x: t[0], y: t[1], next: now + (hard() ? 500 : 900), hunting: false, stunned: 0, goal: null, type: huntType, look: huntType };
           SOUNDS.knock(3);
           if (nightNo() >= 3) setTimeout(() => toast('Nó nhanh hơn đêm trước... và đã biết lục chỗ trốn.', 3200), 4700);
-          toast({ ke: 'Cộc... cộc... cộc... Nó đang ở trong phòng này.',
-            blind: 'Tiếng gõ... Thứ không có mắt đang lần theo tiếng bước chân. Đừng chạy!',
-            mirror: 'Mặt gương nứt ra... Bóng trong gương chỉ đi khi bạn quay lưng. Giữ C để đi lùi.' }[huntType], 4500);
+          toast({ ke: 'Cộc... cộc... cộc... Có thứ gì đang đi quanh trường.',
+            blind: 'Tiếng gõ... Thứ không có mắt đang đi khắp trường, lần theo tiếng bước chân. Đừng chạy!',
+            mirror: 'Mặt gương nứt ra... Bóng trong gương đã bước ra ngoài. Giữ C để đi lùi mà vẫn nhìn nó.' }[huntType], 4500);
         }
       }
       return;
@@ -1770,7 +1818,7 @@
     let aware;
     // Từ mức Vừa, Tiếng gõ nghe được cả hơi thở khi ở sát
     if (type === 'blind') aware = !hidden && ((running && d <= 10) || (now - lastStep < 350 && d <= 3) || d <= (tier() === 'easy' ? 1 : 2));
-    else if (type === 'mirror') aware = !hidden;
+    else if (type === 'mirror') aware = !hidden && d <= 12;
     else aware = !hidden && (d <= cfg().sight || (running && d <= cfg().sight + 4));
     const distracted = type !== 'mirror' && d > 1 && lured(stalker, now, 14);
     if (distracted) { aware = false; stalker.memory = 0; }
@@ -1786,7 +1834,6 @@
       toast('Đèn pin phụt tắt!', 2200);
     }
     if (chasing && type === 'ke' && startLunge(now, d)) return;
-    if (chasing && !huntHere() && !stalker.followed) { stalker.followed = true; toast('Nó đuổi theo ra tận đây!', 2500); }
     if (distracted) {
       stalker.next = now + 380;
       const to = pathStep(stalker, lure);
@@ -1795,9 +1842,10 @@
     }
     if (type === 'mirror' && aware) {
       const [fx, fy] = player.dir;
-      if (fx * (stalker.x - player.x) + fy * (stalker.y - player.y) > 0) { stalker.next = now + 120; stalker.frozen = true; return; }
-      stalker.frozen = false;
+      // Chỉ đứng im khi ở đủ gần để bạn thật sự nhìn thấy nó
+      if (d <= 8 && fx * (stalker.x - player.x) + fy * (stalker.y - player.y) > 0) { stalker.next = now + 120; stalker.frozen = true; return; }
     }
+    stalker.frozen = false;
     stalker.next = now + (stalker.hunting ? cfg()[type] : cfg().patrol) * evolve();
     let step;
     if (stalker.hunting) {
@@ -1820,10 +1868,7 @@
       }
     }
     else {
-      if (!stalker.goal || (stalker.goal[0] === stalker.x && stalker.goal[1] === stalker.y) || Math.random() < .05) {
-        const t = floorTiles(campusMode ? Campus.zoneAt(stalker.x, stalker.y) : null);
-        stalker.goal = t[Math.random() * t.length | 0];
-      }
+      if (!stalker.goal || (stalker.goal[0] === stalker.x && stalker.goal[1] === stalker.y) || Math.random() < .008) stalker.goal = roamGoal();
       step = pathStep(stalker, { x: stalker.goal[0], y: stalker.goal[1] });
       if (step && step[0] === player.x && step[1] === player.y) step = null;   // đi tuần không đụng chỗ trốn
     }
@@ -1873,7 +1918,7 @@
     if (!twin) {
       if (!twinAt) twinAt = now + 9000;
       else if (now > twinAt) {
-        const t = farTile();
+        const t = spawnTile();
         if (t) { twin = { x: t[0], y: t[1], next: now + 900, stunned: 0, goal: null, type: stalker.type, look: stalker.type }; twinAt = 0; SOUNDS.knock(2); toast('...Có tới HAI đứa.', 3000); }
       }
       return;
@@ -1882,14 +1927,11 @@
     const chasing = !hidden && dist(twin) <= cfg().sight;
     twin.hunting = chasing;
     twin.next = now + (chasing ? cfg()[twin.type] * 1.35 : cfg().patrol * 1.2);
-    if (chasing && twin.type === 'mirror' && player.dir[0] * (twin.x - player.x) + player.dir[1] * (twin.y - player.y) > 0) return;
+    if (chasing && twin.type === 'mirror' && dist(twin) <= 8 && player.dir[0] * (twin.x - player.x) + player.dir[1] * (twin.y - player.y) > 0) return;
     let step;
     if (chasing) step = pathStep(twin, player);
     else {
-      if (!twin.goal || (twin.goal[0] === twin.x && twin.goal[1] === twin.y)) {
-        const t = floorTiles(campusMode ? Campus.zoneAt(twin.x, twin.y) : null);
-        twin.goal = t[Math.random() * t.length | 0];
-      }
+      if (!twin.goal || (twin.goal[0] === twin.x && twin.goal[1] === twin.y)) twin.goal = roamGoal();
       step = pathStep(twin, { x: twin.goal[0], y: twin.goal[1] });
       if (step && step[0] === player.x && step[1] === player.y) step = null;
     }
@@ -2074,7 +2116,7 @@
     const d = document.createElement('div');
     d.className = 'toolout'; d.style.display = 'block'; d.textContent = text;
     p.appendChild(d);
-    addButton(p, 'Cất vào sổ tay', closePanel);
+    addClose(p, closePanel);
   }
 
   function pickup(e) {
@@ -2114,6 +2156,16 @@
     return list.find(e => facing(e) && targets.includes(e.id)) || list.find(e => targets.includes(e.id)) || list.find(facing) || list[0];
   }
 
+  function hide(spot) {
+    hidden = true;
+    hidSpot = spot;
+    if (stalker) stalker.sawHide = stalker.hunting;
+    if (comp) [comp.x, comp.y] = [player.x, player.y];   // bạn đồng hành nấp cùng chỗ
+    SOUNDS.open();
+    setHunting(false);
+    toast(spot ? `Bạn chui vào ${spot.name.toLowerCase()}... (bấm E hoặc di chuyển để ra)` : 'Bạn nín thở nép vào chỗ tối... (bấm E hoặc di chuyển để ra)');
+  }
+
   function interact() {
     if (busy()) return;
     if (hidden) { hidden = false; toast('Bạn rời chỗ trốn.'); return; }
@@ -2128,15 +2180,13 @@
     if (e && e.save) { pcMenu(e); return; }
     if (e && e.lock) { unlockDoor(e); return; }
     if (e && e.side) { sideClue(e); return; }
+    if (e && e.lever && !(waiting && waiting.ids.includes(e.id))) { toast('Cầu dao. Lúc này chưa cần đụng tới.', 2000); return; }
+    if (e && e.hide) {
+      if (danger()) hide(e); else toast(`${e.name}: trốn được ở đây khi trời tối.`, 2200);
+      return;
+    }
     if (!e || (!(waiting && waiting.ids.includes(e.id)) && !e.line)) {
-      if (canHide() && night) {
-        hidden = true;
-        if (stalker) stalker.sawHide = stalker.hunting;
-        if (comp) [comp.x, comp.y] = [player.x, player.y];   // bạn đồng hành nấp cùng chỗ
-        SOUNDS.open();
-        setHunting(false);
-        toast('Bạn nín thở trốn vào chỗ tối... (bấm E hoặc di chuyển để ra)');
-      }
+      if (canHide() && danger()) hide(null);
       return;
     }
     if (waiting && waiting.ids.includes(e.id)) {
@@ -2156,14 +2206,19 @@
   // ---------- Điều khiển ----------
   const DIRS = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0], KeyW: [0, -1], KeyS: [0, 1], KeyA: [-1, 0], KeyD: [1, 0] };
   addEventListener('keydown', e => {
+    // Ổ khóa, bàn phím, đồng hồ... nhận phím gõ trước (kẻ cả chữ V, W, A, S, D, E)
+    const pad = $('panel').style.display === 'block' && $('panel').typeKey;
+    if (pad && e.key !== 'Escape' && !e.ctrlKey && !e.altKey && !e.metaKey && pad(e)) { e.preventDefault(); return; }
     if (e.code === 'KeyV') { toggleMute(); return; }
     if (holding) { if (['Space', 'Enter', 'KeyE'].includes(e.code) && !e.repeat) breathPress(); e.preventDefault(); return; }
     // Bảng đang mở bằng phím nào thì bấm lại phím đó (hoặc Esc) để đóng
     const open = $('panel').style.display === 'block' && $('panel').dataset.toggle;
-    if (open && (e.code === open || e.code === 'Escape' || (open === 'Tab' && e.code === 'KeyM'))) { e.preventDefault(); if (!e.repeat) closePanel(); return; }
-    if (e.code === 'Escape' && $('panel').style.display === 'block' && $('panel').park) { e.preventDefault(); if (!e.repeat) $('panel').park(); return; }
+    if (open && (e.code === open || e.code === 'Escape' || (open === 'Tab' && e.code === 'KeyM'))) { e.preventDefault(); if (!e.repeat) ($('panel').dismiss || closePanel)(); return; }
+    if (e.code === 'Escape') {   // Esc = bấm ✕ của thứ đang mở
+      const top = [['screen', 'flex'], ['panel', 'block']].map(([id, shown]) => $(id).style.display === shown && $(id)).find(Boolean);
+      if (top && top.dismiss) { e.preventDefault(); if (!e.repeat) top.dismiss(); return; }
+    }
     if (e.code === 'Escape') { if (!busy() && !menuMode) pauseMenu(); return; }
-    if (e.code === 'KeyX' && !e.repeat) { reopen(); return; }
     if (e.code === 'KeyN' && !busy() && !monster && hero === 'huy') { showNotebook(); return; }
     if (e.code === 'KeyI' && !busy() && !monster && hero === 'huy') { showInventory(); return; }
     if ((e.code === 'Tab' || e.code === 'KeyM') && $('screen').style.display !== 'flex') { e.preventDefault(); if (!busy() && !monster && !menuMode && hero === 'huy') showSchoolMap(); return; }
@@ -2188,7 +2243,7 @@
     }
     const n = /^(?:Digit|Numpad)([1-9])$/.exec(e.code);
     if (n && $('panel').style.display === 'block') {
-      const b = $('panel').querySelectorAll('button')[n[1] - 1];
+      const b = $('panel').querySelectorAll('button:not(.xclose)')[n[1] - 1];
       if (b) b.click();
     }
   });
@@ -2450,6 +2505,7 @@
     list.sort((a, b) => a.depth - b.depth);
     for (const { e, me, ke, ghost, a } of list) {
       if (!me && unseen(e)) continue;
+      if (me && hidden) continue;   // đã trốn: Huy biến mất (người đi cùng cũng vậy)
       const px = a ? snap(a.x) : e.x * T, py = a ? snap(a.y) : e.y * T;
       if (ke || (!e.kind && e.look === 'ke')) { drawMonster(e, px, py, now, ox, oy, ghost); continue; }
       if (e === guard) { drawGuardBody(a, now, ox, oy); continue; }
@@ -2472,7 +2528,6 @@
       g.beginPath(); g.ellipse(px + 24, py + 44, 14, 4, 0, 0, 7); g.fill();
       const dir = me ? dirName(player.dir) : e.dir ? dirName(e.dir) : a.moving && a.dir ? dirName(a.dir) : dist(e) <= 2 ? toward(e, player) : 'down';
       const pose = poseOf(e, a, now);
-      if (me && hidden) g.globalAlpha = .35;
       g.drawImage(Sprites.actor(me ? hero : e.look || e.id, dir, pose), px - 6, py - 9, 60, 60);
       g.globalAlpha = 1;
       if (pose.tired) {   // thở dốc
@@ -2629,8 +2684,8 @@
     // Gợi ý phím E khi đứng cạnh thứ tương tác được
     if (!menuMode && !busy() && !hidden) {
       const e = nearby();
-      if (e && (e.captive || e.shortcut || e.bar || e.pickup || e.save || e.lock || e.side || e.line || e.exit || e.secret || e.reset || targets.includes(e.id))) {
-        const label = e.captive ? 'E  Kéo lại!' : e.shortcut ? 'E  Rút then' : e.bar ? 'E  Dẹp đi' : e.pickup ? 'E  Nhặt' : e.save ? 'E  Máy tính' : e.lock ? 'E  Mở khóa' : e.reset ? 'E  Đặt lại thùng'
+      if (e && (e.captive || e.shortcut || e.bar || e.pickup || e.save || e.lock || e.side || e.line || e.exit || e.secret || e.reset || (e.hide && danger()) || targets.includes(e.id))) {
+        const label = e.hide ? 'E  Trốn' : e.captive ? 'E  Kéo lại!' : e.shortcut ? 'E  Rút then' : e.bar ? 'E  Dẹp đi' : e.pickup ? 'E  Nhặt' : e.save ? 'E  Máy tính' : e.lock ? 'E  Mở khóa' : e.reset ? 'E  Đặt lại thùng'
           : e.exit ? 'E  Ra ngoài' : e.lever ? 'E  Gạt cầu dao' : e.line && !e.kind ? 'E  Nói chuyện' : 'E  Xem';
         const cx = psx, cy = psy + T / 2 + 4;
         g.font = 'bold 13px Segoe UI'; g.textAlign = 'center';
@@ -2708,7 +2763,8 @@
       }
       // Quái tới lục chỗ trốn
       if (hidden && stalker && stalker.type !== 'mirror' && now > breathAfter && now > stalker.stunned
-        && dist(stalker) <= (stalker.sawHide ? 5 : nightNo() >= 3 ? 3 : 2)) startBreath();
+        && dist(stalker) <= (hidSpot ? (stalker.sawHide ? 4 : tier() === 'nightmare' ? 2 : 1)
+          : stalker.sawHide ? 5 : nightNo() >= 3 ? 3 : 2)) startBreath();
       if (deadline) {
         deadline.box.left -= Math.min(dt, 100) / 1000;
         if (deadline.box.left <= 0) { const done = deadline.done; deadline = null; done(); }
@@ -2731,7 +2787,7 @@
       twinStep(now);
       guardStep(now);
       // Tim đập và tiếng thở khi nó tới gần
-      if (night && !menuMode) {
+      if (danger() && !menuMode) {
         const near = nearThreat();
         if (near <= 8 && now > heartAt) {
           heartAt = now + 260 + near * 100;

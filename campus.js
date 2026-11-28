@@ -47,8 +47,26 @@ const Campus = (() => {
   ];
   // Lối tắt: cửa chỉ rút then được từ một phía
   const SHORTCUTS = [
-    { id: 'sc1', cells: [[39, 6], [39, 7]], from: x => x >= 40 },
-    { id: 'sc2', cells: [[14, 13], [15, 13]], from: (x, y) => y <= 12 },
+    { id: 'sc1', kind: 'gate_side', cells: [[39, 6], [39, 7]], from: x => x >= 40 },
+    { id: 'sc2', kind: 'door', cells: [[14, 13], [15, 13]], from: (x, y) => y <= 12 },
+  ];
+  // Những lối nằm ngoài trời (số thứ tự trong PATHS). Còn lại là hành lang trong nhà hoặc cửa ra vào tòa nhà.
+  const OUTDOOR = [0, 2, 10];
+  // Khung cửa vẽ sẵn ở mỗi lối: [hướng, x, y, số ô, kiểu]
+  // 'h': cửa nhìn thẳng, chắn ngang hàng y; 'v': cửa nhìn nghiêng, nằm ở cạnh trái cột x
+  const DOORWAYS = [
+    ['v', 20, 5, 2, 'gate'],     // vườn - sân trước
+    ['h', 29, 12, 2, 'entry'],   // sân trước - hành lang
+    ['h', 50, 13, 2, 'gate'],    // sân sau - nhà xe
+    ['v', 20, 18, 3, 'indoor'],  // nhà vệ sinh - hành lang
+    ['v', 40, 18, 2, 'entry'],   // hành lang - nhà xe
+    ['h', 23, 26, 2, 'indoor'],  // hành lang - lớp học
+    ['h', 12, 25, 1, 'indoor'],  // nhà vệ sinh - thư viện
+    ['v', 20, 36, 1, 'indoor'],  // thư viện - lớp học
+    ['v', 40, 36, 2, 'indoor'],  // lớp học - phòng y tế
+    ['h', 58, 26, 1, 'entry'],   // nhà xe - phòng y tế
+    ['v', 40, 6, 2, 'gate'],     // lối tắt sân trước - sân sau
+    ['h', 14, 13, 2, 'entry'],   // lối tắt vườn - nhà vệ sinh
   ];
   // Chữ ẩn: [khu, x, y, nội dung] — chỉ hiện dưới đèn pin
   const HIDDEN = [
@@ -59,7 +77,7 @@ const Campus = (() => {
     ['nhaxe', 17, 6, '"Nghe tiếng gõ thì đừng bỏ đi."'],
   ];
   // Hai cửa vào thư viện (dùng khi thư viện bị khóa)
-  const GATES = { library: [[12, 23], [19, 36]] };
+  const GATES = { library: [[12, 25, 'door'], [19, 36, 'door_side']] };
 
   let cache = null;
   function grid(maps) {
@@ -209,5 +227,108 @@ const Campus = (() => {
     return ents;
   }
 
-  return { SHORTCUTS, HIDDEN, ZONES, GARDEN, PATHS, GATES, W, H, grid, zoneAt, AMBIENT, SIDE_TOTAL, ambient, placeItems };
+  // Chỗ trốn ở mỗi khu: [hình, tên]
+  const HIDE_LOOK = {
+    vuon: ['hide_bush', 'Bụi cây rậm'], yard: ['hide_bush', 'Bụi cây rậm'], saubai: ['hide_bush', 'Bụi cây rậm'],
+    hall: ['hide_cupboard', 'Tủ trống'], vesinh: ['hide_cupboard', 'Tủ dụng cụ'], nhaxe: ['hide_boxes', 'Đống thùng carton'],
+    library: ['hide_wardrobe', 'Tủ sách rỗng'], classroom: ['hide_wardrobe', 'Tủ đồ lớp'],
+    ham: ['hide_boxes', 'Đống thùng carton'],
+  };
+  const HIDE_PER_ZONE = 3;
+  // Trả về các chỗ trốn cho một cảnh (không sửa ents). Chỗ trốn kê dựa lưng vào tường hoặc đồ đạc,
+  // hai bên và hàng phía trước còn trống nên không bao giờ bít lối đi.
+  // guardPath: tuyến đi tuần, không đặt lên các điểm mốc của nó.
+  function hides(ents, g, start, guardPath) {
+    const inCampus = g[0].length === W;
+    const free = (x, y) => !!g[y] && g[y][x] === '.';
+    // Phòng riêng (tầng hầm): chỉ đặt ở nơi đi tới được, không đặt sau cánh cửa đang đóng
+    let reach = null;
+    if (!inCampus) {
+      reach = new Set([start.join()]);
+      const queue = [start];
+      while (queue.length) {
+        const [a, b] = queue.shift();
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const k = (a + dx) + ',' + (b + dy);
+          if (!reach.has(k) && free(a + dx, b + dy) && !ents.some(e => e.x === a + dx && e.y === b + dy && !e.flat)) { reach.add(k); queue.push([a + dx, b + dy]); }
+        }
+      }
+    }
+    // gap: khoảng chừa quanh người và đồ; diag: tính cả ô chéo
+    const blocked = (x, y, diag = true) =>
+      (reach && !reach.has(x + ',' + y))
+      || Math.max(Math.abs(start[0] - x), Math.abs(start[1] - y)) <= 2
+      || ents.some(e => (diag ? Math.max(Math.abs(e.x - x), Math.abs(e.y - y)) : Math.abs(e.x - x) + Math.abs(e.y - y)) <= 1
+        || ((e.push || e.plate) && e.y === y && Math.abs(e.x - x) < 12))
+      || (guardPath || []).some(([px, py]) => Math.max(Math.abs(px - x), Math.abs(py - y)) <= 1)
+      || (inCampus && PATHS.some(([x1, y1, x2, y2]) => Math.max(x1 - x, 0, x - x2) + Math.max(y1 - y, 0, y - y2) <= 2));
+    // Mặt trước còn trống theo hướng nào thì chỗ trốn quay mặt về hướng đó
+    const fits = (x, y) => free(x, y) && !free(x, y - 1) && [[-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]].every(([dx, dy]) => free(x + dx, y + dy));
+    const out = [];
+    const sides = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+    // Khu chật: đặt ở ô sát tường bất kỳ, miễn là bỏ ô đó đi thì các ô quanh nó vẫn thông nhau
+    const keepsWay = (x, y, z) => {
+      const open = (a, b) => a >= z.ox && a < z.ox + 20 && b >= z.oy && b < z.oy + 13 && free(a, b) && !(a === x && b === y)
+        && !ents.some(e => e.x === a && e.y === b && !e.flat) && !out.some(e => e.x === a && e.y === b);
+      const around = sides.map(([dx, dy]) => [x + dx, y + dy]).filter(([a, b]) => open(a, b));
+      if (!around.length) return false;
+      const seen = new Set([around[0].join()]), queue = [around[0]];
+      while (queue.length) {
+        const [a, b] = queue.shift();
+        for (const [dx, dy] of sides) {
+          const k = (a + dx) + ',' + (b + dy);
+          if (!seen.has(k) && open(a + dx, b + dy)) { seen.add(k); queue.push([a + dx, b + dy]); }
+        }
+      }
+      return around.every(n => seen.has(n.join()));
+    };
+    // Phòng y tế: chui xuống gầm giường, gầm ghế có sẵn trong phòng (không chiếm thêm ô nào)
+    const underFurniture = z => {
+      const found = [];
+      for (let y = z.oy; y < z.oy + 12; y++) for (let x = z.ox; x < z.ox + 20; x++) {
+        const ch = g[y][x];
+        if ((ch === 'H' || ch === 'Q') && free(x, y + 1) && !ents.some(e => (e.x === x && (e.y === y || e.y === y + 1)))) found.push({ x, y, ch });
+      }
+      const picked = [];
+      for (const ch of ['H', 'Q', 'H']) {   // hai giường, một hàng ghế
+        const gap = s => (picked.length ? Math.min(...picked.map(p => Math.abs(p.x - s.x) + Math.abs(p.y - s.y))) : 99);
+        const best = found.filter(s => s.ch === ch && gap(s) >= 3).sort((a, b) => gap(b) - gap(a))[0];
+        if (best) picked.push(best);
+      }
+      return picked.map((s, i) => ({ id: `hide_room_${i}`, kind: s.ch === 'H' ? 'hide_underbed' : 'hide_underseat',
+        name: s.ch === 'H' ? 'Gầm giường' : 'Gầm ghế', x: s.x, y: s.y, hide: true, fixed: true }));
+    };
+    const GARDENS = ['vuon', 'yard', 'saubai'];
+    for (const zone of inCampus ? Object.keys(ZONES) : ['ham']) {
+      const z = inCampus ? ZONES[zone] : { ox: 0, oy: 0 };
+      if (zone === 'room') { out.push(...underFurniture(z)); continue; }
+      const spots = [];
+      for (let y = z.oy + 1; y < z.oy + 12; y++) for (let x = z.ox + 1; x < z.ox + 19; x++) if (fits(x, y) && !blocked(x, y)) spots.push([x, y]);
+      const picked = [];
+      while (picked.length < HIDE_PER_ZONE) {   // rải xa nhau nhất có thể
+        let best = null;
+        for (const [x, y] of spots) {
+          const gap = picked.length ? Math.min(...picked.map(([px, py]) => Math.abs(px - x) + Math.abs(py - y))) : 40 - ((x * 7 + y * 13) % 17);
+          if (gap >= 4 && (!best || gap > best.gap)) best = { x, y, gap };
+        }
+        if (!best) break;
+        picked.push([best.x, best.y]);
+      }
+      // Ngoài vườn và sân: mỗi khu có một đống rác thay cho một bụi cây
+      const add = ([x, y], i) => {
+        const [kind, name] = i === 0 && GARDENS.includes(zone) ? ['hide_trash', 'Đống rác'] : HIDE_LOOK[zone];
+        out.push({ id: `hide_${zone}_${i}`, kind, name, x, y, hide: true, fixed: true });
+      };
+      picked.forEach(add);
+      for (let y = z.oy + 1; y < z.oy + 12 && picked.length < 2; y++) for (let x = z.ox + 1; x < z.ox + 19 && picked.length < 2; x++) {
+        if (!free(x, y) || sides.every(([dx, dy]) => free(x + dx, y + dy)) || blocked(x, y, false)) continue;
+        if (picked.some(([px, py]) => Math.abs(px - x) + Math.abs(py - y) < 4) || !keepsWay(x, y, z)) continue;
+        add([x, y], picked.length);
+        picked.push([x, y]);
+      }
+    }
+    return out;
+  }
+
+  return { hides, OUTDOOR, DOORWAYS, SHORTCUTS, HIDDEN, ZONES, GARDEN, PATHS, GATES, W, H, grid, zoneAt, AMBIENT, SIDE_TOTAL, ambient, placeItems };
 })();
