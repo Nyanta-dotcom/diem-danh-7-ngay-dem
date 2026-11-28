@@ -410,6 +410,9 @@ const Story = (() => {
     E.beep(n);
     E.setMap('classroom', { at: [16, 9], ents: [lech, ...ents, pc(n, 0, 1, 11)] });
     E.clock.start(T(21, 30));
+    st().hp = 100;
+    E.refresh();
+    E.toast('☀ BAN NGÀY: đi tìm manh mối. Phản diện chưa thức dậy.', 4500);
     await note('Huy giật mình tỉnh dậy trên ghế số 5. Bảng đen ghi ngày 14/11. Ngoài trời mưa.');
     await E.waitFor(['lech'], 'Có gì đó trong lớp nằm sai chỗ...');
   }
@@ -417,6 +420,16 @@ const Story = (() => {
   async function resume(n, stage) {
     await E.title(`ĐÊM ${n}`, `Tiếp tục từ điểm lưu ${stage}`);
     E.beep(n);
+  }
+
+  // Ban ngày tìm manh mối, đủ rồi trời mới tối. Đã tối rồi mà tải lại điểm lưu thì không phải tìm lại.
+  // key: đêm nào; chapter, stage: điểm tự lưu; hunts: khu nào có phản diện đi săn
+  async function daytime(key, chapter, stage, hunts, tasks) {
+    if (st().dark === key) { await E.nightfall(hunts, true); return; }
+    if (await tasks() === 'END') return 'END';
+    st().dark = key;
+    await E.nightfall(hunts);
+    E.autosave(chapter, stage);
   }
 
   async function ring(answered, missed) {
@@ -480,6 +493,7 @@ const Story = (() => {
     }
     if (stage <= 2) {
       if (stage === 2) await resume(1, 2);
+      else await E.nightfall(null);
       E.clock.start(T(22, 30));
       E.setMap('classroom', { at: [16, 9], keep: stage !== 2, night: true, hunt: true, ents: [
         thing('k1', 'paper', 'Chữ khắc trên bàn đầu', 4, 5),
@@ -487,6 +501,7 @@ const Story = (() => {
         { ...thing('k3', 'paper', 'Chữ khắc trên tủ hành lang', 16, 5), zone: 'hall' }, thing('desk', 'box', 'Ngăn bàn giáo viên', 7, 2),
         item('med', 2, 10), item('bat', 18, 3), pc(1, 2, 18, 11), disk(6, 11),
       ] });
+      if (stage !== 2) E.autosave(0, 2);
       await note('22:30. Đèn cả trường tắt phụt. Từ phía lớp học vọng ra tiếng bước chân lê dưới sàn.');
       await note('⚠ Kẻ Điểm Danh lảng vảng trong bóng tối. Bị nó chạm vào sẽ mất máu.\n• Giữ Shift: chạy (nhưng nó nghe thấy tiếng)\n• Bấm E khi đứng cạnh bàn, tủ: trốn\n• Bấm F: chiếu đèn pin làm nó choáng\n• Bấm Q: uống thuốc hồi máu\n• Máy tính góc phòng là điểm lưu');
       await search([
@@ -559,56 +574,59 @@ const Story = (() => {
           thing('pagecode', 'paper', 'Trang sổ của Nhiên', 13, 9), { ...thing('tip', 'paper', 'Mẩu giấy kẹp trong sổ', 6, 8), zone: 'nhaxe' },
           pc(2, 1, 1, 3), ...doc('tinnhan', 16, 3), person('tlong', 'Thành Long', 8, 7), door('d_san', 'Lối vào tòa nhà', 10, 11, 'hanhlang', 10, 6),
         ] },
-        hanhlang: { map: 'hall', title: 'Hành lang tầng 1', night: true, ents: [
+        hanhlang: { map: 'hall', title: 'Hành lang tầng 1', ents: [
           door('d_hl_san', 'Cửa ra sân', 10, 7, 'san', 10, 10), door('d_hl_lop', 'Cửa lớp học', 1, 6, 'lop', 17, 11),
           { ...door('d_hl_tv', 'Cửa thư viện (quẹt thẻ)', 18, 6, 'thuvien', 11, 10, 'libcard'), consume: true },
           person('duyanh', 'Duy Anh', 6, 5, 'Tao về đây. Mai còn trực nhật sớm.'),
         ] },
-        lop: { map: 'classroom', title: 'Lớp học', night: true, ents: [
+        lop: { map: 'classroom', title: 'Lớp học', ents: [
           door('d_lop', 'Ra hành lang', 18, 11, 'hanhlang', 2, 6), thing('ngan', 'box', 'Ngăn bàn của Nhiên', 4, 5),
         ] },
-        thuvien: { map: 'library', title: 'Thư viện', night: true, hunt: 'blind', ents: [
+        thuvien: { map: 'library', title: 'Thư viện', ents: [
           door('d_tv', 'Ra hành lang', 12, 11, 'hanhlang', 17, 6),
           thing('anhgv', 'paper', 'Ảnh tập thể giảng viên', 14, 8), thing('tuhoso', 'box', 'Tủ hồ sơ nhân sự', 7, 1),
           ...pg(2, 1, 11), item('bat', 1, 8), item('med', 18, 11), ...doc('phieumuon', 18, 6),
         ] },
       },
     });
-    E.companion('phu', 'Phú');
-    await note('Có tiếng chân chạy tới. Ngoài sân trước, hàng cây dọc đường Hoa Phượng rũ nước mưa.');
-    await talk([['Phú', 'Huy! Tao tìm mày nãy giờ. Tao đi với mày, tìm Nhiên.'],
-      ['Phú', 'Nhiên đang làm kỷ yếu "15 năm". Nó lục hồ sơ cũ suốt.'],
-      ['Phú', 'Chiều nay mày nói nó "muốn làm gì thì làm". Nó buồn lắm đó.'], ['Huy', '...']]);
-    remember('Chiều 14/11, Huy cãi nhau với Nhiên vì chuyện kỷ yếu.');
-    await note('👥 Phú đi cùng bạn. Phú sẽ cảnh báo khi có quái tới gần.\nĐừng để quái chạm vào Phú: nếu Phú bị bắt, bạn sẽ không đạt được kết thật.');
-    await E.waitFor(['an'], 'Hỏi An.');
-    await say('An', 'Nhiên hay nhắc tới "một thầy giáo tự dưng biến mất". Cậu ấy nói trường đã giấu chuyện đó.');
-    remember('An: Nhiên đang điều tra "một thầy giáo tự dưng biến mất".');
-    await E.waitFor(['vy'], 'Hỏi Vy.');
-    await say('Vy', 'Tin nhắn cuối anh ấy gửi em: "Nếu anh không về, tìm cuốn sổ bìa xanh."');
-    if (await E.choose('Bạn sẽ...', ['Hứa với Vy sẽ tìm ra Nhiên', 'Bảo Vy đừng lo chuyện này']) === 0) { trust(1); await say('Vy', 'Em tin anh.'); }
-    else { trust(-1); await note('Vy quay đi (lòng tin -1).'); }
-    if (await E.choose('NÓI THẬT? Vy hỏi: "Chiều nay anh với anh ấy có cãi nhau không?"', ['"Có. Anh nói nặng lời."', '"Không, bọn anh bình thường."']) === 0) {
-      trust(1); await say('Vy', 'Cảm ơn anh đã không giấu.');
-    } else { st().flags.lieVy = true; await say('Vy', '...Vậy à.'); }
-    await E.waitFor(['tlong'], 'Thành Long đang cầm thứ gì đó nhặt được.');
-    await talk([['Thành Long', 'Huy, tao nhặt được cái móc chìa này gần cửa xuống hầm dãy C. Khắc chữ "HẦM C".'],
-      ['Thành Long', 'Lạ là ông Vinh thấy tao nhặt. Ổng cười, hỏi tao học lớp nào, nhà trọ ở đâu...'],
-      ['Huy', 'Mày giữ kỹ, đừng đi đâu một mình.']]);
-    remember('Thành Long nhặt được móc chìa khóa khắc "HẦM C" gần cửa hầm. Ông Vinh nhìn thấy và hỏi chỗ ở của Long.');
+    if (!lostBuddy('Phú')) E.companion('phu', 'Phú');
+    await daytime('n2', 1, 1, [{ zone: 'library', type: 'blind' }], async () => {
+      await note('Có tiếng chân chạy tới. Ngoài sân trước, hàng cây dọc đường Hoa Phượng rũ nước mưa.');
+      await talk([['Phú', 'Huy! Tao tìm mày nãy giờ. Tao đi với mày, tìm Nhiên.'],
+        ['Phú', 'Nhiên đang làm kỷ yếu "15 năm". Nó lục hồ sơ cũ suốt.'],
+        ['Phú', 'Chiều nay mày nói nó "muốn làm gì thì làm". Nó buồn lắm đó.'], ['Huy', '...']]);
+      remember('Chiều 14/11, Huy cãi nhau với Nhiên vì chuyện kỷ yếu.');
+      await note('👥 Phú đi cùng bạn. Phú sẽ cảnh báo khi có quái tới gần.\nĐừng để quái chạm vào Phú: nếu Phú bị bắt, bạn sẽ không đạt được kết thật.');
+      await E.waitFor(['an'], 'Hỏi An.');
+      await say('An', 'Nhiên hay nhắc tới "một thầy giáo tự dưng biến mất". Cậu ấy nói trường đã giấu chuyện đó.');
+      remember('An: Nhiên đang điều tra "một thầy giáo tự dưng biến mất".');
+      await E.waitFor(['vy'], 'Hỏi Vy.');
+      await say('Vy', 'Tin nhắn cuối anh ấy gửi em: "Nếu anh không về, tìm cuốn sổ bìa xanh."');
+      if (await E.choose('Bạn sẽ...', ['Hứa với Vy sẽ tìm ra Nhiên', 'Bảo Vy đừng lo chuyện này']) === 0) { trust(1); await say('Vy', 'Em tin anh.'); }
+      else { trust(-1); await note('Vy quay đi (lòng tin -1).'); }
+      if (await E.choose('NÓI THẬT? Vy hỏi: "Chiều nay anh với anh ấy có cãi nhau không?"', ['"Có. Anh nói nặng lời."', '"Không, bọn anh bình thường."']) === 0) {
+        trust(1); await say('Vy', 'Cảm ơn anh đã không giấu.');
+      } else { st().flags.lieVy = true; await say('Vy', '...Vậy à.'); }
+      await E.waitFor(['tlong'], 'Thành Long đang cầm thứ gì đó nhặt được.');
+      await talk([['Thành Long', 'Huy, tao nhặt được cái móc chìa này gần cửa xuống hầm dãy C. Khắc chữ "HẦM C".'],
+        ['Thành Long', 'Lạ là ông Vinh thấy tao nhặt. Ổng cười, hỏi tao học lớp nào, nhà trọ ở đâu...'],
+        ['Huy', 'Mày giữ kỹ, đừng đi đâu một mình.']]);
+      remember('Thành Long nhặt được móc chìa khóa khắc "HẦM C" gần cửa hầm. Ông Vinh nhìn thấy và hỏi chỗ ở của Long.');
 
-    await search([
-      { id: 'pagecode', name: 'Trang sổ của Nhiên', clue: 'Chỉ có mấy chữ lạ: "OFJW VIU". Góc giấy ghi: "Đẩy mỗi chữ tiến một bước trong bảng chữ cái."' },
-      { id: 'tip', name: 'Mẩu giấy kẹp trong sổ', clue: 'Nét chữ Nhiên: "Giấu chỗ hẹn thì tao đẩy chữ xong còn lật cả câu, đuôi lên làm đầu."' },
-    ], 'Giấy tờ của Nhiên bay khắp nơi (sân trước, nhà xe)');
-    await typed('CÂU ĐỐ 3: Giải "OFJW VIU". Nhiên giấu đồ ở đâu? (gõ không dấu)', 'THUVIEN',
-      'Nhiên làm hai bước, ghi ở hai mẩu giấy. Giải mã thì đi ngược lại cả hai.');
-    if (!lostBuddy('Phú')) await say('Phú', 'Thư viện ở cuối hành lang, cửa phải quẹt thẻ. Nhiên hay để thẻ thư viện trong ngăn bàn ở lớp mình.');
-    give('schoolmap');
-    await note('🗺 Nhận được sơ đồ trường (phím M).\nTừ giờ các phòng nối với nhau bằng cửa: sân trước → hành lang → lớp học, thư viện.\nĐứng cạnh cửa rồi bấm E để đi qua.');
-    await E.waitFor(['ngan'], 'Lấy thẻ thư viện trong ngăn bàn của Nhiên');
-    give('libcard');
-    await note('Trong ngăn bàn có thẻ thư viện của Nhiên. Mặt sau ghi: "Kệ ảnh, album 2010".');
+      await search([
+        { id: 'pagecode', name: 'Trang sổ của Nhiên', clue: 'Chỉ có mấy chữ lạ: "OFJW VIU". Góc giấy ghi: "Đẩy mỗi chữ tiến một bước trong bảng chữ cái."' },
+        { id: 'tip', name: 'Mẩu giấy kẹp trong sổ', clue: 'Nét chữ Nhiên: "Giấu chỗ hẹn thì tao đẩy chữ xong còn lật cả câu, đuôi lên làm đầu."' },
+      ], 'Giấy tờ của Nhiên bay khắp nơi (sân trước, nhà xe)');
+      await typed('CÂU ĐỐ 3: Giải "OFJW VIU". Nhiên giấu đồ ở đâu? (gõ không dấu)', 'THUVIEN',
+        'Nhiên làm hai bước, ghi ở hai mẩu giấy. Giải mã thì đi ngược lại cả hai.');
+      if (!lostBuddy('Phú')) await say('Phú', 'Thư viện ở cuối hành lang, cửa phải quẹt thẻ. Nhiên hay để thẻ thư viện trong ngăn bàn ở lớp mình.');
+      give('schoolmap');
+      await note('🗺 Nhận được sơ đồ trường (phím M).\nTừ giờ các phòng nối với nhau bằng cửa: sân trước → hành lang → lớp học, thư viện.\nĐứng cạnh cửa rồi bấm E để đi qua.');
+      await E.waitFor(['ngan'], 'Lấy thẻ thư viện trong ngăn bàn của Nhiên');
+      give('libcard');
+      await note('Trong ngăn bàn có thẻ thư viện của Nhiên. Mặt sau ghi: "Kệ ảnh, album 2010".');
+    });
+    if (!st().inv.includes('libcard')) give('libcard');
     roomHint(2);
     await search([{ id: 'anhgv', name: 'Ảnh tập thể giảng viên', clue: `Nửa còn lại của tấm ảnh 2010, kẹp trong album. Có gương mặt thầy Phạm Trọng Nghĩa và phần cuối mã cán bộ: "...${codes().staff.slice(2)}".`, item: 'photoR' }],
       'Tìm nửa còn lại của tấm ảnh trong thư viện (⚠ có Tiếng gõ: đừng chạy)');
@@ -656,7 +674,7 @@ const Story = (() => {
         lop: { map: 'classroom', title: 'Lớp học', ents: [
           person('nam', 'Hoài Nam (đeo kính)', 8, 5), door('d_lop', 'Ra hành lang', 18, 11, 'hanhlang', 2, 6), pc(3, 1, 1, 11),
         ] },
-        hanhlang: { map: 'hall', title: 'Hành lang dãy C', night: true, ents: [
+        hanhlang: { map: 'hall', title: 'Hành lang dãy C', ents: [
           door('d_hl_lop', 'Cửa lớp học', 1, 6, 'lop', 17, 11), door('d_hl_vs', 'Nhà vệ sinh dãy C', 18, 6, 'vesinh', 2, 6),
           disk(7, 7),
           { id: 'sw_r', kind: 'sw_r', name: 'Cầu dao ĐỎ', x: 11, y: 5, lever: true },
@@ -664,7 +682,7 @@ const Story = (() => {
           { id: 'sw_y', kind: 'sw_y', name: 'Cầu dao VÀNG', x: 13, y: 5, lever: true },
           thing('swnote', 'paper', 'Giấy dán cạnh tủ điện', 15, 5, `"${WIRE[codes().order[1]]} không bật đầu, cũng không bật cuối. ${WIRE[codes().order[2]]} chỉ được bật sau ${WIRE[codes().order[0]]}. Sai là nhảy cầu dao."`),
         ] },
-        vesinh: { map: 'wc', zone: 'vesinh', title: 'Nhà vệ sinh dãy C', night: true, hunt: 'mirror', ents: [
+        vesinh: { map: 'wc', zone: 'vesinh', title: 'Nhà vệ sinh dãy C', ents: [
           door('d_vs', 'Ra hành lang', 1, 6, 'hanhlang', 17, 6),
           item('med', 18, 2), item('bat', 1, 4), ...pg(3, 18, 5), ...doc('nhatkybv', 10, 7),
           thing('lens', 'water', 'Dưới bồn rửa', 5, 2), thing('clock', 'clock', 'Đồng hồ vỡ', 9, 4),
@@ -673,16 +691,19 @@ const Story = (() => {
         ] },
       },
     });
-    E.companion('phuc', 'Phúc');
-    await talk([['Phúc', '...Tao đi với mày. Tao cũng muốn biết chuyện gì đã xảy ra.'], ['Phúc', 'Nhà vệ sinh dãy C ở cuối hành lang.']]);
-    await note('👥 Phúc đi cùng bạn. Đừng để quái chạm vào Phúc.\n⚠ Gương trong nhà vệ sinh dãy C đã nứt. Thứ bên trong chỉ di chuyển khi bạn QUAY LƯNG về phía nó.\n• Giữ phím C khi di chuyển để giữ hướng nhìn, đi lùi mà vẫn nhìn nó.');
-    roomHint(3);
+    if (!lostBuddy('Phúc')) E.companion('phuc', 'Phúc');
+    await daytime('n3', 2, 1, [{ zone: 'vesinh', type: 'mirror' }], async () => {
+      await talk([['Phúc', '...Tao đi với mày. Tao cũng muốn biết chuyện gì đã xảy ra.'], ['Phúc', 'Nhà vệ sinh dãy C ở cuối hành lang. Đi lúc còn sáng đi.']]);
+      await note('👥 Phúc đi cùng bạn. Đừng để quái chạm vào Phúc.');
+      roomHint(3);
+      await search([
+        { id: 'lens', name: 'Bồn rửa', clue: 'Dưới bồn có một tròng kính nứt, còn dính mảnh gọng ĐEN.', item: 'lens' },
+        { id: 'clock', name: 'Đồng hồ vỡ', clue: 'Đồng hồ treo đối diện đã chết. Nhìn nó QUA GƯƠNG: kim ngắn quá số 1 một chút, kim dài chỉ số 3.' },
+        { id: 'oldcard', name: 'Thẻ sinh viên cũ', clue: 'Ảnh thẻ của Nam: đeo kính GỌNG ĐEN. Cặp kính Nam đang đeo là gọng bạc, mới mua.', item: 'oldcard' },
+      ], 'Lục soát nhà vệ sinh dãy C');
+    });
+    await note('⚠ Gương trong nhà vệ sinh dãy C đã nứt. Thứ bên trong chỉ di chuyển khi bạn QUAY LƯNG về phía nó.\n• Giữ phím C khi di chuyển để giữ hướng nhìn, đi lùi mà vẫn nhìn nó.');
     await breakers();
-    await search([
-      { id: 'lens', name: 'Bồn rửa', clue: 'Dưới bồn có một tròng kính nứt, còn dính mảnh gọng ĐEN.', item: 'lens' },
-      { id: 'clock', name: 'Đồng hồ vỡ', clue: 'Đồng hồ treo đối diện đã chết. Nhìn nó QUA GƯƠNG: kim ngắn quá số 1 một chút, kim dài chỉ số 3.' },
-      { id: 'oldcard', name: 'Thẻ sinh viên cũ', clue: 'Ảnh thẻ của Nam: đeo kính GỌNG ĐEN. Cặp kính Nam đang đeo là gọng bạc, mới mua.', item: 'oldcard' },
-    ], 'Lục soát nhà vệ sinh dãy C');
     await say('Giọng rất xa', '...Huy...');
     await typed('CÂU ĐỐ 5: Đồng hồ ngừng đúng lúc tròng kính rơi. Giờ THẬT lúc đó? (4 số, kiểu 24 giờ)', '2245',
       'Thứ bạn đọc được là hình phản chiếu. Gương đổi trái thành phải.');
@@ -748,7 +769,7 @@ const Story = (() => {
     }
     E.light('hall');
     remember('Đã bật lại điện hành lang dãy C.');
-    await note('Đèn hành lang bật sáng. Cuối dãy, cửa nhà vệ sinh hiện ra trong bóng tối.');
+    await note('Đèn hành lang bật sáng. Trong nhà vệ sinh cuối dãy, có tiếng gương nứt.');
   }
 
   // ---------- Đêm 4: Người sống sót ----------
@@ -773,14 +794,17 @@ const Story = (() => {
       E.setMap('room', { at: [9, 7], keep: stage !== 2, ents: [person('dung', 'Anh Dũng', 9, 5),
         thing('mem1', 'phone', 'Điện thoại của Anh Dũng', 5, 8),
         { ...thing('mem2', 'paper', 'Biên bản của bảo vệ', 14, 7), zone: 'hall' },
-        { ...thing('mem3', 'bag', 'Áo khoác của Anh Dũng', 4, 4), zone: 'yard' }, thing('sac', 'box', 'Giường y tế', 4, 2), ...pg(4, 17, 10), pc(4, 2, 1, 11), ...doc('soyte', 12, 3)] });
+        { ...thing('mem3', 'bag', 'Áo khoác của Anh Dũng', 4, 4), zone: 'yard' }, { ...thing('sac', 'box', 'Tủ đồ ở hành lang', 4, 5), zone: 'hall' }, ...pg(4, 17, 10), pc(4, 2, 1, 11), ...doc('soyte', 12, 3)] });
       roomHint(4);
-      await search([
-        { id: 'mem1', name: 'Điện thoại của Anh Dũng', clue: 'Ảnh chụp lúc 22:05 dưới mưa: Nhiên đang cầm một cuốn sổ bìa xanh.' },
-        { id: 'mem2', name: 'Biên bản của bảo vệ', clue: 'Cổng phụ bị mở lúc 22:45 dù đã khóa từ 22:30.' },
-        { id: 'mem3', name: 'Áo khoác của Anh Dũng', clue: 'Tay áo rách, dính rêu tường rào. Đồng hồ đeo tay vỡ, dừng lúc 23:30.' },
-        { id: 'sac', name: 'Giường y tế', clue: 'Ai đó để quên một cục sạc dự phòng dưới gối.', item: 'powerbank' },
-      ], 'Tìm đồ vật giúp Anh Dũng nhớ lại');
+      await daytime('n4', 3, 2, [{ zone: 'hall' }, { zone: 'room' }], async () => {
+        await search([
+          { id: 'mem1', name: 'Điện thoại của Anh Dũng', clue: 'Ảnh chụp lúc 22:05 dưới mưa: Nhiên đang cầm một cuốn sổ bìa xanh.' },
+          { id: 'mem2', name: 'Biên bản của bảo vệ', clue: 'Cổng phụ bị mở lúc 22:45 dù đã khóa từ 22:30.' },
+          { id: 'mem3', name: 'Áo khoác của Anh Dũng', clue: 'Tay áo rách, dính rêu tường rào. Đồng hồ đeo tay vỡ, dừng lúc 23:30.' },
+        ], 'Tìm đồ vật giúp Anh Dũng nhớ lại');
+      });
+      await search([{ id: 'sac', name: 'Tủ đồ ở hành lang', clue: 'Ai đó bỏ quên một cục sạc dự phòng trong ngăn tủ.', item: 'powerbank' }],
+        'Chiếc điện thoại nứt đã cạn pin: tìm đồ sạc trong bóng tối');
       await E.waitFor(['dung'], 'Giúp Anh Dũng nhớ lại.');
       await sorted('CÂU ĐỐ 7: Sắp xếp ký ức của Anh Dũng theo thứ tự thời gian.',
         ['A. "Tao trèo tường, tay trượt."', 'B. "Cổng kẽo kẹt, Nhiên đẩy tao bảo chạy đi."', 'C. "Tao gặp Nhiên, nó cho xem cuốn sổ."', 'D. "Tao nghe bảo vệ bấm ổ khóa cổng phụ."'],
@@ -846,37 +870,39 @@ const Story = (() => {
         ...pg(5, 2, 11), pc(5, 1, 1, 3), ...doc('toroi', 16, 3), disk(9, 6),
       ] });
       roomHint(5);
-      await note('Mọi người đang tụ ở sân trước cổng trường. Cờ trên cột ướt sũng, quấn chặt vào cán.');
-      await E.waitFor(['tdung'], 'Hỏi Thế Dũng về các giao dịch.');
-      await talk([['Thế Dũng', 'Chuyển tiền thì có gì phạm pháp?'], ['Thế Dũng', '...Thằng Phát giữ giùm tiền cá độ. Nhiên phát hiện nó ôm luôn tiền của nhiều đứa.']]);
-      await search([
-        { id: 'bank', name: 'Sao kê của Thế Dũng', clue: '• Chủ trọ: 2 triệu, "tiền phòng"\n• Nguyễn Bá Phát: 5 triệu, "tiền sách"\n• Nhà sách: 1 triệu, "tiền sách"\n• N.B.P: 3 triệu, "giáo trình"\n• Mẹ: 2 triệu, "ăn uống"' },
-        { id: 'pnote', name: 'Mảnh giấy của Nhiên', clue: '"Sách vở gì mà chuyển cho thằng P? Nó có bán đâu. Chỗ nào viết tắt tên nó cũng vậy."' },
-      ], 'Tìm giấy tờ khắp trường (thư viện, lớp học)');
-      await E.waitFor(['case'], 'Mở chiếc vali nhỏ của Nhiên.');
-      await typed('CÂU ĐỐ 9: Khóa vali là tổng số TRIỆU đã vào túi "thằng P" dưới danh nghĩa sách vở.', '8',
-        'Không phải lần nào tên người nhận cũng được viết đầy đủ. Đọc kỹ mảnh giấy của Nhiên.');
-      await evidence('Sổ giao dịch: Phát ôm tiền cá độ', 'ledger');
-      await E.waitFor(['sy'], 'Hỏi Sỹ, bạn thân của Phát.');
-      await say('Sỹ', 'Phát mượn chìa cổng phụ của tao. Nó nói để quên đồ.');
-      if (await E.choose('Bạn sẽ...', ['Mắng Sỹ là đồng phạm', 'Cảm ơn Sỹ đã nói thật']) === 0) { trust(-2); await note('Sỹ bỏ đi (lòng tin -2).'); }
-      else { trust(1); await say('Sỹ', 'Tao sẽ làm chứng.'); }
-      remember('Sỹ: Phát mượn chìa cổng phụ tối 14/11.');
+      if (await daytime('n5', 4, 1, [{ zone: 'nhaxe' }, { zone: 'hall' }], async () => {
+        await note('Mọi người đang tụ ở sân trước cổng trường. Cờ trên cột ướt sũng, quấn chặt vào cán.');
+        await E.waitFor(['tdung'], 'Hỏi Thế Dũng về các giao dịch.');
+        await talk([['Thế Dũng', 'Chuyển tiền thì có gì phạm pháp?'], ['Thế Dũng', '...Thằng Phát giữ giùm tiền cá độ. Nhiên phát hiện nó ôm luôn tiền của nhiều đứa.']]);
+        await search([
+          { id: 'bank', name: 'Sao kê của Thế Dũng', clue: '• Chủ trọ: 2 triệu, "tiền phòng"\n• Nguyễn Bá Phát: 5 triệu, "tiền sách"\n• Nhà sách: 1 triệu, "tiền sách"\n• N.B.P: 3 triệu, "giáo trình"\n• Mẹ: 2 triệu, "ăn uống"' },
+          { id: 'pnote', name: 'Mảnh giấy của Nhiên', clue: '"Sách vở gì mà chuyển cho thằng P? Nó có bán đâu. Chỗ nào viết tắt tên nó cũng vậy."' },
+        ], 'Tìm giấy tờ khắp trường (thư viện, lớp học)');
+        await E.waitFor(['case'], 'Mở chiếc vali nhỏ của Nhiên.');
+        await typed('CÂU ĐỐ 9: Khóa vali là tổng số TRIỆU đã vào túi "thằng P" dưới danh nghĩa sách vở.', '8',
+          'Không phải lần nào tên người nhận cũng được viết đầy đủ. Đọc kỹ mảnh giấy của Nhiên.');
+        await evidence('Sổ giao dịch: Phát ôm tiền cá độ', 'ledger');
+        await E.waitFor(['sy'], 'Hỏi Sỹ, bạn thân của Phát.');
+        await say('Sỹ', 'Phát mượn chìa cổng phụ của tao. Nó nói để quên đồ.');
+        if (await E.choose('Bạn sẽ...', ['Mắng Sỹ là đồng phạm', 'Cảm ơn Sỹ đã nói thật']) === 0) { trust(-2); await note('Sỹ bỏ đi (lòng tin -2).'); }
+        else { trust(1); await say('Sỹ', 'Tao sẽ làm chứng.'); }
+        remember('Sỹ: Phát mượn chìa cổng phụ tối 14/11.');
 
-      await note('Sỹ kể thêm ba câu nói nghe được đêm đó:\n• Nam: "Phát cầm chìa cổng phụ."\n• Phát: "Tao không cầm, thằng Lộc cầm."\n• Lộc: "Chuyện tao cầm chìa là bịa."');
-      remember('Ba lời về chìa cổng phụ. Nam: "Phát cầm." Phát: "Tao không cầm, Lộc cầm." Lộc: "Chuyện tao cầm chìa là bịa." Đúng HAI trong ba câu là thật.');
-      await quiz('CÂU ĐỐ 10: Đúng HAI trong ba câu là thật. Ai cầm chìa cổng phụ?', ['Nam', 'Phát', 'Lộc', 'Sỹ'], 1,
-        'Giả sử lần lượt từng người cầm chìa, rồi đếm xem có mấy câu đúng.');
+        await note('Sỹ kể thêm ba câu nói nghe được đêm đó:\n• Nam: "Phát cầm chìa cổng phụ."\n• Phát: "Tao không cầm, thằng Lộc cầm."\n• Lộc: "Chuyện tao cầm chìa là bịa."');
+        remember('Ba lời về chìa cổng phụ. Nam: "Phát cầm." Phát: "Tao không cầm, Lộc cầm." Lộc: "Chuyện tao cầm chìa là bịa." Đúng HAI trong ba câu là thật.');
+        await quiz('CÂU ĐỐ 10: Đúng HAI trong ba câu là thật. Ai cầm chìa cổng phụ?', ['Nam', 'Phát', 'Lộc', 'Sỹ'], 1,
+          'Giả sử lần lượt từng người cầm chìa, rồi đếm xem có mấy câu đúng.');
 
-      await E.waitFor(['phat'], 'Đối chất với Phát.');
-      await say('Phát', 'Tao chẳng liên quan gì. Tiền bạc gì ở đây?');
-      await present('TRÌNH CHỨNG CỨ: Phát chối chuyện tiền bạc. Đưa ra món nào?', 'ledger', 'Thứ gì ghi lại đường đi của tiền?', true, 'phat');
-      await talk([['Phát', 'Ừ, tao lấy tiền. Tao vào trường lấy lại cuốn sổ.'],
-        ['Phát', 'Nhưng lúc tụi tao đi, nó còn sống, còn chửi tao! Nó đi về phía dãy C, có ông quản lý đi sau.']]);
-      const blame = await E.choose('Bạn tố cáo Phát tội gì?', ['Tội giết Nhiên', 'Tội chiếm đoạt tiền của mọi người']);
-      if (blame === 0) return ending(4);
-      trust(1);
-      remember('Phát: lúc Phát và Lộc rời đi, Nhiên còn sống, đi về phía dãy C, "có ông quản lý đi sau".');
+        await E.waitFor(['phat'], 'Đối chất với Phát.');
+        await say('Phát', 'Tao chẳng liên quan gì. Tiền bạc gì ở đây?');
+        await present('TRÌNH CHỨNG CỨ: Phát chối chuyện tiền bạc. Đưa ra món nào?', 'ledger', 'Thứ gì ghi lại đường đi của tiền?', true, 'phat');
+        await talk([['Phát', 'Ừ, tao lấy tiền. Tao vào trường lấy lại cuốn sổ.'],
+          ['Phát', 'Nhưng lúc tụi tao đi, nó còn sống, còn chửi tao! Nó đi về phía dãy C, có ông quản lý đi sau.']]);
+        const blame = await E.choose('Bạn tố cáo Phát tội gì?', ['Tội giết Nhiên', 'Tội chiếm đoạt tiền của mọi người']);
+        if (blame === 0) return ending(4);   // kết thúc đổ lỗi
+        trust(1);
+        remember('Phát: lúc Phát và Lộc rời đi, Nhiên còn sống, đi về phía dãy C, "có ông quản lý đi sau".');
+      }) === 'END') return 'END';
 
       await E.waitFor(['balo'], 'Thành Long không đến lớp. Có ai đó thấy balo ở nhà xe.');
       await note('Balo của Thành Long nằm chỏng chơ cạnh cửa hầm dãy C. Điện thoại bên trong còn một tin chưa gửi: "Ổng đang đi theo ta..."');
@@ -1001,7 +1027,7 @@ const Story = (() => {
     if (stage <= 1) {
       if (stage === 1) await resume(6, 1);
       E.clock.start(T(22, 40));
-      E.setMap('nhaxe', { at: [10, 11], keep: stage !== 1, night: true, ents: [
+      E.setMap('nhaxe', { at: [10, 11], keep: stage !== 1, ents: [
         thing('keole', 'puddle', 'Vệt kéo lê', 10, 6), thing('giay', 'shoe', 'Chiếc giày bê bết bùn', 1, 6),
         thing('chia', 'key', 'Vật gì lấp lánh dưới bánh xe', 10, 3), thing('kem', 'paper', 'Yên xe máy', 15, 5),
         thing('cuaham', 'door', 'Cửa xuống hầm dãy C', 18, 1), pc(6, 1, 1, 11), ...doc('vexe', 18, 11),
@@ -1011,14 +1037,16 @@ const Story = (() => {
         { id: 'crate2', kind: 'crate', name: 'Thùng gỗ', x: 14, y: 6, push: true },
         { id: 'creset', kind: 'lever', name: 'Cần đặt lại thùng', x: 3, y: 6, reset: true },
       ] });
-      await note('Vệt nước chạy ra nhà xe phía sau. Ngoài đó mái tôn dội tiếng mưa ầm ầm, hàng xe máy đứng im trong bóng tối.');
-      await search([
-        { id: 'keole', name: 'Vệt kéo lê', clue: 'Một vệt dài trên nền xi măng, như ai đó bị kéo lê từ cửa hầm ra tận giữa nhà xe.' },
-        { id: 'giay', name: 'Chiếc giày bê bết bùn', clue: 'Một chiếc giày thể thao, dây buộc kiểu Huy hay buộc. Huy nhìn xuống chân mình: vẫn đủ hai chiếc.' },
-        { id: 'chia', name: 'Chìa khóa gãy', clue: 'Một chiếc chìa cũ rơi khỏi chùm chìa của ai đó, khắc chữ "HẦM C". Nó gãy làm đôi.', item: 'brokenkey' },
-        { id: 'kem', name: 'Yên xe máy', clue: 'Một đoạn dây kẽm buộc quanh yên xe. Tháo ra được.', item: 'wire' },
-      ], 'Lần theo vệt nước trong nhà xe');
-      remember('Nhà xe: vệt kéo lê từ cửa hầm ra giữa nhà xe, và một chiếc giày giống của Huy.');
+      await daytime('n6', 5, 1, [{ zone: 'nhaxe' }], async () => {
+        await note('Vệt nước chạy ra nhà xe phía sau. Ngoài đó mái tôn dội tiếng mưa ầm ầm, hàng xe máy ướt sũng đứng im.');
+        await search([
+          { id: 'keole', name: 'Vệt kéo lê', clue: 'Một vệt dài trên nền xi măng, như ai đó bị kéo lê từ cửa hầm ra tận giữa nhà xe.' },
+          { id: 'giay', name: 'Chiếc giày bê bết bùn', clue: 'Một chiếc giày thể thao, dây buộc kiểu Huy hay buộc. Huy nhìn xuống chân mình: vẫn đủ hai chiếc.' },
+          { id: 'chia', name: 'Chìa khóa gãy', clue: 'Một chiếc chìa cũ rơi khỏi chùm chìa của ai đó, khắc chữ "HẦM C". Nó gãy làm đôi.', item: 'brokenkey' },
+          { id: 'kem', name: 'Yên xe máy', clue: 'Một đoạn dây kẽm buộc quanh yên xe. Tháo ra được.', item: 'wire' },
+        ], 'Lần theo vệt nước trong nhà xe');
+        remember('Nhà xe: vệt kéo lê từ cửa hầm ra giữa nhà xe, và một chiếc giày giống của Huy.');
+      });
       await note('Cửa xuống hầm bị một thanh then sắt chặn ngang. Dây then chạy xuống hai tấm sàn lõm giữa nhà xe: phải đè nặng cả hai thì then mới nhả.\n📦 Đi thẳng vào thùng gỗ để đẩy nó. Đẩy nhầm thì dùng cần đặt lại.');
       await E.waitFor(['push'], 'Đè nặng cả hai tấm sàn lõm');
       await note('Cạch! Hai tấm sàn lún xuống, thanh then trượt vào tường.');

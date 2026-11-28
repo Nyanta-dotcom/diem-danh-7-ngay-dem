@@ -6,7 +6,7 @@
   const state = Story.newState();
 
   let grid = Story.MAPS.room, night = false, ents = [], targets = [];
-  const player = { x: 2, y: 2, dir: [0, 1], step: 0, stepUntil: 0 };
+  const player = { x: 2, y: 2, dir: [0, 1], stepMs: 150, running: false };
   let waiting = null;   // { ids, resolve }
   let monster = null;   // { x, y, next, speed, caught }
   let advance = null;   // hàm đóng hộp thoại
@@ -39,12 +39,27 @@
   const SOUND_KEY = 'songhan-am-thanh';
   // Cài đặt, lưu trong trình duyệt: âm thanh, âm lượng, tốc độ chữ, nhiễu hình
   const SET_KEY = 'songhan-cai-dat';
-  const settings = { sound: true, music: 60, sfx: 100, text: 18, grain: true, style: 'piano', autoFull: true };
+  const settings = { sound: true, music: 60, sfx: 100, text: 18, grain: true, style: 'piano', autoFull: true, difficulty: 'normal' };
   try {
     Object.assign(settings, JSON.parse(localStorage.getItem(SET_KEY)) || {});
     if (localStorage.getItem(SOUND_KEY) === 'off') settings.sound = false;
   } catch (e) { /* bỏ qua */ }
   let muted = !settings.sound, menuMode = false;
+  // Ba mức phản diện, chọn trong Cài đặt. Thử thách "Ác mộng" ở menu luôn dùng mức Ác mộng.
+  // dmg: máu mất mỗi đòn; ke/blind/mirror: ms mỗi bước khi đuổi (nhỏ = nhanh); patrol: khi đi tuần
+  // sight: tầm nhìn; memory: đuổi dai bao lâu; snuff: tắt đèn pin bao lâu / bao lâu một lần
+  // lunge: hồi chiêu lao tới (0 = không có); guard: nhịp bước bác Vinh; eye: tầm đèn của ông; half: vùng nín thở
+  const TIERS = {
+    easy: { dmg: 25, ke: 390, blind: 360, mirror: 290, patrol: 700, sight: 5, memory: 6000, delay: 7000, snuff: 2500, snuffEvery: 22000, lunge: 0, guard: 500, eye: 4, block: false, half: .17 },
+    normal: { dmg: 34, ke: 310, blind: 290, mirror: 250, patrol: 600, sight: 6, memory: 8000, delay: 5500, snuff: 3500, snuffEvery: 15000, lunge: 9000, guard: 440, eye: 5, block: true, half: .14 },
+    nightmare: { dmg: 50, ke: 240, blind: 230, mirror: 200, patrol: 480, sight: 7, memory: 11000, delay: 3500, snuff: 4500, snuffEvery: 10000, lunge: 5500, guard: 370, eye: 6, block: true, half: .11 },
+  };
+  const tier = () => (state.mode === 'nightmare' ? 'nightmare' : TIERS[settings.difficulty] ? settings.difficulty : 'normal');
+  const cfg = () => TIERS[tier()];
+  let twin = null, twinAt = 0, snuffUntil = 0, snuffReady = 0, lungeReady = 0, heartAt = 0, gaspAt = 0, duskAt = 0, glow = [];
+  const calmThreats = () => { twin = null; twinAt = 0; snuffUntil = 0; lungeReady = 0; };
+  // Khoảng cách tới kẻ gần nhất, để tim đập, đèn chớp
+  const nearThreat = () => [stalker, twin, monster, guard].reduce((d, w) => (w ? Math.min(d, dist(w)) : d), 99);
   let audio = null, master, musicBus, sfxBus, rainGain, noiseBuf;
   let mood = null, wanted = null, timers = [], moodGen = 0;
 
@@ -846,13 +861,24 @@
       closePanel();
       SOUNDS.scream();
       const start = performance.now();
+      // Từ mức Vừa: thường là gương mặt đeo mặt nạ lao vào, lắc đầu liên hồi
+      const mask = tier() !== 'easy' && Math.random() < .75 ? Sprites.monster('ke', tier(), 1) : null;
       const frame = now => {
         const t = Math.min(1, (now - start) / ms);
         x.fillStyle = Math.random() < .15 ? '#5a0000' : '#000';
         x.fillRect(0, 0, 960, 624);
         const size = 300 + 900 * Math.min(1, t * 1.6) ** 2;
         const sx = (Math.random() - .5) * 40, sy = (Math.random() - .5) * 40;
-        x.drawImage(scareFace, 480 - size / 2 + sx, 312 - size / 2 + sy, size, size);
+        if (mask) {
+          const [hx, hy, hw, hh] = mask.head, w = size * 1.05, h = w * hh / hw;
+          x.save();
+          x.translate(480 + sx, 312 + sy);
+          x.rotate(Math.sin(now / 35) * .12);
+          x.drawImage(mask.c, hx, hy, hw, hh, -w / 2, -h / 2, w, h);
+          x.fillStyle = '#ff2020';
+          for (const [ex, ey] of mask.eyes.slice(0, 2)) x.fillRect((ex - hx) / hw * w - w / 2, (ey - hy) / hh * h - h / 2, w / hw, h / hh);
+          x.restore();
+        } else x.drawImage(scareFace, 480 - size / 2 + sx, 312 - size / 2 + sy, size, size);
         if (Math.random() < .3) { x.fillStyle = 'rgba(255,0,0,.25)'; x.fillRect(0, 0, 960, 624); }
         x.fillStyle = 'rgba(255,255,255,.08)';
         for (let i = 0; i < 6; i++) x.fillRect(0, Math.random() * 624, 960, 2 + Math.random() * 6);
@@ -884,12 +910,14 @@
 
   const GUIDE = [
     ['MỤC TIÊU', 'Bạn là Huy, lớp trưởng. Đêm nào Huy cũng mơ thấy mình quay lại trường, đúng đêm Nhiên mất tích. Hãy đi hết 7 đêm, tìm 7 trang sổ của thầy Phạm Trọng Nghĩa và tìm ra sự thật.'],
+    ['NGÀY VÀ ĐÊM', '• Mỗi đêm mơ bắt đầu bằng BAN NGÀY: không có phản diện, cứ đi tìm manh mối và hỏi chuyện. Ngủ dậy là máu đầy lại.\n• Đủ manh mối thì TRỜI TỐI, game tự lưu. Ban đêm dùng manh mối để đi tiếp trong khi phản diện đi săn.\n• Riêng đoạn chơi bằng Nhiên và đêm 7 chỉ có ban đêm.'],
+    ['ĐỘ KHÓ (chọn trong Cài đặt)', '• Dễ: bóng đen loang. Bị đánh 4 lần là gục.\n• Vừa: kẻ cao gầy đeo mặt nạ. 3 lần là gục. Kẻ Điểm Danh biết lao tới (có vệt đỏ báo trước, bước sang ngang để né), Tiếng gõ nghe được hơi thở, Bóng trong gương tách ảo ảnh, bác Vinh biết đi chặn đường.\n• Ác mộng: 2 lần là gục. Trường biến dạng, từ đêm 4 có hai đứa cùng săn.\n• Mức nào phản diện cũng có thể làm đèn pin phụt tắt.'],
     ['CÁC ĐÊM', '• Câu chuyện đi lần lượt qua 7 đêm. Không giới hạn thời gian, cứ thong thả khám phá.\n• Bị bắt, bị phát hiện hay chọn sai là GAME OVER: tải lại điểm lưu gần nhất. Mọi thứ nhặt được sau lần lưu đó sẽ mất, nên hãy lưu thường xuyên.\n• Mỗi đêm có một đồ vật trong lớp nằm sai chỗ. Hãy xem nó trước tiên.\n• Các trang sổ 2 đến 6 nằm đâu đó trong các màn, không có dấu chỉ đường. Hãy đi khắp nơi.'],
     ['ĐIỀU KHIỂN', [['Mũi tên / W A S D', 'Di chuyển (hoặc bấm chuột vào ô bên cạnh)'], ['Giữ Shift', 'Chạy nhanh (tốn thể lực, gây tiếng động)'],
       ['E / Space', 'Đứng cạnh bàn, tủ, kệ hoặc người rồi bấm: xem, nhặt đồ, nói chuyện, trốn'], ['F', 'Chiếu đèn pin'], ['R', 'Ném lon rỗng để dụ quái'], ['Q', 'Dùng thuốc hồi máu'],
       ['N', 'Mở sổ tay manh mối'], ['I', 'Mở túi đồ, ghép đồ'], ['Giữ C', 'Khóa hướng nhìn để đi lùi'], ['M / Tab', 'Mở / đóng bản đồ trường'], ['V', 'Bật / tắt âm thanh'], ['X', 'Mở lại câu đố đã đóng'], ['Esc', 'Đóng bảng câu đố / tạm dừng, cài đặt'], ['1 – 9', 'Chọn nhanh đáp án']]],
     ['TÚI ĐỒ, LÒNG TIN, LƯU GAME', '• Một số manh mối là vật phẩm, được cho vào túi đồ (phím I): bản tin thời tiết, tròng kính, sổ giao dịch, chìa khóa...\n• Khi đối chất, bạn phải TRÌNH đúng vật phẩm. Đúng ngay lần đầu: lòng tin +1. Đưa sai: lòng tin -1.\n• Có vật phẩm dùng để mở khu vực mới, ví dụ chìa khóa hầm.\n• Lòng tin là tài nguyên quan trọng: đủ lòng tin thì nhân chứng mới chịu đưa bằng chứng.\n• Máy tính đặt trong các phòng là điểm lưu (bấm E). Bị bắt hay hết giờ sẽ chơi lại từ điểm lưu gần nhất.'],
-    ['LƯU GAME, BẪY, XẾP HẠNG', '• Mỗi lần lưu ở máy tính tốn 1 đĩa lưu 💾. Đầu mỗi đêm game tự lưu miễn phí. Tìm thêm đĩa rơi quanh trường.\n• Có những lựa chọn chết người. Hãy đọc kỹ sổ tay và các lời đồn trước khi quyết định.\n• Có 8 tài liệu sưu tầm rải rác, kể thêm về vụ việc năm 2010.\n• Hết game được xếp hạng S, A, B, C theo số lần chết, số lần lưu, tài liệu tìm được và thời gian chơi.\n• Phá đảo một lần sẽ mở New Game+ (giữ trang sổ và tài liệu) và chế độ Ác mộng.'],
+    ['LƯU GAME, BẪY, XẾP HẠNG', '• Mỗi lần lưu ở máy tính tốn 1 đĩa lưu 💾. Đầu mỗi đêm game tự lưu miễn phí. Tìm thêm đĩa rơi quanh trường.\n• Có những lựa chọn chết người. Hãy đọc kỹ sổ tay và các lời đồn trước khi quyết định.\n• Có 8 tài liệu sưu tầm rải rác, kể thêm về vụ việc năm 2010.\n• Hết game được xếp hạng S, A, B, C theo số lần chết, số lần lưu, tài liệu tìm được và thời gian chơi.\n• Phá đảo một lần sẽ mở New Game+ (giữ trang sổ và tài liệu) và thử thách không máy tính lưu.'],
     ['BẢN ĐỒ TRƯỜNG, BẠN ĐỒNG HÀNH', '• Cả trường là một bản đồ lớn: sân trước, vườn, sân sau, hành lang, lớp học, thư viện, nhà vệ sinh, nhà xe, phòng y tế. Cứ đi khắp nơi để tìm manh mối.\n• Radar ở góc dưới phải chỉ hướng mục tiêu. Bấm M hoặc Tab (hoặc bấm vào radar) để mở toàn bộ bản đồ: chấm trắng là bạn, ô vàng là mục tiêu, ô đỏ là cửa khóa.\n• Mũi tên vàng ở mép màn hình chỉ hướng tới mục tiêu.\n• Cửa khóa cần đúng vật phẩm trong túi (bấm E cạnh cửa).\n• Quái chỉ ở một số khu. Chạy sang khu khác khi nó không còn thấy bạn thì nó bỏ đi.\n• Bạn đồng hành đi theo sau và cảnh báo khi quái tới gần. Nếu quái chạm vào họ, họ bị kéo đi mất, và bạn sẽ không đạt được kết thật.'],
     ['NÉM LON, THỂ LỰC', '• Nhặt lon rỗng 🥫 (cầm tối đa 3), quay mặt về hướng muốn ném rồi bấm R. Tiếng keng dụ Kẻ Điểm Danh, Tiếng gõ và bác Vinh đi chỗ khác vài giây.\n• Bóng trong gương không nghe tiếng động.\n• Hết thể lực là tự ngừng chạy. Thả Shift, đợi thanh ⚡ hồi lại.\n• Phá đảo một lần sẽ mở Chọn đêm, Phòng ảnh và danh sách kết thúc.'],
     ['TRỐN VÀ RƯỢT ĐUỔI', '• Quái đã thấy bạn thì còn đuổi một lúc, kể cả sang khu khác. Cắt đuôi bằng cách trốn, ném lon hoặc chạy thật xa.\n• Trốn ngay trước mặt nó, hoặc để nó tới quá gần, nó sẽ lục chỗ trốn: bấm E/Space đúng lúc vạch nằm trong vùng xanh để nín thở.\n• Thùng chắn gần cửa: đi vào để đẩy ra chắn lối. Nó phải đập 3 lần mới qua. Bấm E để dẹp.\n• Máu từ 40 trở xuống: đi chậm lại, tim đập dồn. Đêm càng về sau quái càng nhanh.'],
@@ -900,7 +928,7 @@
     ['CÂU ĐỐ MÔI TRƯỜNG, PHÒNG BÍ MẬT', '• Cầu dao: đọc tờ giấy cạnh tủ điện rồi gạt đúng thứ tự.\n• Thùng gỗ: đi vào thùng để đẩy nó lên tấm sàn lõm. Kẹt thì dùng "cần đặt lại thùng".\n• Tìm đủ 7 manh mối phụ rồi tới kệ sách lạ trong thư viện sẽ mở được phòng bí mật: có quà, cộng điểm xếp hạng và thêm đoạn kết.'],
     ['SỔ TAY', '• Bấm N: thẻ 🎯 Nhiệm vụ cho biết việc phải làm ngay lúc này và đúng những manh mối cần dùng.\n• Ở các thẻ khác, manh mối đang cần có nhãn 🎯 và đứng đầu, manh mối cũ được làm mờ.'],
     ['ĐIỀU TRA', '• Đi tới chỗ có dấu ! màu vàng để tiếp tục câu chuyện.\n• Trước mỗi câu đố, hãy xem hết các đồ vật được đánh dấu. Manh mối tự ghi vào sổ tay.\n• Bảng câu đố đóng lại được (nút ✖ hoặc Esc) để đi tìm thêm manh mối, bấm X để mở lại. Đang đi tìm mà bị bắt vẫn GAME OVER.\n• Bảng câu đố có nút 📓 Sổ tay và 💡 Gợi ý. Trả lời sai được thử lại.'],
-    ['SINH TỒN', '• Ở các màn đêm, Kẻ Điểm Danh đi tuần. Lại gần hoặc chạy gây tiếng động, nó sẽ lao tới.\n• Bị chạm vào mất 35 máu. Hết máu thì chơi lại từ đầu chương.\n• Trốn: đứng cạnh tủ, bàn hoặc kệ sách rồi bấm E.\n• Đèn pin (F) làm nó choáng, tốn 25 pin. Nhặt 🔋 để sạc pin, nhặt 💊 để có thuốc.'],
+    ['SINH TỒN', '• Ở các màn đêm, Kẻ Điểm Danh đi tuần. Lại gần hoặc chạy gây tiếng động, nó sẽ lao tới.\n• Bị chạm vào mất máu (tùy độ khó). Hết máu thì chơi lại từ điểm lưu gần nhất.\n• Trốn: đứng cạnh tủ, bàn hoặc kệ sách rồi bấm E.\n• Đèn pin (F) làm nó choáng, tốn 25 pin. Nhặt 🔋 để sạc pin, nhặt 💊 để có thuốc.'],
     ['KẾT THÚC', 'Có 4 kết thúc, trong đó có một kết bí mật. Lựa chọn khi nói chuyện làm tăng hoặc giảm Lòng tin. Kết thật cần đủ 7 trang sổ, đủ bằng chứng và trả lời đúng buổi điểm danh cuối cùng.'],
   ];
   function guidePage() {
@@ -950,6 +978,7 @@
         mark();
         return w;
       };
+      row('Phản diện (độ khó)', choice('difficulty', [['🙂 Dễ', 'easy'], ['😨 Vừa', 'normal'], ['☠ Ác mộng', 'nightmare']]));
       row('Âm thanh', toggle('sound', '🔊 Bật', '🔇 Tắt'));
       row('Tự vào toàn màn hình', toggle('autoFull', 'Bật', 'Tắt'));
       row('Phong cách nhạc', choice('style', [['🎹 Piano ma mị', 'piano'], ['👻 Rùng rợn', 'ambient'], ['🕹 8-bit', 'chip']]));
@@ -1064,7 +1093,7 @@
         const clear = loadClear();
         if (clear.endings && clear.endings.length) {
           addButton(nav, '↻  New Game+ (giữ trang sổ, tài liệu)', () => done('ngplus'));
-          addButton(nav, '☠  Ác mộng (quái nhanh, không máy tính lưu)', () => done('nightmare'));
+          addButton(nav, '☠  Thử thách: phản diện Ác mộng, không máy tính lưu', () => done('nightmare'));
           addButton(nav, '🏆  Chọn đêm, phòng ảnh, kết thúc', async () => { const pick = await rewardPage(); if (pick) done(pick); else show(); });
         }
         addButton(nav, '📖  Hướng dẫn', async () => { await guidePage(); show(); });
@@ -1105,7 +1134,7 @@
   const W = () => grid[0].length, H = () => grid.length;
   const zoneOf = e => (campusMode ? Campus.zoneAt(e.x, e.y) : null);
   const nightOf = z => (z in zoneNight ? zoneNight[z] : sceneNight);
-  const huntDelay = () => (hard() ? 3500 : 7000);
+  const huntDelay = () => cfg().delay;
 
   function snapCamera() {
     camX = Math.max(0, Math.min(W() - 20, player.x - 9.5));
@@ -1113,6 +1142,7 @@
   }
   function startScene() {
     held.clear(); hidden = false; stalker = null; spawnAt = 0; guard = null; followAt = null;
+    calmThreats();
     lure = null; flying = null; stamina = 100; exhausted = false; holding = null; senseUntil = 0;
     curZone = zoneOf(player) || null;
     if (campusMode) {
@@ -1122,6 +1152,7 @@
       mapName = curZone ? Campus.ZONES[curZone].map : mapName;
     }
     snapCamera();
+    resetMotion();
     miniBase = null;
     setMood(night ? 'night' : 'day');
     if (comp) [comp.x, comp.y] = [player.x, player.y];
@@ -1212,7 +1243,7 @@
     if (opts.guard) scatterCans(grid, null, 3);
     startScene();
     if (opts.guard) guard = { x: opts.guard.path[0][0], y: opts.guard.path[0][1], path: opts.guard.path, i: 1,
-      dir: [-1, 0], speed: opts.guard.speed || (hard() ? 380 : 480), next: performance.now() + 2500, look: 'thinh', id: 'thinh' };
+      dir: [-1, 0], speed: opts.guard.speed || cfg().guard, next: performance.now() + 2500, look: 'thinh', id: 'thinh' };
   }
 
   // Cảnh trải trên nhiều khu: đi lại tự do khắp trường, chỉ cửa khóa mới chặn đường
@@ -1246,6 +1277,28 @@
     if (stay) stepAside(Campus.grid(Story.MAPS));
     for (const h of huntZones) { scatterCans(Campus.grid(Story.MAPS), h.zone, 2); scatterBars(Campus.grid(Story.MAPS), h.zone); }
     startScene();
+  }
+
+  // Trời chuyển từ ngày sang đêm ngay tại chỗ: tắt đèn, thả quái ở các khu trong hunts.
+  // hunts = null: cảnh kế tiếp tự đặt đèn và quái. silent: tải lại điểm lưu lúc đã tối.
+  async function nightfall(hunts, silent) {
+    held.clear();
+    if (!silent) {
+      if (audio) EVENTS.boom();
+      await title('TRỜI TỐI', 'Chuông trường reo một hồi dài rồi đứt giữa chừng.\nĐèn lần lượt tắt. Bây giờ chúng mới thức dậy.\n\nDùng những manh mối đã tìm được để đi tiếp.');
+      duskAt = performance.now();
+    }
+    if (!hunts) return;
+    sceneNight = true; zoneNight = {};
+    huntZones = hunts.map(h => ({ zone: campusMode ? h.zone : null, type: h.type || 'ke' }));
+    const g_ = campusMode ? Campus.grid(Story.MAPS) : grid;
+    // Người đứng chơi ở khu có quái thì đã về nhà
+    ents = ents.filter(e => !(String(e.id).startsWith('amb') && e.look && huntZones.some(h => h.zone === Campus.zoneAt(e.x, e.y))));
+    for (const h of huntZones) { scatterCans(g_, h.zone, 2); if (campusMode) scatterBars(g_, h.zone); }
+    bg = campusMode ? Sprites.campus(Story.MAPS, nightOf) : Sprites.map(mapName, grid, true);
+    night = campusMode ? nightOf(curZone) : true;
+    stalker = null; spawnAt = 0; calmThreats(); miniBase = null;
+    setMood('night'); refreshObjective();
   }
 
   // Người chơi bước sang khu khác
@@ -1408,6 +1461,8 @@
     if (t) [stalker.x, stalker.y] = t;
     stalker.stunned = performance.now() + 3000;
     stalker.memory = 0;
+    stalker.lunge = null;
+    twin = null; twinAt = 0;
     setHunting(false);
   }
   function loseCompanion() {
@@ -1490,11 +1545,11 @@
   // ---------- Nín thở: bị lục chỗ trốn ----------
   function startBreath() {
     held.clear();
-    holding = { t: 0, hits: 0, miss: 0, need: nightNo() >= 5 ? 4 : 3, flash: 0 };
+    holding = { t: 0, hits: 0, miss: 0, need: (nightNo() >= 5 ? 4 : 3) + (tier() === 'nightmare' ? 1 : 0), flash: 0 };
     SOUNDS.knock(2);
   }
-  const breathPos = () => .5 + .5 * Math.sin(holding.t / (nightNo() >= 5 || hard() ? 260 : 330));
-  const BREATH_HALF = () => (hard() ? .11 : .15);
+  const breathPos = () => .5 + .5 * Math.sin(holding.t / (nightNo() >= 5 || tier() === 'nightmare' ? 260 : 330));
+  const BREATH_HALF = () => cfg().half;
   function breathPress() {
     const good = Math.abs(breathPos() - .5) <= BREATH_HALF();
     holding.flash = good ? 1 : -1;
@@ -1688,6 +1743,7 @@
     // Đã ra khỏi khu có quái và nó không còn đuổi thì nó biến mất
     if (stalker && !here && !stalker.hunting) { stalker = null; spawnAt = 0; return; }
     if (!stalker) {
+      twin = null; twinAt = 0;
       if (!here) { spawnAt = 0; return; }
       if (!spawnAt) { spawnAt = now + huntDelay(); huntType = here.type; return; }
       if (now > spawnAt) {
@@ -1704,6 +1760,7 @@
       }
       return;
     }
+    if (stalker.lunge) { lungeStep(now); return; }
     if (now < stalker.next) return;
     if (now < stalker.stunned) { stalker.next = now + 200; return; }
     const d = dist(stalker), running = now - lastRun < 500, type = stalker.type;
@@ -1711,15 +1768,24 @@
     // Tiếng gõ (mù): chỉ nghe tiếng chạy trong 10 ô, tiếng bước đi trong 3 ô
     // Bóng trong gương: luôn đuổi, nhưng đứng im khi bạn nhìn thẳng vào nó
     let aware;
-    if (type === 'blind') aware = !hidden && ((running && d <= 10) || (now - lastStep < 350 && d <= 3) || d <= 1);
+    // Từ mức Vừa, Tiếng gõ nghe được cả hơi thở khi ở sát
+    if (type === 'blind') aware = !hidden && ((running && d <= 10) || (now - lastStep < 350 && d <= 3) || d <= (tier() === 'easy' ? 1 : 2));
     else if (type === 'mirror') aware = !hidden;
-    else aware = !hidden && (d <= 5 || (running && d <= 9));
+    else aware = !hidden && (d <= cfg().sight || (running && d <= cfg().sight + 4));
     const distracted = type !== 'mirror' && d > 1 && lured(stalker, now, 14);
     if (distracted) { aware = false; stalker.memory = 0; }
     // Đã thấy bạn thì còn đuổi thêm một lúc, kể cả sang khu khác
-    if (aware && type !== 'mirror') stalker.memory = now + (type === 'blind' ? 3000 : 6000);
+    if (aware && type !== 'mirror') stalker.memory = now + (type === 'blind' ? cfg().memory / 2 : cfg().memory);
     const chasing = aware || (!hidden && !distracted && now < (stalker.memory || 0));
     setHunting(chasing);
+    // Chiêu tắt đèn pin
+    if (chasing && d <= 5 && now > snuffReady && Math.random() < .3) {
+      snuffUntil = now + cfg().snuff;
+      snuffReady = now + cfg().snuffEvery;
+      SOUNDS.bad();
+      toast('Đèn pin phụt tắt!', 2200);
+    }
+    if (chasing && type === 'ke' && startLunge(now, d)) return;
     if (chasing && !huntHere() && !stalker.followed) { stalker.followed = true; toast('Nó đuổi theo ra tận đây!', 2500); }
     if (distracted) {
       stalker.next = now + 380;
@@ -1732,8 +1798,7 @@
       if (fx * (stalker.x - player.x) + fy * (stalker.y - player.y) > 0) { stalker.next = now + 120; stalker.frozen = true; return; }
       stalker.frozen = false;
     }
-    const chase = type === 'mirror' ? (hard() ? 240 : 300) : type === 'blind' ? (hard() ? 300 : 380) : (hard() ? 330 : 430);
-    stalker.next = now + (stalker.hunting ? chase : (hard() ? 540 : 720)) * evolve();
+    stalker.next = now + (stalker.hunting ? cfg()[type] : cfg().patrol) * evolve();
     let step;
     if (stalker.hunting) {
       step = pathStep(stalker, player);
@@ -1773,33 +1838,95 @@
     }
   }
 
-  function hurt() {
-    const now = performance.now();
-    if (now < hurtUntil || !stalker) return;
+  // Chiêu lao tới (từ mức Vừa): co người báo trước rồi phóng thẳng. Bước sang ngang là né được.
+  function startLunge(now, d) {
+    const s = stalker, dx = player.x - s.x, dy = player.y - s.y;
+    if (!cfg().lunge || now < lungeReady || (dx && dy) || d < 3 || d > 5) return false;
+    const dir = [Math.sign(dx), Math.sign(dy)];
+    for (let k = 1; k < d; k++) if (!walkable(s.x + dir[0] * k, s.y + dir[1] * k)) return false;
+    s.lunge = { dir, left: d + 1, dashing: false };
+    s.next = now + 750;
+    lungeReady = now + cfg().lunge;
+    if (audio) voice({ type: 'sawtooth', from: 180, to: 900, vol: .12, attack: .5, dur: .85, filter: 900, q: 2 });
+    toast('Nó co người lại... BƯỚC SANG BÊN!', 1500);
+    return true;
+  }
+  function lungeStep(now) {
+    const s = stalker, l = s.lunge;
+    if (hidden || now < s.stunned) { s.lunge = null; return; }
+    if (now < s.next) return;
+    const x = s.x + l.dir[0], y = s.y + l.dir[1];
+    if (l.left > 0 && walkable(x, y)) {
+      l.left--; l.dashing = true;
+      s.x = x; s.y = y; s.next = now + 75;
+      if (x === player.x && y === player.y) { s.lunge = null; hurt(); }
+      else if (comp && !hidden && x === comp.x && y === comp.y) loseCompanion();
+      return;
+    }
+    s.lunge = null;
+    s.next = now + 850;   // lỡ đà, đứng khựng một lúc
+  }
+
+  // Mức Ác mộng, từ đêm 4: thêm một bóng thứ hai, chậm hơn một chút
+  function twinStep(now) {
+    if (!stalker || tier() !== 'nightmare' || nightNo() < 4) { twin = null; return; }
+    if (!twin) {
+      if (!twinAt) twinAt = now + 9000;
+      else if (now > twinAt) {
+        const t = farTile();
+        if (t) { twin = { x: t[0], y: t[1], next: now + 900, stunned: 0, goal: null, type: stalker.type, look: stalker.type }; twinAt = 0; SOUNDS.knock(2); toast('...Có tới HAI đứa.', 3000); }
+      }
+      return;
+    }
+    if (now < twin.next || now < twin.stunned) return;
+    const chasing = !hidden && dist(twin) <= cfg().sight;
+    twin.hunting = chasing;
+    twin.next = now + (chasing ? cfg()[twin.type] * 1.35 : cfg().patrol * 1.2);
+    if (chasing && twin.type === 'mirror' && player.dir[0] * (twin.x - player.x) + player.dir[1] * (twin.y - player.y) > 0) return;
+    let step;
+    if (chasing) step = pathStep(twin, player);
+    else {
+      if (!twin.goal || (twin.goal[0] === twin.x && twin.goal[1] === twin.y)) {
+        const t = floorTiles(campusMode ? Campus.zoneAt(twin.x, twin.y) : null);
+        twin.goal = t[Math.random() * t.length | 0];
+      }
+      step = pathStep(twin, { x: twin.goal[0], y: twin.goal[1] });
+      if (step && step[0] === player.x && step[1] === player.y) step = null;
+    }
+    if (!step || ents.some(e => e.bar && e.x === step[0] && e.y === step[1]) || (step[0] === stalker.x && step[1] === stalker.y)) { twin.goal = null; return; }
+    [twin.x, twin.y] = step;
+    if (twin.x === player.x && twin.y === player.y) hurt(twin);
+    else if (comp && !hidden && twin.x === comp.x && twin.y === comp.y) loseCompanion();
+  }
+
+  function hurt(by) {
+    const now = performance.now(), who = by || stalker;
+    if (now < hurtUntil || !who) return;
     hurtUntil = now + 1500;
-    stalker.memory = 0;
-    state.hp = Math.max(0, (state.hp ?? 100) - 35);
+    if (stalker) { stalker.memory = 0; stalker.lunge = null; }
+    state.hp = Math.max(0, (state.hp ?? 100) - cfg().dmg);
     if (state.hp <= 0 && !(waiting && waiting.reject)) state.hp = 1;
     redFlash = 1;
     SOUNDS.scare();
     refreshHud();
     // Nó lùi vào bóng tối rồi quay lại sau
     const t = farTile();
-    if (t) [stalker.x, stalker.y] = t;
-    stalker.stunned = now + 3000;
+    if (t) [who.x, who.y] = t;
+    who.stunned = now + 3000;
     setHunting(false);
     if (state.hp > 0) {
       held.clear();
       jumpscare(900).then(() => toast(`Một luồng lạnh buốt... thoáng thấy một căn kho tối. Máu còn ${state.hp} (Q: dùng thuốc).`, 3200));
       return;
     }
-    stalker = null; spawnAt = 0;
+    stalker = null; spawnAt = 0; calmThreats();
     const { reject } = waiting;
     waiting = null; targets = []; objective('');
     reject(new Error('GAMEOVER'));
   }
 
   function flashlight() {
+    if (performance.now() < snuffUntil) { toast('Đèn pin chưa bật lại được!', 1500); SOUNDS.bad(); return; }
     if ((state.battery ?? 0) < 25) { toast('Pin yếu! Tìm pin đèn 🔋 để sạc.'); SOUNDS.bad(); return; }
     state.battery -= 25;
     beam = 1;
@@ -1812,8 +1939,10 @@
       SOUNDS.open();
       toast(`🔦 Chữ hiện ra: ${e.line}`, 5000);
     }
+    if (twin && dist(twin) <= 4) twin.stunned = performance.now() + 3500;
     if (stalker && dist(stalker) <= 4) {
       const s = stalker;
+      s.lunge = null;
       s.stunned = performance.now() + 3500;
       s.memory = 0;
       setHunting(false);
@@ -1884,7 +2013,7 @@
     if (dist(guard) <= 1) return true;
     const [dx, dy] = guard.dir;
     let x = guard.x, y = guard.y;
-    for (let k = 1; k <= 4; k++) {
+    for (let k = 1; k <= cfg().eye; k++) {
       x += dx; y += dy;
       if (!grid[y] || '#LBDG'.includes(grid[y][x])) return false;
       if (x === player.x && y === player.y) return true;
@@ -1896,8 +2025,20 @@
     if (now >= guard.next) {
       guard.next = now + guard.speed;
       const noisy = lured(guard, now, 12);
-      const [tx, ty] = noisy ? [lure.x, lure.y] : guard.path[guard.i];
-      if (guard.x === tx && guard.y === ty) { if (!noisy) guard.i = (guard.i + 1) % guard.path.length; }
+      // Chiêu của bác Vinh (từ mức Vừa): nghe tiếng chạy thì đi chặn trước chỗ bạn đang cần tới
+      if (cfg().block && !noisy && now - lastRun < 600 && dist(guard) <= 9 && now > (guard.blockReady || 0) && targets.length) {
+        const goal = ents.find(e => e.id === targets[0]);
+        const spot = goal && [[0, 1], [1, 0], [-1, 0], [0, -1]].map(([dx, dy]) => [goal.x + dx, goal.y + dy]).find(([x, y]) => walkable(x, y));
+        if (spot) {
+          guard.block = { x: spot[0], y: spot[1], until: now + 4500 };
+          guard.blockReady = now + 14000;
+          SOUNDS.keys();
+          toast('Bác Vinh: "Chạy đi đâu đấy..." Ông ta đi chặn đường.', 3000);
+        }
+      }
+      const blocking = !noisy && guard.block && now < guard.block.until;
+      const [tx, ty] = noisy ? [lure.x, lure.y] : blocking ? [guard.block.x, guard.block.y] : guard.path[guard.i];
+      if (guard.x === tx && guard.y === ty) { if (!noisy && !blocking) guard.i = (guard.i + 1) % guard.path.length; }
       else {
         const s = pathStep(guard, { x: tx, y: ty });
         if (s && !(s[0] === player.x && s[1] === player.y)) {
@@ -2082,8 +2223,9 @@
     if (walkable(player.x + dx, player.y + dy)) {
       if (comp) [comp.x, comp.y] = [player.x, player.y];
       player.x += dx; player.y += dy;
-      player.step = player.step === 1 ? 2 : 1;
-      player.stepUntil = performance.now() + 130;
+      // ghi nhớ nhịp bước để hình trượt đúng tốc độ
+      player.running = shiftDown && !exhausted && held.size > 0;
+      player.stepMs = (player.running ? 80 : 140) * (weak() ? 1.35 : 1) + 14;
       SOUNDS.walk();
       lastStep = performance.now();
       const it = ents.find(x => x.pickup && x.x === player.x && x.y === player.y);
@@ -2093,6 +2235,7 @@
     }
     if (monster && monster.x === player.x && monster.y === player.y) monster.caught();
     if (stalker && stalker.x === player.x && stalker.y === player.y) hurt();
+    if (twin && twin.x === player.x && twin.y === player.y) hurt(twin);
   }
 
   // ---------- Vẽ (hình pixel trong sprites.js) ----------
@@ -2117,35 +2260,199 @@
   const vignette = g.createRadialGradient(480, 312, 230, 480, 312, 620);
   vignette.addColorStop(0, '#00000000'); vignette.addColorStop(1, '#000000b0');
 
+  // ---------- Chuyển động: trượt giữa các ô, khung bước, thở, dấu chân, đèn pin ----------
+  // Luật chơi vẫn tính theo ô; đây chỉ là vị trí và dáng để vẽ.
+  let anim = new WeakMap(), animGrid = null, prints = [], splashes = [], footSide = 1, beamAngle = Math.PI / 2, lastDraw = 0;
+  function resetMotion() { anim = new WeakMap(); prints = []; splashes = []; }
+
+  function stepTime(e, now) {
+    if (e === player || e === comp || e.push) return player.stepMs;
+    return e.next > now ? Math.min(750, e.next - now + 16) : 160;   // quái và bác Vinh: theo nhịp bước của chúng
+  }
+  function motion(e, now) {
+    let a = anim.get(e);
+    if (!a) anim.set(e, a = { x: e.x, y: e.y, fx: e.x, fy: e.y, tx: e.x, ty: e.y, t0: -1e9, dur: 1, steps: 0, dir: null, fresh: false, at: -1 });
+    if (a.at === now) return a;
+    a.at = now;
+    a.fresh = false;
+    if (a.tx !== e.x || a.ty !== e.y) {
+      if (Math.abs(e.x - a.tx) + Math.abs(e.y - a.ty) === 1) {
+        a.dir = [e.x - a.tx, e.y - a.ty];
+        a.fx = a.x; a.fy = a.y; a.t0 = now; a.dur = stepTime(e, now); a.steps++; a.fresh = true;
+      } else { a.fx = e.x; a.fy = e.y; a.t0 = -1e9; }   // bị dời xa (lùi vào bóng tối, sang cảnh): không trượt
+      a.tx = e.x; a.ty = e.y;
+    }
+    const k = Math.min(1, Math.max(0, (now - a.t0) / a.dur));
+    a.x = a.fx + (a.tx - a.fx) * k;
+    a.y = a.fy + (a.ty - a.fy) * k;
+    a.moving = now < a.t0 + a.dur + 60;
+    a.dist = Math.max(0, a.steps - 1 + k);
+    return a;
+  }
+  function poseOf(e, a, now) {
+    const me = e === player;
+    if (a.moving) {
+      const rate = me || e === comp ? 1.6 : 2.4;   // số khung trên mỗi ô
+      return { step: Math.floor(a.dist * rate) % 4 + 1, run: me && player.running };
+    }
+    const tired = me && exhausted, seed = Math.abs(e.x * 7 + e.y * 13) % 20;
+    return { step: 0, tired, breath: Math.floor((now + seed * 137) / (tired ? 230 : 900)) % 2 === 1, blink: (now + seed * 311) % 3200 < 130 };
+  }
+  const snap = v => Math.round(v * 16) * 3;   // ô -> điểm màn hình, theo lưới điểm ảnh
+
+  // Dấu chân ướt và bụi nước khi chạy
+  function trackSteps(a, now) {
+    if (!a.fresh || menuMode || hidden) return;
+    const [dx, dy] = a.dir, fx = a.fx * T + T / 2, fy = a.fy * T + 42;
+    footSide = -footSide;
+    prints.push({ x: fx + (dy ? footSide * 7 : 0), y: fy + (dx ? footSide * 4 : 0), flat: !!dx, born: now });
+    if (prints.length > 40) prints.shift();
+    if (player.running) for (let i = 0; i < 4; i++)
+      splashes.push({ x: fx - dx * 8 + Math.random() * 12 - 6, y: fy, vx: -dx * (40 + Math.random() * 60) + Math.random() * 40 - 20,
+        vy: -dy * (30 + Math.random() * 40) - 50 - Math.random() * 50, life: 1 });
+  }
+  function drawPrints(now) {
+    prints = prints.filter(f => now - f.born < 3200);
+    for (const f of prints) {
+      const left = 1 - (now - f.born) / 3200;
+      g.fillStyle = night ? `rgba(150,195,235,${left * .5})` : `rgba(30,55,90,${left * .4})`;
+      const w = f.flat ? 9 : 6, h = f.flat ? 6 : 9;
+      g.fillRect(Math.round((f.x - w / 2) / 3) * 3, Math.round((f.y - h / 2) / 3) * 3, w, h);
+    }
+  }
+  function drawSplashes(dt) {
+    splashes = splashes.filter(s => (s.life -= dt * 2.6) > 0);
+    for (const s of splashes) {
+      s.x += s.vx * dt; s.y += s.vy * dt; s.vy += 260 * dt;
+      g.fillStyle = `rgba(200,212,235,${s.life})`;
+      g.fillRect(Math.round(s.x / 3) * 3, Math.round(s.y / 3) * 3, 3, 3);
+    }
+  }
+  // Bóng đêm: quầng sáng quanh người, thêm vệt đèn pin theo hướng nhìn (còn pin mới sáng)
+  const gloom = document.createElement('canvas');
+  gloom.width = 960; gloom.height = 624;
+  const gl = gloom.getContext('2d');
+  function drawNight(now, a, cx, cy) {
+    const snuffed = now < snuffUntil, flicker = !menuMode && nearThreat() <= 5 && Math.random() < .13;
+    let r = (dark ? 155 : 270) + Math.sin(now / 130) * 6 - (Math.random() < .03 ? 25 : 0);
+    if (tier() === 'nightmare') r *= .86 + .1 * Math.sin(now / 1700);   // đèn đóm thoi thóp
+    if (snuffed || flicker) r *= .55;
+    gl.globalCompositeOperation = 'source-over';
+    gl.clearRect(0, 0, 960, 624);
+    const light = gl.createRadialGradient(cx, cy, 50, cx, cy, r);
+    light.addColorStop(0, '#0a0c2000'); light.addColorStop(.6, '#05061890'); light.addColorStop(1, '#020208f8');
+    gl.fillStyle = light; gl.fillRect(0, 0, 960, 624);
+    const torch = !menuMode && hero === 'huy' && !hidden && !dark && !snuffed && !flicker && (state.battery ?? 0) > 0;
+    let angle = 0;
+    if (torch) {
+      const want = Math.atan2(player.dir[1], player.dir[0]);
+      beamAngle += Math.atan2(Math.sin(want - beamAngle), Math.cos(want - beamAngle)) * .25;   // quay đèn từ từ
+      // Đèn lắc theo bước chân, đứng yên thì chỉ run nhẹ theo hơi thở
+      angle = beamAngle + (a.moving ? Math.sin(a.dist * Math.PI * 1.2) * (player.running ? .11 : .06) : Math.sin(now / 900) * .02);
+      gl.globalCompositeOperation = 'destination-out';
+      for (const [half, strength] of [[.56, .18], [.49, .2], [.42, .24], [.34, .3], [.25, .3]]) {   // nhiều lớp cho mép đèn mềm
+        const cone = gl.createRadialGradient(cx, cy, 30, cx, cy, 380);
+        cone.addColorStop(0, `rgba(0,0,0,${strength})`); cone.addColorStop(.65, `rgba(0,0,0,${strength * .8})`); cone.addColorStop(1, 'rgba(0,0,0,0)');
+        gl.fillStyle = cone;
+        gl.beginPath(); gl.moveTo(cx, cy); gl.arc(cx, cy, 380, angle - half, angle + half); gl.closePath(); gl.fill();
+      }
+    }
+    g.drawImage(gloom, 0, 0);
+    if (torch) {
+      const warm = g.createRadialGradient(cx, cy, 20, cx, cy, 340);
+      warm.addColorStop(0, 'rgba(255,236,180,.12)'); warm.addColorStop(1, 'rgba(255,236,180,0)');
+      g.fillStyle = warm;
+      g.beginPath(); g.moveTo(cx, cy); g.arc(cx, cy, 340, angle - .36, angle + .36); g.closePath(); g.fill();
+    }
+  }
+
+  // Khói đen quanh chân phản diện
+  function smoke(x, y, now, w) {
+    for (let i = 0; i < 12; i++) {
+      const p = (now / 1400 + i / 12) % 1;
+      g.fillStyle = `rgba(6,3,10,${.55 * (1 - p)})`;
+      g.fillRect(Math.round((x + Math.sin(i * 2.4) * w * (.3 + p * .45)) / 3) * 3 - 6, Math.round((y - p * 24 + (i % 3) * 3) / 3) * 3, 12, 6);
+    }
+  }
+  // Một phản diện: chân đặt đáy ô, mắt được ghi lại để vẽ sáng lên sau bóng tối
+  function drawMonster(e, px, py, now, ox, oy, ghost) {
+    const type = e.look === 'blind' || e.look === 'mirror' ? e.look : 'ke';
+    const wind = e.lunge && !e.lunge.dashing, fast = e.hunting || e === monster;
+    const frame = e.frozen ? 0 : Math.floor(now / (fast ? 110 : 300)) % 4;
+    const m = Sprites.monster(type, tier(), frame);
+    const stunned = e.stunned && now < e.stunned;
+    const jitter = wind ? Math.random() * 10 - 5 : Math.random() < .1 ? Math.random() * 6 - 3 : 0;
+    const w = m.w * 3, h = m.h * 3 * (wind ? .8 : 1), left = px + 24 - w / 2 + jitter, top = py + 46 - h;
+    if (!ghost) smoke(px + 24, py + 44, now, w);
+    g.globalAlpha = ghost ? .4 : stunned ? .25 + Math.random() * .3 : .9 + Math.random() * .1;
+    g.drawImage(m.c, left, top, w, h);
+    g.globalAlpha = 1;
+    if (!stunned && m.eyeColor) for (const [x, y, n] of m.eyes) glow.push([left + x * 3 - ox, top + y * h / m.h - oy, n * 3, m.eyeColor]);
+  }
+  // Bác Vinh: càng khó càng to, mắt đỏ lên
+  function drawGuardBody(a, now, ox, oy) {
+    const k = { easy: 1, normal: 1.18, nightmare: 1.32 }[tier()], dir = dirName(guard.dir);
+    const size = 60 * k, left = snap(a.x) + 24 - size / 2, top = snap(a.y) + 51 - size;
+    g.drawImage(Sprites.actor('thinh', dir, poseOf(guard, a, now)), left, top, size, size);
+    if (tier() !== 'easy' && dir !== 'up' && dist(guard) <= 7)
+      for (const x of dir === 'down' ? [8, 11] : [dir === 'right' ? 12 : 7]) glow.push([left + x * 3 * k - ox, top + 7 * 3 * k - oy, 3, '#ff3a3a']);
+  }
+  // Mức Ác mộng: đêm xuống là trường đầy vết cào
+  function drawCurse() {
+    const x0 = Math.floor(camX), y0 = Math.floor(camY);
+    g.strokeStyle = 'rgba(110,8,18,.75)'; g.lineWidth = 3;
+    g.beginPath();
+    for (let y = y0; y <= y0 + 13 && y < H(); y++) for (let x = x0; x <= x0 + 20 && x < W(); x++) {
+      const n = ((x * 73856093) ^ (y * 19349663)) >>> 0;
+      if (n % 23) continue;
+      for (let i = 0; i < 3; i++) { const sx = x * T + 8 + i * 11 + (n % 7), sy = y * T + 8 + (n % 11); g.moveTo(sx, sy); g.lineTo(sx + 9, sy + 27); }
+    }
+    g.stroke();
+  }
+
   function draw(now) {
     if (!bg) bg = Sprites.map(mapName, grid, night);
+    if (animGrid !== grid) { resetMotion(); animGrid = grid; }
+    const dt = Math.min(.05, (now - (lastDraw || now)) / 1000);
+    lastDraw = now;
+    const mine = motion(player, now);
+    trackSteps(mine, now);
     // Camera đi theo nhân vật
-    const tx = Math.max(0, Math.min(W() - 20, player.x - 9.5)), ty = Math.max(0, Math.min(H() - 13, player.y - 6));
-    camX += (tx - camX) * .22; camY += (ty - camY) * .22;
+    camX = Math.max(0, Math.min(W() - 20, mine.x - 9.5));
+    camY = Math.max(0, Math.min(H() - 13, mine.y - 6));
     const ox = Math.round(camX * 16) * 3, oy = Math.round(camY * 16) * 3;
     g.drawImage(bg, ox / 3, oy / 3, 320, 208, 0, 0, 960, 624);
     g.save();
     g.translate(-ox, -oy);
 
+    const cursed = night && !menuMode && tier() === 'nightmare';
+    glow = [];
+    if (cursed) drawCurse();
+    drawPrints(now);
     // Vẽ từ trên xuống dưới để người đứng sau bị che đúng
     const list = ents.map(e => ({ e }));
     if (!menuMode) list.push({ e: player, me: true });
     if (monster) list.push({ e: monster, ke: true });
     if (stalker) list.push({ e: stalker, ke: true });
+    if (twin) list.push({ e: twin, ke: true });
+    // Chiêu của Bóng trong gương: tách thêm một ảo ảnh ở phía đối diện (chiếu đèn thì tan)
+    if (stalker && stalker.type === 'mirror' && stalker.hunting && tier() !== 'easy' && beam <= 0) {
+      const x = 2 * player.x - stalker.x, y = 2 * player.y - stalker.y;
+      if (walkable(x, y)) list.push({ e: { x, y, look: 'mirror' }, ke: true, ghost: true });
+    }
     if (guard) list.push({ e: guard });
     if (comp && !hidden && !(comp.x === player.x && comp.y === player.y)) list.push({ e: comp });
-    list.sort((a, b) => (a.e.y - (a.e.plate ? .5 : 0)) - (b.e.y - (b.e.plate ? .5 : 0)));
-    for (const { e, me, ke } of list) {
+    for (const item of list) {
+      const { e } = item;
+      if (!e.kind || e.push || item.ke) item.a = motion(e, now);   // người, quái, thùng đẩy
+      item.depth = (item.a ? item.a.y : e.y) - (e.plate ? .5 : 0);
+    }
+    list.sort((a, b) => a.depth - b.depth);
+    for (const { e, me, ke, ghost, a } of list) {
       if (!me && unseen(e)) continue;
-      const px = e.x * T, py = e.y * T;
-      if (ke) {
-        const jitter = Math.random() < .1 ? Math.random() * 6 - 3 : 0;
-        const stunned = e.stunned && now < e.stunned;
-        g.globalAlpha = stunned ? .25 + Math.random() * .3 : .8 + Math.random() * .2;
-        g.drawImage(Sprites.person(e.look || 'ke', toward(e, player)), px - 6 + jitter, py - 16, 60, 60);
-        g.globalAlpha = 1;
-        continue;
-      }
+      const px = a ? snap(a.x) : e.x * T, py = a ? snap(a.y) : e.y * T;
+      if (ke || (!e.kind && e.look === 'ke')) { drawMonster(e, px, py, now, ox, oy, ghost); continue; }
+      if (e === guard) { drawGuardBody(a, now, ox, oy); continue; }
       if (e.kind) {
         // Đồ nằm trên mặt bàn, kệ, tủ: vẽ nhỏ lại và nhích lên cho giống đang đặt ở đó
         if (e.stand) {
@@ -2163,12 +2470,18 @@
       }
       g.fillStyle = '#00000055';
       g.beginPath(); g.ellipse(px + 24, py + 44, 14, 4, 0, 0, 7); g.fill();
-      const frame = me && now < player.stepUntil ? player.step : 0;
-      const dir = me ? dirName(player.dir) : e.dir ? dirName(e.dir) : dist(e) <= 2 ? toward(e, player) : 'down';
+      const dir = me ? dirName(player.dir) : e.dir ? dirName(e.dir) : a.moving && a.dir ? dirName(a.dir) : dist(e) <= 2 ? toward(e, player) : 'down';
+      const pose = poseOf(e, a, now);
       if (me && hidden) g.globalAlpha = .35;
-      g.drawImage(Sprites.person(me ? hero : e.look || e.id, dir, frame), px, py - 3, T, T);
+      g.drawImage(Sprites.actor(me ? hero : e.look || e.id, dir, pose), px - 6, py - 9, 60, 60);
       g.globalAlpha = 1;
+      if (pose.tired) {   // thở dốc
+        const k = (now % 620) / 620;
+        g.fillStyle = `rgba(210,225,255,${.8 * (1 - k)})`;
+        g.fillRect(px + 24 + player.dir[0] * (18 + k * 14), py + 18 + (player.dir[1] > 0 ? 6 + k * 6 : -k * 9), 6, 4);
+      }
     }
+    drawSplashes(dt);
     if (flying) {
       const k = Math.min(1, (now - flying.start) / 280);
       const fx = (flying.from.x + (flying.x - flying.from.x) * k) * T, fy = (flying.from.y + (flying.y - flying.from.y) * k) * T;
@@ -2192,19 +2505,20 @@
       }
       g.stroke();
     }
+    const psx = snap(mine.x) + T / 2 - ox, psy = snap(mine.y) + T / 2 - oy;   // vị trí nhân vật trên màn hình
     if (night) {
-      const cx = player.x * T + T / 2 - ox, cy = player.y * T + T / 2 - oy;
-      const r = (dark ? 155 : 270) + Math.sin(now / 130) * 6 - (Math.random() < .03 ? 25 : 0);
-      const light = g.createRadialGradient(cx, cy, 50, cx, cy, r);
-      light.addColorStop(0, '#0a0c2000'); light.addColorStop(.6, '#05061890'); light.addColorStop(1, '#020208f8');
-      g.fillStyle = light; g.fillRect(0, 0, 960, 624);
+      drawNight(now, mine, psx, psy);
       if (flash <= 0 && !busy() && Math.random() < 1 / 1500) { flash = 1; SOUNDS.thunder(); }
     } else {
       g.fillStyle = vignette; g.fillRect(0, 0, 960, 624);
     }
+    if (cursed) { g.fillStyle = 'rgba(130,8,24,.17)'; g.fillRect(0, 0, 960, 624); }
+    // Hoàng hôn tắt dần lúc trời vừa tối
+    const dusk = (now - duskAt) / 2600;
+    if (duskAt && dusk < 1) { g.fillStyle = `rgba(235,95,30,${.55 * (1 - dusk)})`; g.fillRect(0, 0, 960, 624); }
     // Đèn pin chiếu, bị thương, bị phát hiện
     if (beam > 0) {
-      const bx = (player.x + player.dir[0] * 2) * T + T / 2 - ox, by = (player.y + player.dir[1] * 2) * T + T / 2 - oy;
+      const bx = psx + player.dir[0] * 2 * T, by = psy + player.dir[1] * 2 * T;
       const b = g.createRadialGradient(bx, by, 10, bx, by, 200);
       b.addColorStop(0, `rgba(255,250,220,${beam * .8})`); b.addColorStop(1, 'rgba(255,250,220,0)');
       g.fillStyle = b; g.fillRect(0, 0, 960, 624);
@@ -2222,14 +2536,25 @@
     g.save();
     g.translate(-ox, -oy);
     if (guard) {
-      const cx = guard.x * T + T / 2, cy = guard.y * T + T / 2, [dx, dy] = guard.dir;
-      const fx = cx + dx * T * 4.5, fy = cy + dy * T * 4.5, sx = -dy * T * 1.6, sy = dx * T * 1.6;
-      const cone = g.createRadialGradient(cx, cy, 10, cx, cy, T * 4.8);
+      const ga = motion(guard, now), cx = snap(ga.x) + T / 2, cy = snap(ga.y) + T / 2, [dx, dy] = guard.dir;
+      const reach = cfg().eye + .5, fx = cx + dx * T * reach, fy = cy + dy * T * reach, sx = -dy * T * 1.6, sy = dx * T * 1.6;
+      const cone = g.createRadialGradient(cx, cy, 10, cx, cy, T * (reach + .3));
       cone.addColorStop(0, 'rgba(255,240,190,.45)'); cone.addColorStop(1, 'rgba(255,240,190,0)');
       g.fillStyle = cone;
       g.beginPath(); g.moveTo(cx, cy); g.lineTo(fx + sx, fy + sy); g.lineTo(fx - sx, fy - sy); g.closePath(); g.fill();
-      if (dist(guard) <= 5) g.drawImage(Sprites.person('thinh', dirName(guard.dir)), guard.x * T, guard.y * T - 3, T, T);
+      if (dist(guard) <= 5) drawGuardBody(ga, now, ox, oy);
     }
+    g.restore();
+    // Vệt đỏ báo trước đường nó sắp lao tới (vẽ sau bóng tối để luôn thấy)
+    if (stalker && stalker.lunge && !stalker.lunge.dashing) {
+      const { dir, left } = stalker.lunge;
+      g.fillStyle = `rgba(235,30,30,${.28 + .18 * Math.sin(now / 60)})`;
+      for (let k = 1; k <= left; k++) g.fillRect((stalker.x + dir[0] * k) * T + 6 - ox, (stalker.y + dir[1] * k) * T + 6 - oy, T - 12, T - 12);
+    }
+    // Mắt phản diện sáng xuyên bóng tối
+    g.save();
+    g.shadowBlur = 14;
+    for (const [x, y, w, color] of glow) { g.shadowColor = color; g.fillStyle = color; g.fillRect(x, y, w, 3); }
     g.restore();
     // Đồng hồ vòng lặp
     if (clock && !menuMode) {
@@ -2239,7 +2564,6 @@
       g.fillStyle = blink ? '#ff6060' : late ? '#ff3a3a' : '#e8e2d8';
       g.fillText(hhmm(clock.min), 480, 57);
     }
-    const psx = player.x * T + T / 2 - ox, psy = player.y * T + T / 2 - oy;   // vị trí nhân vật trên màn hình
     $('objective').style.opacity = psx < 420 && psy < 100 ? .25 : 1;
     $('stats').style.opacity = psx > 420 && psy < 80 ? .3 : 1;
     if ((night || state.hp < 100) && !menuMode && hero === 'huy') {
@@ -2308,7 +2632,7 @@
       if (e && (e.captive || e.shortcut || e.bar || e.pickup || e.save || e.lock || e.side || e.line || e.exit || e.secret || e.reset || targets.includes(e.id))) {
         const label = e.captive ? 'E  Kéo lại!' : e.shortcut ? 'E  Rút then' : e.bar ? 'E  Dẹp đi' : e.pickup ? 'E  Nhặt' : e.save ? 'E  Máy tính' : e.lock ? 'E  Mở khóa' : e.reset ? 'E  Đặt lại thùng'
           : e.exit ? 'E  Ra ngoài' : e.lever ? 'E  Gạt cầu dao' : e.line && !e.kind ? 'E  Nói chuyện' : 'E  Xem';
-        const cx = player.x * T + T / 2 - ox, cy = player.y * T + T + 4 - oy;
+        const cx = psx, cy = psy + T / 2 + 4;
         g.font = 'bold 13px Segoe UI'; g.textAlign = 'center';
         const w = g.measureText(label).width + 18;
         g.fillStyle = '#120d17e8'; g.strokeStyle = '#ffb347'; g.lineWidth = 1.5;
@@ -2321,14 +2645,14 @@
     g.translate(-ox, -oy);
     g.textAlign = 'center'; g.font = 'bold 13px Segoe UI';
     for (const e of ents) {
-      const cx = e.x * T + T / 2;
+      const at = anim.get(e) || e, cx = at.x * T + T / 2, top = at.y * T;
       if (e.name && dist(e) <= 3 && !unseen(e)) {
         const w = g.measureText(e.name).width + 10;
-        g.fillStyle = '#000000b0'; g.fillRect(cx - w / 2, e.y * T - 21, w, 17);
-        g.fillStyle = '#f2e8d8'; g.fillText(e.name, cx, e.y * T - 8);
+        g.fillStyle = '#000000b0'; g.fillRect(cx - w / 2, top - 21, w, 17);
+        g.fillStyle = '#f2e8d8'; g.fillText(e.name, cx, top - 8);
       }
       if (targets.includes(e.id)) {
-        const y = Math.round(e.y * T - 46 + Math.sin(now / 200) * 3);
+        const y = Math.round(top - 46 + Math.sin(now / 200) * 3);
         g.fillStyle = '#1a0a00'; g.fillRect(cx - 5, y - 2, 10, 22);
         g.fillStyle = '#ffd24a'; g.fillRect(cx - 3, y, 6, 11); g.fillRect(cx - 3, y + 14, 6, 4);
       }
@@ -2404,11 +2728,22 @@
       if (exhausted && stamina >= 30 && !shiftDown) exhausted = false;
       monsterStep(now);
       stalkerStep(now);
+      twinStep(now);
       guardStep(now);
+      // Tim đập và tiếng thở khi nó tới gần
+      if (night && !menuMode) {
+        const near = nearThreat();
+        if (near <= 8 && now > heartAt) {
+          heartAt = now + 260 + near * 100;
+          if (audio) { const v = .24 - near * .022; tone(55, .14, 'sine', v); tone(46, .13, 'sine', v * .75, .16); }
+        }
+        if (near <= 4 && now > gaspAt) { gaspAt = now + 2300; if (audio) breath(900, 280, 1.1, .2, 0, 2); }
+      }
     } else {
       if (guard) guard.next = Math.max(guard.next, now + 300);
       if (monster) monster.next = now + monster.speed;
       if (stalker) stalker.next = Math.max(stalker.next, now + 300);
+      if (twin) twin.next = Math.max(twin.next, now + 300);
     }
     draw(now);
     requestAnimationFrame(loop);
@@ -2437,11 +2772,13 @@
     light: lightZone,
     companion: setCompanion,
     checkpoint: chapter => { writeSave(chapter, 0); keepNight(chapter); },
+    nightfall,
+    autosave: (chapter, stage) => { writeSave(chapter, stage); toast('🌙 Trời đã tối. Game vừa tự lưu.', 3500); },
     lastSave: () => lastSave,
     resave: () => { if (lastSave) writeSave(lastSave.chapter, lastSave.stage); },
     present,
     gameOver: async kind => {
-      stalker = null; guard = null; spawnAt = 0; hidden = false; clock = null;
+      stalker = null; guard = null; spawnAt = 0; hidden = false; clock = null; calmThreats();
       const again = ['↻  Tải lại điểm lưu gần nhất', '⌂  Về menu chính'];
       let pick;
       setMood('night');

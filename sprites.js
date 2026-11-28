@@ -87,15 +87,40 @@ const Sprites = (() => {
     },
   };
 
-  function paint(g, L, dir, frame) {
+  // pose (khi đi trên bản đồ): { step: 0 đứng, 1-4 bốn khung bước; run, tired, breath, blink }
+  // Không có pose thì vẽ dáng đứng thẳng (chân dung, phòng ảnh).
+  function paint(g, L, dir, frame, pose) {
     const p = pen(g);
     const skin = L.skin || SKIN, hair = L.hair || '#1b1612', shirt = L.shirt, pants = L.pants;
     const side = dir === 'side', wide = L.chubby ? 1 : 0;
 
-    // Chân và giày (2 khung bước đi)
-    const legs = side ? (frame ? [[5, 0], [9, 0]] : [[6, 0], [8, 0]])
-      : [[5, frame === 1 ? 1 : 0], [9, frame === 2 ? 1 : 0]];
-    for (const [x, up] of legs) { p(x, 13, 2, 2 - up, pants); p(x, 15 - up, 2, 1, '#18181c'); }
+    const step = pose ? pose.step : 0, run = !!(pose && pose.run), tired = !!(pose && pose.tired);
+    const stride = step === 1 || step === 3, pass = step === 2 || step === 4;
+    const swing = step === 1 ? 1 : step === 3 ? -1 : 0;
+    // Người nhún khi bước, đổ về trước khi chạy, khom xuống khi hết hơi
+    const bob = tired ? 1 : run ? (stride ? 1 : pass ? -1 : 0) : pass ? -1 : 0;
+    const lean = side && (run || tired) ? 1 : 0;
+    const breath = pose && pose.breath ? 1 : 0;
+
+    // Chân và giày
+    const leg = ([x, up], color) => { p(x, 12, 2, 3 - up, color); p(x, 15 - up, 2, 1, '#26262e'); };
+    if (side) {
+      const far = shade(pants, .7), reach = run ? 1 : 0;
+      const [front, back] = [          // [chân gần, chân xa], mỗi chân [x, độ nhấc]
+        [[8, 0], [6, 0]],
+        [[9 + reach, 0], [5 - reach, reach]],
+        [[8, 0], [7, 1]],
+        [[5 - reach, reach], [9 + reach, 0]],
+        [[7, 1], [8, 0]],
+      ][step];
+      leg(back, far); leg(front, pants);
+    } else {
+      leg([5, step === 1 ? (run ? 2 : 1) : 0], pants);
+      leg([9, step === 3 ? (run ? 2 : 1) : 0], pants);
+    }
+
+    g.save();
+    g.translate(lean, bob);
 
     // Thân áo
     const bx = side ? 5 : 4 - wide, bw = side ? 6 + wide : 8 + wide * 2;
@@ -108,14 +133,20 @@ const Sprites = (() => {
       if (L.collar) { p(6, 8, 1, 2, L.collar); p(9, 8, 1, 2, L.collar); p(7, 8, 2, 1, skin); }
       else p(7, 8, 2, 1, shade(skin, .9));
     }
-    // Tay
-    if (side) { p(7, 9, 2, 3, shade(shirt, .82)); p(7, 12, 2, 1, skin); }
-    else {
-      p(bx - 1, 9, 1, 3, shade(shirt, .85)); p(bx + bw, 9, 1, 3, shade(shirt, .85));
-      p(bx - 1, 12, 1, 1, skin); p(bx + bw, 12, 1, 1, skin);
+    // Tay vung ngược với chân
+    if (side) {
+      const ax = 7 - swing * (run ? 3 : 2);
+      p(ax, 9, 2, 3, shade(shirt, .82)); p(ax, 12, 2, 1, skin);
+    } else {
+      const arm = (x, dy) => { p(x, 9 + dy, 1, 3, shade(shirt, .85)); p(x, 12 + dy, 1, 1, skin); };
+      arm(bx - 1, -swing); arm(bx + bw, swing);
     }
+    g.restore();
 
     // Đầu
+    const hx = lean * 2, hy = bob + breath;
+    g.save();
+    g.translate(hx, hy);
     if (side) { p(5, 2, 7, 6, skin); p(12, 5, 1, 1, skin); }
     else {
       p(4, 2, 8, 6, skin);
@@ -128,15 +159,16 @@ const Sprites = (() => {
     if (dir !== 'up' && L.style !== 'receding') p(side ? 6 : 6, 1, 3, 1, shade(hair, 1.9));
 
     // Mặt
+    const eye = pose && pose.blink ? shade(skin, .7) : '#1a1414';
     if (dir === 'down') {
-      p(6, 5, 1, 1, '#1a1414'); p(9, 5, 1, 1, '#1a1414');
+      p(6, 5, 1, 1, eye); p(9, 5, 1, 1, eye);
       p(7, 7, 2, 1, shade(skin, .75));
       if (L.glasses) for (const lx of [5, 8]) {
         p(lx, 4, 3, 1, L.glasses);
         p(lx, 5, 1, 1, '#bcd8ec'); p(lx + 2, 5, 1, 1, '#9cb8cc');
       }
     } else if (side) {
-      p(10, 5, 1, 1, '#1a1414');
+      p(10, 5, 1, 1, eye);
       p(10, 7, 2, 1, shade(skin, .75));
       if (L.glasses) { p(7, 4, 5, 1, L.glasses); p(9, 5, 1, 1, '#9cb8cc'); p(11, 5, 1, 1, '#bcd8ec'); }
     }
@@ -155,6 +187,8 @@ const Sprites = (() => {
       else if (dir === 'up') { p(2, 0, 12, 12, hc); p(7, 1, 2, 10, shade(hc, .8)); }
       else { p(2, 0, 12, 3, hc); p(2, 3, 2, 9, hc); p(12, 3, 2, 9, hc); p(4, 2, 8, 1, shade(hc, .65)); }
     }
+    g.restore();
+    return [hx, hy];
   }
 
   function paintShadow(g, dir, kind) {
@@ -196,6 +230,112 @@ const Sprites = (() => {
     }
     cache.set(key, c);
     return c;
+  }
+
+  // Nhân vật trên bản đồ: có khung chuyển động và viền tối. Khung 20 x 20, hình 16 x 16 nằm ở (2, 2).
+  function actor(look, dir, pose) {
+    const key = `a|${look}|${dir}|${pose.step}|${+!!pose.run}|${+!!pose.tired}|${+!!pose.breath}|${+!!pose.blink}`;
+    if (cache.has(key)) return cache.get(key);
+    const L = CAST[look] || CAST.huy;
+    const d = dir === 'left' || dir === 'right' ? 'side' : dir;
+    const body = canvas(20, 20), g = body.getContext('2d');
+    if (dir === 'left') { g.translate(20, 0); g.scale(-1, 1); }
+    g.translate(2, 2);
+    let head = [0, 0];
+    if (L.shadow) {
+      head = [0, pose.step % 2 ? -1 : 0];
+      g.translate(0, head[1]); paintShadow(g, d, L.shadow); g.translate(0, -head[1]);
+    } else head = paint(g, L, d, 0, pose);
+    if (L.dark) {
+      g.globalCompositeOperation = 'source-atop';
+      g.fillStyle = '#05030ad0'; g.fillRect(-2, -2, 20, 20);
+      g.globalCompositeOperation = 'source-over';
+      if (d === 'down') { g.fillStyle = '#ff2a2a'; g.fillRect(6 + head[0], 5 + head[1], 1, 1); g.fillRect(9 + head[0], 5 + head[1], 1, 1); }
+    }
+    const shape = canvas(20, 20), s = shape.getContext('2d');
+    s.drawImage(body, 0, 0);
+    s.globalCompositeOperation = 'source-in';
+    s.fillStyle = '#0c0810'; s.fillRect(0, 0, 20, 20);
+    const out = canvas(20, 20), o = out.getContext('2d');
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) o.drawImage(shape, dx, dy);
+    o.drawImage(body, 0, 0);
+    cache.set(key, out);
+    return out;
+  }
+
+  // ---------- Phản diện, ba dạng theo độ khó ----------
+  // 'easy': bóng loang; 'normal': kẻ cao gầy đeo mặt nạ; 'nightmare': thân to, xúc tu, nhiều mắt.
+  // type: 'ke' (Kẻ Điểm Danh), 'blind' (Tiếng gõ, không mắt), 'mirror' (Bóng trong gương). frame 0-3.
+  // Trả về { c: hình, w, h, eyes: [[x, y, rộng]], eyeColor, head: [x, y, rộng, cao] }
+  const SKINS = {
+    ke: { body: '#0b0710', deep: '#07040c', mask: '#d8d2c8', hole: '#0a0408', eye: '#ff3a3a', mouth: '#2a0008', crack: '#6a5a56' },
+    blind: { body: '#8f887c', deep: '#5f594f', mask: '#d6cec0', hole: null, eye: null, mouth: '#3a0000', crack: '#5a0a0a' },
+    mirror: { body: '#6f90aa', deep: '#3a5a78', mask: '#d8ecf8', hole: '#05070c', eye: '#9ae8ff', mouth: '#0a0a14', crack: '#3a5a78' },
+  };
+  const MONSTER_SIZE = { easy: [20, 24], normal: [22, 38], nightmare: [30, 40] };
+  function monster(type, tier, frame = 0) {
+    const key = `m|${type}|${tier}|${frame}`;
+    if (cache.has(key)) return cache.get(key);
+    const k = SKINS[type] || SKINS.ke, [w, h] = MONSTER_SIZE[tier] || MONSTER_SIZE.normal;
+    const c = canvas(w, h), p = pen(c.getContext('2d'));
+    const sway = [0, 1, 0, -1][frame], eyes = [];
+    let head;
+    // Mặt nạ nứt, dùng cho hai dạng sau
+    const face = (mx, my, wide) => {
+      p(mx - 1, my - 1, 10, 12, k.body);
+      p(mx + 1, my, 6, 9, k.mask); p(mx, my + 1, 8, 6, k.mask);
+      if (k.hole) { p(mx + 1, my + 2, 2, 3, k.hole); p(mx + 5, my + 2, 2, 3, k.hole); }
+      if (k.eye) eyes.push([mx + 2, my + 3, 1], [mx + 5, my + 3, 1]);
+      p(mx + 3, my, 1, 2, k.crack); p(mx + 2, my + 1, 1, 2, k.crack); p(mx + 4, my + 7, 1, 3, k.crack);
+      if (wide) {   // miệng toác đầy răng
+        p(mx + 1, my + 7, 6, 3, k.mouth);
+        for (const x of [2, 4, 6]) p(mx + x, my + 7, 1, 1, k.mask);
+        p(mx + 3, my + 9, 1, 1, k.mask); p(mx + 5, my + 9, 1, 1, k.mask);
+      } else if (!k.hole) {   // không mắt: chỉ có cái miệng há
+        p(mx + 2, my + 4, 4, 5, k.mouth); p(mx + 3, my + 4, 1, 1, k.mask); p(mx + 5, my + 8, 1, 1, k.mask);
+      } else p(mx + 2, my + 7, 4, 1, k.mouth);
+      head = [mx - 1, my - 1, 10, 12];
+    };
+    if (tier === 'easy') {
+      const wob = frame % 2;
+      p(6, 2, 8, 3, k.body); p(4, 4, 12, 8, k.body); p(3, 10, 14, 10, k.body); p(2, 15, 16, 5, k.body);
+      p(3, 19, 2, 3 + wob, k.deep); p(9, 19, 2, 4 - wob, k.deep); p(15, 19, 2, 3 + wob, k.deep);
+      if (k.hole) { p(6, 7, 3, 2, k.hole); p(11, 7, 3, 2, k.hole); }
+      if (k.eye) eyes.push([7, 7, 2], [11, 7, 2]);
+      if (k.hole) p(8, 12, 5, 1, k.mouth);
+      else { p(8, 7, 4, 7, k.mouth); p(9, 8, 1, 1, k.mask); p(10, 12, 1, 1, k.mask); }
+      head = [3, 2, 14, 14];
+    } else if (tier === 'normal') {
+      p(8, 26, 2, 10, k.body); p(12, 26, 2, 10, k.body); p(6, 36, 4, 1, k.body); p(12, 36, 4, 1, k.body);
+      p(8, 13, 6, 14, k.body); p(5, 13, 12, 2, k.body);
+      for (const side of [-1, 1]) {   // tay dài chạm đất
+        const ax = side < 0 ? 4 : 16, o = side * sway;
+        p(ax, 14, 2, 10, k.body); p(ax + side, 23, 2, 9 + o, k.body);
+        for (let f = -1; f <= 1; f++) p(ax + side + f + (side > 0 ? 1 : 0), 32 + o, 1, f ? 3 : 4, k.deep);
+      }
+      face(7 + (frame === 3 ? 1 : 0), 3, false);
+    } else {
+      for (let i = 0; i < 6; i++) {   // xúc tu sau lưng
+        const x0 = 15 + (i - 2.5) * 4;
+        for (let j = 0; j < 9; j++) p(Math.max(0, Math.min(29, Math.round(x0 + Math.sin(frame * 1.57 + i + j * .7) * 2 + (i - 2.5) * j * .4))), 13 + j * 2, 1, 3, k.deep);
+      }
+      p(8, 12, 14, 17, k.body); p(10, 28, 10, 3, k.body);
+      p(11, 29, 3, 9, k.body); p(17, 29, 3, 9, k.body); p(9, 38, 5, 1, k.body); p(17, 38, 5, 1, k.body);
+      for (const side of [-1, 1]) {
+        const ax = side < 0 ? 5 : 23, o = side * sway;
+        p(ax, 13, 2, 11, k.body); p(ax + side, 23, 2, 10 + o, k.body);
+        for (let f = -1; f <= 1; f++) p(ax + side + f * 2, 33 + o, 1, f ? 4 : 5, k.deep);
+      }
+      face(11 + (frame === 3 ? 1 : 0), 2, true);
+      [[10, 19], [18, 22], [13, 26], [19, 16]].forEach(([x, y], i) => {   // mắt mọc trên thân, chớp lệch nhau
+        if ((frame + i) % 4 === 0) return;
+        p(x, y, 2, 1, k.mouth);
+        if (k.eye) eyes.push([x, y, 1]);
+      });
+    }
+    const out = { c, w, h, eyes, eyeColor: k.eye, head };
+    cache.set(key, out);
+    return out;
   }
 
   // Cầu dao: hộp xám, vạch màu, cần gạt lên (bật) hoặc xuống (tắt)
@@ -582,5 +722,5 @@ const Sprites = (() => {
     return c;
   }
 
-  return { person, object, map, campus, has: look => !!CAST[look] };
+  return { person, actor, monster, object, map, campus, has: look => !!CAST[look] };
 })();
