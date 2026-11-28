@@ -227,105 +227,79 @@ const Campus = (() => {
     return ents;
   }
 
-  // Chỗ trốn ở mỗi khu: [hình, tên]
-  const HIDE_LOOK = {
-    vuon: ['hide_bush', 'Bụi cây rậm'], yard: ['hide_bush', 'Bụi cây rậm'], saubai: ['hide_bush', 'Bụi cây rậm'],
-    hall: ['hide_cupboard', 'Tủ trống'], vesinh: ['hide_cupboard', 'Tủ dụng cụ'], nhaxe: ['hide_boxes', 'Đống thùng carton'],
-    library: ['hide_wardrobe', 'Tủ sách rỗng'], classroom: ['hide_wardrobe', 'Tủ đồ lớp'],
-    ham: ['hide_boxes', 'Đống thùng carton'],
+  // Chỗ trốn xếp tay từng khu. Mỗi mục: [hình, tên, các vị trí [x, y] trong khu, thử lần lượt].
+  // Ưu tiên đặt đè lên đồ đạc (tủ, bàn, kệ, buồng, giường) hoặc nép góc tường, để không chắn lối đi.
+  const SPOTS = {
+    vuon: [['hide_trash', 'Đống rác', [[1, 1], [2, 1]]], ['hide_bush', 'Bụi cây rậm', [[18, 11], [17, 11]]], ['hide_bush', 'Bụi cây rậm', [[1, 11], [18, 1]]]],
+    yard: [['hide_trash', 'Đống rác', [[1, 2], [2, 2]]], ['hide_bush', 'Bụi cây rậm', [[1, 11], [2, 11]]], ['hide_bush', 'Bụi cây rậm', [[16, 2], [16, 10], [16, 11]]]],
+    saubai: [['hide_trash', 'Đống rác', [[18, 1], [17, 1]]], ['hide_bush', 'Bụi cây rậm', [[1, 11], [2, 11]]], ['hide_bush', 'Bụi cây rậm', [[18, 11], [1, 1]]]],
+    // hành lang: chui vào dãy tủ sát tường
+    hall: [['hide_cupboard', 'Tủ trống', [[2, 4], [3, 4], [1, 4]]], ['hide_cupboard', 'Tủ trống', [[12, 4], [13, 4], [7, 4]]], ['hide_cupboard', 'Tủ trống', [[17, 4], [16, 4], [18, 4]]]],
+    // nhà vệ sinh: trốn trong buồng, thêm một tủ dụng cụ ở góc
+    vesinh: [['hide_stall', 'Buồng vệ sinh', [[3, 9], [4, 9], [2, 9]]], ['hide_stall', 'Buồng vệ sinh', [[16, 9], [15, 9], [17, 9]]], ['hide_wardrobe', 'Tủ dụng cụ', [[18, 1], [1, 7], [1, 8]]]],
+    // lớp học: gầm bàn là chính, giữ một tủ ở góc
+    classroom: [['hide_underdesk', 'Gầm bàn', [[3, 6], [3, 8], [6, 6]]], ['hide_underdesk', 'Gầm bàn', [[15, 6], [15, 8], [12, 6]]], ['hide_wardrobe', 'Tủ đồ lớp', [[18, 11], [18, 9], [1, 11], [18, 3]]]],
+    // thư viện: gầm bàn giữa phòng và một kệ sách rỗng
+    library: [['hide_underdesk', 'Gầm bàn', [[10, 7], [11, 7], [9, 7], [12, 7]]], ['hide_bookshelf', 'Kệ sách rỗng', [[4, 5], [5, 5], [4, 9], [16, 5], [11, 3]]]],
+    nhaxe: [['hide_boxes', 'Đống thùng carton', [[18, 1], [17, 1], [1, 1], [2, 1], [16, 1]]], ['hide_boxes', 'Đống thùng carton', [[1, 11], [2, 11], [7, 11], [16, 11], [1, 9]]], ['hide_boxes', 'Đống thùng carton', [[18, 9], [18, 8], [1, 3], [18, 3], [14, 11], [8, 11]]]],
+    room: [['hide_underbed', 'Gầm giường', [[2, 2], [3, 2]]], ['hide_underbed', 'Gầm giường', [[10, 2], [11, 2], [6, 2]]], ['hide_underseat', 'Gầm ghế', [[5, 10], [6, 10], [4, 10]]]],
+    ham: [['hide_boxes', 'Đống thùng carton', [[6, 7], [2, 7], [3, 7]]], ['hide_boxes', 'Đống thùng carton', [[15, 7], [11, 7], [10, 7]]], ['hide_boxes', 'Đống thùng carton', [[2, 11], [9, 11], [14, 11]]]],
   };
-  const HIDE_PER_ZONE = 3;
-  // Trả về các chỗ trốn cho một cảnh (không sửa ents). Chỗ trốn kê dựa lưng vào tường hoặc đồ đạc,
-  // hai bên và hàng phía trước còn trống nên không bao giờ bít lối đi.
-  // guardPath: tuyến đi tuần, không đặt lên các điểm mốc của nó.
+  // Trả về các chỗ trốn cho một cảnh (không sửa ents). g: lưới của cảnh; guardPath: tuyến đi tuần của bác Vinh.
   function hides(ents, g, start, guardPath) {
     const inCampus = g[0].length === W;
-    const free = (x, y) => !!g[y] && g[y][x] === '.';
-    // Phòng riêng (tầng hầm): chỉ đặt ở nơi đi tới được, không đặt sau cánh cửa đang đóng
-    let reach = null;
-    if (!inCampus) {
-      reach = new Set([start.join()]);
-      const queue = [start];
-      while (queue.length) {
-        const [a, b] = queue.shift();
-        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-          const k = (a + dx) + ',' + (b + dy);
-          if (!reach.has(k) && free(a + dx, b + dy) && !ents.some(e => e.x === a + dx && e.y === b + dy && !e.flat)) { reach.add(k); queue.push([a + dx, b + dy]); }
-        }
-      }
-    }
-    // gap: khoảng chừa quanh người và đồ; diag: tính cả ô chéo
-    const blocked = (x, y, diag = true) =>
-      (reach && !reach.has(x + ',' + y))
-      || Math.max(Math.abs(start[0] - x), Math.abs(start[1] - y)) <= 2
-      || ents.some(e => (diag ? Math.max(Math.abs(e.x - x), Math.abs(e.y - y)) : Math.abs(e.x - x) + Math.abs(e.y - y)) <= 1
-        || ((e.push || e.plate) && e.y === y && Math.abs(e.x - x) < 12))
-      || (guardPath || []).some(([px, py]) => Math.max(Math.abs(px - x), Math.abs(py - y)) <= 1)
-      || (inCampus && PATHS.some(([x1, y1, x2, y2]) => Math.max(x1 - x, 0, x - x2) + Math.max(y1 - y, 0, y - y2) <= 2));
-    // Mặt trước còn trống theo hướng nào thì chỗ trốn quay mặt về hướng đó
-    const fits = (x, y) => free(x, y) && !free(x, y - 1) && [[-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]].every(([dx, dy]) => free(x + dx, y + dy));
-    const out = [];
     const sides = [[1, 0], [-1, 0], [0, 1], [0, -1]];
-    // Khu chật: đặt ở ô sát tường bất kỳ, miễn là bỏ ô đó đi thì các ô quanh nó vẫn thông nhau
-    const keepsWay = (x, y, z) => {
-      const open = (a, b) => a >= z.ox && a < z.ox + 20 && b >= z.oy && b < z.oy + 13 && free(a, b) && !(a === x && b === y)
-        && !ents.some(e => e.x === a && e.y === b && !e.flat) && !out.some(e => e.x === a && e.y === b);
-      const around = sides.map(([dx, dy]) => [x + dx, y + dy]).filter(([a, b]) => open(a, b));
-      if (!around.length) return false;
-      const seen = new Set([around[0].join()]), queue = [around[0]];
+    const free = (x, y) => !!g[y] && g[y][x] === '.';
+    const out = [];
+    const solid = (x, y) => ents.some(e => e.x === x && e.y === y && !e.flat) || out.some(e => e.x === x && e.y === y);
+    const open = (x, y) => free(x, y) && !solid(x, y);
+    // Đi từ chỗ người chơi tới được những ô nào (dùng cho tầng hầm: không đặt sau cửa đang đóng)
+    const reach = new Set([start.join()]);
+    if (!inCampus) {
+      const queue = [start];
       while (queue.length) {
         const [a, b] = queue.shift();
         for (const [dx, dy] of sides) {
           const k = (a + dx) + ',' + (b + dy);
-          if (!seen.has(k) && open(a + dx, b + dy)) { seen.add(k); queue.push([a + dx, b + dy]); }
+          if (!reach.has(k) && open(a + dx, b + dy)) { reach.add(k); queue.push([a + dx, b + dy]); }
+        }
+      }
+    }
+    // Bỏ ô sàn (x, y) đi thì các ô quanh nó có còn thông nhau không
+    const keepsWay = (x, y) => {
+      const walk = (a, b) => open(a, b) && !(a === x && b === y);
+      const around = sides.map(([dx, dy]) => [x + dx, y + dy]).filter(([a, b]) => walk(a, b));
+      if (!around.length) return false;
+      const seen = new Set([around[0].join()]), queue = [around[0]];
+      while (queue.length) {
+        const [a, b] = queue.shift();
+        if (Math.abs(a - x) > 10 || Math.abs(b - y) > 10) continue;
+        for (const [dx, dy] of sides) {
+          const k = (a + dx) + ',' + (b + dy);
+          if (!seen.has(k) && walk(a + dx, b + dy)) { seen.add(k); queue.push([a + dx, b + dy]); }
         }
       }
       return around.every(n => seen.has(n.join()));
     };
-    // Phòng y tế: chui xuống gầm giường, gầm ghế có sẵn trong phòng (không chiếm thêm ô nào)
-    const underFurniture = z => {
-      const found = [];
-      for (let y = z.oy; y < z.oy + 12; y++) for (let x = z.ox; x < z.ox + 20; x++) {
-        const ch = g[y][x];
-        if ((ch === 'H' || ch === 'Q') && free(x, y + 1) && !ents.some(e => (e.x === x && (e.y === y || e.y === y + 1)))) found.push({ x, y, ch });
-      }
-      const picked = [];
-      for (const ch of ['H', 'Q', 'H']) {   // hai giường, một hàng ghế
-        const gap = s => (picked.length ? Math.min(...picked.map(p => Math.abs(p.x - s.x) + Math.abs(p.y - s.y))) : 99);
-        const best = found.filter(s => s.ch === ch && gap(s) >= 3).sort((a, b) => gap(b) - gap(a))[0];
-        if (best) picked.push(best);
-      }
-      return picked.map((s, i) => ({ id: `hide_room_${i}`, kind: s.ch === 'H' ? 'hide_underbed' : 'hide_underseat',
-        name: s.ch === 'H' ? 'Gầm giường' : 'Gầm ghế', x: s.x, y: s.y, hide: true, fixed: true }));
+    const fits = (x, y) => {
+      if (!g[y] || g[y][x] === undefined) return false;
+      if (ents.some(e => e.x === x && e.y === y)) return false;   // đã có đồ đặt ở đó
+      const beside = sides.map(([dx, dy]) => [x + dx, y + dy]).filter(([a, b]) => open(a, b) && (inCampus || reach.has(a + ',' + b)));
+      if (!beside.length) return false;                            // không có chỗ đứng để chui vào
+      if (!free(x, y)) return true;                                // nằm trên đồ đạc: không chiếm thêm lối
+      // đặt xuống sàn: tránh người, đồ, cửa, điểm đi tuần và không được cắt lối
+      if (Math.max(Math.abs(start[0] - x), Math.abs(start[1] - y)) <= 1) return false;
+      if (ents.some(e => Math.abs(e.x - x) + Math.abs(e.y - y) <= 1 || ((e.push || e.plate) && e.y === y && Math.abs(e.x - x) < 12))) return false;
+      if ((guardPath || []).some(([px, py]) => Math.max(Math.abs(px - x), Math.abs(py - y)) <= 1)) return false;
+      if (inCampus && PATHS.some(([x1, y1, x2, y2]) => Math.max(x1 - x, 0, x - x2) + Math.max(y1 - y, 0, y - y2) <= 2)) return false;
+      return keepsWay(x, y);
     };
-    const GARDENS = ['vuon', 'yard', 'saubai'];
     for (const zone of inCampus ? Object.keys(ZONES) : ['ham']) {
       const z = inCampus ? ZONES[zone] : { ox: 0, oy: 0 };
-      if (zone === 'room') { out.push(...underFurniture(z)); continue; }
-      const spots = [];
-      for (let y = z.oy + 1; y < z.oy + 12; y++) for (let x = z.ox + 1; x < z.ox + 19; x++) if (fits(x, y) && !blocked(x, y)) spots.push([x, y]);
-      const picked = [];
-      while (picked.length < HIDE_PER_ZONE) {   // rải xa nhau nhất có thể
-        let best = null;
-        for (const [x, y] of spots) {
-          const gap = picked.length ? Math.min(...picked.map(([px, py]) => Math.abs(px - x) + Math.abs(py - y))) : 40 - ((x * 7 + y * 13) % 17);
-          if (gap >= 4 && (!best || gap > best.gap)) best = { x, y, gap };
-        }
-        if (!best) break;
-        picked.push([best.x, best.y]);
-      }
-      // Ngoài vườn và sân: mỗi khu có một đống rác thay cho một bụi cây
-      const add = ([x, y], i) => {
-        const [kind, name] = i === 0 && GARDENS.includes(zone) ? ['hide_trash', 'Đống rác'] : HIDE_LOOK[zone];
-        out.push({ id: `hide_${zone}_${i}`, kind, name, x, y, hide: true, fixed: true });
-      };
-      picked.forEach(add);
-      for (let y = z.oy + 1; y < z.oy + 12 && picked.length < 2; y++) for (let x = z.ox + 1; x < z.ox + 19 && picked.length < 2; x++) {
-        if (!free(x, y) || sides.every(([dx, dy]) => free(x + dx, y + dy)) || blocked(x, y, false)) continue;
-        if (picked.some(([px, py]) => Math.abs(px - x) + Math.abs(py - y) < 4) || !keepsWay(x, y, z)) continue;
-        add([x, y], picked.length);
-        picked.push([x, y]);
-      }
+      SPOTS[zone].forEach(([kind, name, places], i) => {
+        const at = places.map(([x, y]) => [x + z.ox, y + z.oy]).find(([x, y]) => fits(x, y));
+        if (at) out.push({ id: `hide_${zone}_${i}`, kind, name, x: at[0], y: at[1], hide: true, fixed: true });
+      });
     }
     return out;
   }

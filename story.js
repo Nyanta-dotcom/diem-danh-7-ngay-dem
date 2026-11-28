@@ -770,7 +770,6 @@ const Story = (() => {
       ], 'Lục soát nhà vệ sinh dãy C');
     });
     await note('⚠ Gương trong nhà vệ sinh dãy C đã nứt. Thứ bên trong đã bước ra, đi khắp trường.\nỞ gần mà bị bạn nhìn thẳng thì nó đứng im; QUAY LƯNG là nó tiến lại.\n• Giữ phím C khi di chuyển để giữ hướng nhìn, đi lùi mà vẫn nhìn nó.');
-    await breakers();
     await say('Giọng rất xa', '...Huy...');
     await typed(['clock', 'CÂU ĐỐ 5: tới đồng hồ vỡ trong nhà vệ sinh, bấm E'], 'CÂU ĐỐ 5: Đồng hồ ngừng đúng lúc tròng kính rơi. Giờ THẬT lúc đó? Chỉnh đồng hồ cho đúng (kiểu 24 giờ).', codes().gate.replace(':', ''),
       'Thứ bạn đọc được là hình phản chiếu. Gương đổi trái thành phải.', { type: 'clock' });
@@ -790,6 +789,8 @@ const Story = (() => {
     }
     E.sound('ok');
     await note('Ký ức hiện ra trong gương: ba bóng người trong mưa gần cổng phụ.');
+    await note('Gương lại rung lên. Thứ trong đó vẫn chưa chịu đi. Phải có điện lại mới xua được nó.');
+    await breakers();
 
     E.add({ id: 'loc3', name: 'Lộc', x: 35, y: 19 });
     await E.waitFor(['loc3'], 'Có người đứng chặn ở hành lang.');
@@ -819,29 +820,30 @@ const Story = (() => {
     await ring('Tiếng Nhiên: "Huy... người có chìa..." rồi tắt.', 'Màn hình hiện: 1 cuộc gọi nhỡ.');
   }
 
-  // Câu đố cầu dao: ba cầu dao ở ba khu, gạt đúng thứ tự ghi trên tờ giấy. Đúng cái nào, khu đó sáng đèn.
-  const BREAKER_ZONE = { sw_r: 'vesinh', sw_g: 'hall', sw_y: 'nhaxe' };
+  // Câu đố cầu dao: ba cầu dao ở ba khu, gạt đúng thứ tự ghi trên tờ giấy. Đủ cả ba thì cả trường mới có điện.
   async function breakers() {
     const order = codes().order;
     E.focus(['tủ điện']);
-    await note('Mất điện cả dãy C. Ba cầu dao nằm ở ba nơi: ĐỎ trong nhà vệ sinh, XANH ngoài hành lang, VÀNG ở nhà xe.\nTờ giấy dán ở hành lang ghi thứ tự bật.');
+    await note('Cả trường đang mất điện. Ba cầu dao nằm ở ba nơi: ĐỎ trong nhà vệ sinh, XANH ngoài hành lang, VÀNG ở nhà xe.\nPhải bật đủ cả ba đúng thứ tự thì mới có điện. Tờ giấy dán ở hành lang ghi thứ tự.');
     let step = 0;
     while (step < order.length) {
       const id = await E.waitFor(['sw_r', 'sw_g', 'sw_y'], `Chạy tới gạt ba cầu dao đúng thứ tự (${step}/3). Đọc tờ giấy ở hành lang.`);
       if (id === order[step]) {
         step++;
         E.update(id, { kind: id + '_on' });
-        E.light(BREAKER_ZONE[id]);
         E.sound('ok');
+        if (step < order.length) E.toast(`Cạch. Mới được ${step}/3 cầu dao, chưa có điện.`, 2500);
       } else {
         step = 0;
-        for (const sw of order) { E.update(sw, { kind: sw }); E.light(BREAKER_ZONE[sw], false); }
+        for (const sw of order) E.update(sw, { kind: sw });
         E.sound('bad');
-        await note('Tạch! Cầu dao nhảy, đèn các khu tắt phụt. Làm lại từ đầu theo đúng thứ tự trên tờ giấy.');
+        await note('Tạch! Cầu dao nhảy. Làm lại từ đầu theo đúng thứ tự trên tờ giấy.');
       }
     }
-    remember('Đã bật lại điện cả ba khu của dãy C.');
-    await note('Đèn ba khu bật sáng. Trong nhà vệ sinh, có tiếng gương nứt thêm.');
+    E.light('all');
+    E.calm();
+    remember('Đã bật đủ ba cầu dao, cả trường có điện lại. Bóng trong gương biến mất.');
+    await note('Đèn cả trường bật sáng cùng lúc. Tiếng gương vỡ vang lên rồi im bặt.\nThứ trong gương đã biến mất.');
   }
 
   // ---------- Đêm 4: Người sống sót ----------
@@ -858,6 +860,7 @@ const Story = (() => {
       await E.waitFor(['dung'], 'Thăm Anh Dũng ở phòng y tế.');
       await talk([['Anh Dũng', 'Tao nhớ mình chạy. Nhớ mưa. Còn chạy khỏi cái gì thì... trống trơn.'],
         ['Thầy giáo', 'Đừng ép em ấy. Đưa em ấy lại những thứ quen thuộc, để ký ức tự về.']]);
+      E.autosave(3, 1, '💾 Game vừa tự lưu.');
       await loopHall();
     }
     if (stage <= 2) {
@@ -896,24 +899,114 @@ const Story = (() => {
     }
   }
 
-  async function loopHall() {
-    await note('Hành lang lặp vô tận.\nThấy đồ lạ: quay lại cửa bên TRÁI.\nKhông có gì lạ: đi tới cửa bên PHẢI.\nĐúng 3 lượt liên tiếp thì thoát.');
-    const ODD = [
-      thing('odd', 'chair', 'Ghế ướt giữa lối', 10, 6),
-      thing('odd', 'umbrella', 'Chiếc ô đen', 9, 5),
-      thing('odd', 'phone', 'Điện thoại reo dưới sàn', 12, 7),
-    ];
-    let streak = 0, wrong = 0;
-    while (streak < 3) {
-      const odd = Math.random() < 0.5 ? ODD[Math.floor(Math.random() * ODD.length)] : null;
-      const ents = [thing('back', 'door', 'Quay lại', 1, 6), thing('fwd', 'door', 'Đi tiếp', 18, 6)];
-      if (odd) ents.push(odd);
-      E.setMap('hall', { at: [9, 6 + (odd && odd.x === 9 ? 1 : 0)], night: true, solo: true, ents });
-      const hint = wrong >= 2 ? ' Gợi ý: để ý thứ không thuộc về hành lang.' : '';
-      const pick = await E.waitFor(['back', 'fwd'], `Hành lang lặp: đúng ${streak}/3 lượt.${hint}`);
-      if (pick === (odd ? 'back' : 'fwd')) { streak++; E.sound('ok'); }
-      else { streak = 0; wrong++; E.sound('bad'); await note('Hành lang trở về điểm bắt đầu.'); }
+  // Đồ trong hành lang lúc bình thường: [x, y, hình]
+  const LOOP_PROPS = {
+    clock: [5, 3, 'lp_clock'], board: [9, 3, 'lp_board'], window: [15, 3, 'lp_window'],
+    lamp1: [7, 3, 'lp_lamp'], lamp2: [11, 3, 'lp_lamp'], lamp3: [13, 3, 'lp_lamp'], lamp4: [17, 3, 'lp_lamp'],
+    ext: [5, 4, 'lp_ext'], plant: [15, 4, 'lp_plant'],
+  };
+  // Các điểm lạ: [chỗ, hình thay vào]. chỗ là tên đồ ở trên, hoặc [x, y] vốn trống; hình null = biến mất.
+  // 'locker' và 'lamp' chọn ngẫu nhiên một cái.
+  const ODDITIES = [
+    ['clock', 'lp_clock_time'], ['clock', 'lp_clock_red'], ['board', 'lp_board_red'], ['board', 'lp_board_empty'],
+    ['window', 'lp_window_face'], ['window', 'lp_window_hand'], ['lamp', 'lp_lamp_off'], ['locker', 'lp_locker_open'],
+    ['locker', 'lp_locker_gone'], [[10, 4], 'lp_locker_extra'], ['ext', null], ['plant', 'lp_plant_dead'],
+    [[6, 3], 'lp_drip'], [[11, 6], 'lp_prints'],
+  ];
+  const LOOP_MEMORIES = [
+    'Tiếng điện thoại rung trong túi áo ai đó.',
+    'Màn hình sáng lên. Tên người gọi bị nước mưa làm nhòe.',
+    'Một bàn tay úp chiếc điện thoại xuống. Bàn tay đó... trông rất quen.',
+    'Tiếng giày chạy trong mưa. Nhịp chân giống hệt của Huy.',
+    'Có người vừa thở dốc vừa nói: "...đừng đi đâu..." Giọng đó là của chính mình.',
+  ];
+  const SHADOW_AT = [17, 15, 13, 11];   // bóng đen tiến dần từ cuối hành lang bên phải
+  function loopProps(odd) {
+    const things = Object.fromEntries(Object.entries(LOOP_PROPS).map(([k, [x, y, kind]]) => [k, { id: 'lp_' + k, kind, x, y, flat: true }]));
+    if (odd) {
+      let [spot, kind] = odd;
+      if (spot === 'lamp') spot = pick(['lamp1', 'lamp2', 'lamp3', 'lamp4']);
+      if (spot === 'locker') spot = [pick([2, 7, 12, 17]), 4];
+      if (typeof spot !== 'string') things.extra = { id: 'lp_extra', kind, x: spot[0], y: spot[1], flat: true };
+      else if (kind) things[spot].kind = kind;
+      else delete things[spot];
     }
+    return Object.values(things);
+  }
+
+  // Hành lang lặp: nhớ hành lang, đi đúng cửa. Sai hoặc chần chừ thì bóng đen tiến lại.
+  async function loopHall() {
+    const level = E.level();
+    const seconds = { easy: 40, normal: 30, nightmare: 22 }[level] || 30;
+    const limit = { easy: 5, normal: 4, nightmare: 3 }[level] || 4;   // bị nó áp sát sau từng này lần
+    let streak = 0, strikes = 0, trapped = false, bag = [];
+    const shadow = () => ({ id: 'bong', look: 'ke', x: SHADOW_AT[Math.min(strikes, SHADOW_AT.length) - 1], y: 5, flat: true });
+    const show = odd => {
+      const ents = [thing('back', 'door', 'Quay lại', 1, 6), thing('fwd', 'door', 'Đi tiếp', 18, 6), ...loopProps(odd)];
+      if (strikes) ents.push(shadow());
+      E.setMap('hall', { at: [9, 6], night: true, solo: true, glow: 1.8, ents });
+      E.gloom(streak);
+      if (strikes >= 2) E.mood('chase');
+    };
+    const closer = async count => {
+      strikes += count;
+      if (strikes >= limit) {
+        const text = 'Hơi lạnh phả ngay sau gáy. Nó đã đứng sát bên từ lúc nào.';
+        await note(text);
+        E.setDeath(text);
+        throw new Error('TRAP');
+      }
+      E.sound('knock', 2);
+      E.remove('bong');
+      E.add(shadow());
+      if (strikes >= 2) E.mood('chase');
+    };
+
+    E.focus(['Hành lang lặp']);
+    remember('Hành lang lặp: có gì khác lượt đầu thì quay lại cửa TRÁI, y như cũ thì đi cửa PHẢI.');
+    await note('Hành lang lặp vô tận.\nLượt đầu tiên: NHÌN THẬT KỸ mọi thứ rồi đi sang cửa bên phải.');
+    show(null);
+    await E.waitFor(['fwd'], 'Hành lang lặp: ghi nhớ mọi thứ, rồi đi tiếp cửa PHẢI');
+    await note(`Từ giờ:\n• Có gì KHÁC lượt đầu → quay lại cửa bên TRÁI.\n• Y như cũ → đi tiếp cửa bên PHẢI.\nĐúng 5 lượt thì thoát. Sai, hoặc đứng quá ${seconds} giây, thứ ở cuối hành lang sẽ bước lại gần.`);
+
+    while (streak < 5) {
+      // Đúng một lần: Nhiên gọi từ cửa bên phải, trong khi hành lang đang có điểm lạ
+      const trap = !trapped && streak === 3;
+      let odd = null;
+      if (trap || Math.random() < .6) {
+        if (!bag.length) bag = mix(ODDITIES.map((_, i) => i));
+        odd = ODDITIES[bag.pop()];
+      }
+      show(odd);
+      if (trap) {
+        trapped = true;
+        E.sound('ring');
+        await say('Giọng Nhiên', 'Huy... tao ở bên này, cửa bên phải... mở đi, tao lạnh lắm...');
+      }
+      let choice;
+      for (;;) {
+        choice = await E.waitFor(['back', 'fwd'], `Hành lang lặp: đúng ${streak}/5 lượt. Khác lượt đầu: cửa TRÁI. Y như cũ: cửa PHẢI.`, { left: seconds, label: 'Nó đang chờ' });
+        if (choice !== 'timeout') break;
+        await closer(1);
+        E.toast('Cộc... cộc... Nó vừa bước thêm một bước.', 2800);
+      }
+      if (choice === (odd ? 'back' : 'fwd')) {
+        const memory = LOOP_MEMORIES[streak];
+        streak++;
+        E.sound('ok');
+        remember(`Mảnh ký ức trong hành lang: ${memory}`);
+        await note(`Đúng. Một mảnh ký ức hiện ra:\n${memory}`);
+      } else {
+        streak = Math.max(0, streak - 1);
+        E.sound('bad');
+        if (trap) await E.jumpscare(900);
+        await closer(trap ? 2 : 1);
+        await note(trap ? 'Sau cánh cửa không có Nhiên. Chỉ có thứ đã bắt chước giọng bạn ấy.' : 'Sai rồi. Thứ ở cuối hành lang bước lại gần hơn.');
+      }
+    }
+    E.gloom(0);
+    E.mood('night');
+    await note('Cánh cửa mở ra phòng y tế. Hành lang thôi lặp lại.');
   }
 
   // ---------- Đêm 5: Sổ nợ ----------
@@ -1035,7 +1128,7 @@ const Story = (() => {
   async function nhienPart() {
     await E.title('GÓC NHÌN KHÁC', 'Nhiên · trong kho cũ dãy C\n\n14/11 · không đèn pin, không ai nghe thấy');
     E.focus([]);
-    E.setMap('kho', { at: [7, 8], night: true, dark: true, hero: 'nhien', ents: [
+    E.setMap('kho', { at: [7, 8], night: true, hero: 'nhien', echo: true, badge: 'NHIÊN', drips: [[14, 3]], ents: [
       thing('dinh', 'key', 'Vật gì cứng dưới chân kệ', 13, 3),
       thing('tuong', 'wall', 'Mảng tường trống', 5, 6),
       thing('cuakho', 'door', 'Cửa kho (khóa ngoài)', 9, 9),
@@ -1045,6 +1138,7 @@ const Story = (() => {
       { id: 'nreset', kind: 'lever', name: 'Kéo thùng về chỗ cũ', x: 5, y: 9, reset: true },
     ] });
     await note('Tối đen. Nền xi măng lạnh. Nhiên không biết mình đã ở đây bao lâu.');
+    await note('Không có đèn. Nhiên chỉ thấy được chỗ tiếng động vừa lan tới: bước chân, giọt nước.\nBấm F để gõ vào tường, sẽ thấy xa hơn.');
     await say('Nhiên', 'Huy sẽ tới. Nó giận thì giận, nhưng nó sẽ tới... Mình phải để lại cái gì cho nó thấy.');
     await E.waitFor(['dinh'], 'Mò trong bóng tối tìm thứ gì dùng được');
     E.remove('dinh');
@@ -1068,7 +1162,7 @@ const Story = (() => {
     await E.waitFor(['push'], 'Tìm cách với tới lỗ thông gió');
     await E.waitFor(['gio'], 'Trèo lên thùng, với tay qua lỗ thông gió');
     E.sound('keys');
-    await note('Đầu ngón tay chạm vào chùm chìa. Một chiếc khắc "HẦM C" mắc vào song sắt, gãy đôi, rơi lách cách ra phía nhà xe.');
+    await note('Đầu ngón tay chạm vào chùm chìa. Một chiếc khắc "HẦM C" mắc vào song sắt, gãy đôi, rơi lách cách ra phía nhà xe.\nMột chiếc chìa nhỏ xíu khác tuột vào lòng bàn tay. Nhiên giấu nó trong tay áo.');
     await say('Nhiên', 'Nhặt được nó đi, Huy...');
     await E.waitFor(['cuakho'], 'Giấu cuốn sổ trước khi ông ta quay lại (đến gần cửa)');
     await note('Nhiên bọc cuốn sổ bìa xanh vào trong áo khoác, đặt khuất sau cánh cửa, nơi người bước vào sẽ không nhìn ngay.\nRồi nó ngồi xuống, đếm tiếng mưa, và chờ.');
@@ -1088,7 +1182,7 @@ const Story = (() => {
       ] });
       E.companion('nhien', 'Nhiên');
       E.sound('scare');
-      if (await E.chase({ from: [38, 27], ids: ['cong'], text: 'Dắt Nhiên ra cổng trường!', seconds: 45, speed: 330 })) break;
+      if (await E.chase({ from: [38, 27], ids: ['cong'], text: 'Dắt Nhiên ra cổng trường!', seconds: 45 })) break;
       await E.jumpscare();
       await note('Bàn tay lạnh kéo cả hai ngược trở lại lớp học...\nThử lại. Đi qua cửa thư viện ở góc dưới bên trái lớp.');
     }
@@ -1099,6 +1193,114 @@ const Story = (() => {
 
   // ---------- Đêm 6: Kho cũ ----------
   const GUARD_PATH = [[18, 6], [1, 6], [1, 8], [9, 8], [10, 10], [18, 10], [15, 10], [15, 8], [18, 8]];
+  const SIDE_SHADOWS = () => [person('ke1', '', 4, 9, '', 'ke'), person('ke2', '', 12, 7, '', 'ke')];
+  const shard = ([x, y]) => ({ id: `shard${x}_${y}`, kind: 'shard', name: '', x, y, flat: true, noisy: true });
+
+  // Cảnh trong hầm của Huy, giữa những lần đổi vai
+  function huyInCellar(at, path, ents) {
+    const helper = !!st().flags.loc;
+    E.setMap('ham', { at, night: true, badge: 'HUY', guard: { path, speed: helper ? 720 : undefined }, ents: [...ents, ...SIDE_SHADOWS()] });
+    if (helper) E.companion('loc', 'Lộc');
+  }
+  // Cảnh trong hầm của Nhiên: không đèn, nhìn bằng âm thanh, sàn rải mảnh kính
+  function nhienInCellar(at, path, shards, ents) {
+    E.companion(null);
+    E.setMap('ham', { at, night: true, hero: 'nhien', echo: true, badge: 'NHIÊN', guard: { path }, ents: [...ents, ...shards.map(shard), ...SIDE_SHADOWS()] });
+  }
+
+  // Đổi vai lần 1: Nhiên đẩy chìa qua khe, Huy mở then
+  async function passKey() {
+    E.companion(null);
+    await E.title('NHIÊN', 'Trong kho cũ.\nCùng lúc đó, ở phía bên kia cánh cửa.');
+    E.setMap('kho', { at: [5, 4], night: true, hero: 'nhien', echo: true, badge: 'NHIÊN', drips: [[14, 3]], ents: [
+      thing('khe', 'door', 'Khe dưới cửa', 9, 9), thing('gio', 'vent', 'Lỗ thông gió', 14, 4),
+    ] });
+    await note('Có tiếng chân ngoài cửa. Rồi ba tiếng gõ, đúng kiểu gõ bàn hay đùa ở lớp.');
+    await say('Nhiên', 'Huy... đúng là mày rồi.');
+    await E.waitFor(['khe'], 'Bò tới cửa (F: gõ cho thấy đường)');
+    E.sound('keys');
+    await note('Nhiên đẩy chiếc chìa nhỏ qua khe dưới cửa. Kim loại cạ trên nền xi măng, lách cách.');
+    await say('Nhiên', 'Chốt trong then đó. Lẹ lên, ổng sắp quay lại.');
+
+    await E.title('HUY', 'Phía ngoài cửa kho.');
+    huyInCellar([16, 6], [...GUARD_PATH.slice(2), ...GUARD_PATH.slice(0, 2)], [
+      thing('khe', 'door', 'Cửa kho (khe dưới cửa)', 15, 5), thing('tusat', 'box', 'Tủ sắt cạnh cửa kho', 17, 6),
+    ]);
+    await E.waitFor(['khe'], 'Nhặt chiếc chìa vừa đẩy ra dưới cửa kho');
+    E.sound('open');
+    await note('Chiếc chìa nhỏ còn ấm hơi tay. Nó vừa khít cái chốt trên then.');
+    const [rule, latch] = LATCH[codes().latch];
+    await note(`Chốt bật ra, lộ một vòng khóa số. Cạnh đó là nét phấn: "Ngày thầy không về. ${rule}"`);
+    await typed(['tusat', 'CÂU ĐỐ 13: tới then cài sau tủ sắt, bấm E'], 'CÂU ĐỐ 13: Vòng khóa số trên then (4 số).', latch, 'Ngày ấy xuất hiện khắp câu chuyện này. Làm đúng theo nét phấn.', { type: 'ring', digits: 4 });
+    await trap('Từ cuối hành lang vọng lại giọng bác Vinh, rất hiền: "Huy à? Bác đây. Lại đây bác dẫn ra, dưới này nguy hiểm lắm."',
+      ['Đi về phía tiếng gọi', 'Im lặng, mở then cài thật nhanh'], 0,
+      'Ánh đèn pin rọi thẳng vào mặt. "Cháu tìm thấy rồi à..." Chùm chìa khóa giơ lên.');
+    E.sound('open');
+    await note('Then bật ra. Cửa kho hé một khe.');
+  }
+
+  // Đổi vai lần 2: Huy gõ thùng dụ ông Vinh, Nhiên lần mò ra cầu thang
+  async function sneakOut() {
+    await E.title('HUY', 'Cửa kho đã mở. Tiếng chìa khóa đang quay lại.');
+    huyInCellar([16, 6], [[1, 6], [9, 6], [9, 8], [1, 8]], [{ ...thing('phuy1', 'drum', 'Thùng phuy rỗng', 17, 11), fixed: true }]);
+    await say('Huy', 'Ổng quay lại. Đợi tao gõ xong hẵng ra, nghe chưa?');
+    await E.waitFor(['phuy1'], 'Dụ ông Vinh: tới gõ thùng phuy ở góc dưới bên phải');
+    E.sound('clang');
+    await note('KENG! Tiếng sắt dội khắp hầm. Chùm chìa khóa đổi hướng, đi về phía tiếng động.');
+
+    await E.title('NHIÊN', 'Không đèn pin. Chỉ có đôi tai.');
+    nhienInCellar([15, 4], [[17, 10], [15, 10], [15, 8], [17, 6], [14, 8], [10, 10]], [[13, 6], [11, 6], [9, 7], [8, 6]],
+      [{ ...thing('nap', 'nook', 'Góc khuất ở phòng giữa', 10, 4), fixed: true }]);
+    await note('Vòng đỏ là tiếng chìa khóa: ông Vinh đang ở đó.\nĐi bộ thì êm. Chạy hay giẫm mảnh kính là ông nghe thấy. Cần thì trốn sau thùng, kệ (E).');
+    await E.waitFor(['nap'], 'Lẻn sang góc khuất ở phòng giữa phía trên');
+    E.sound('keys');
+    await note('Nhiên nép vào góc, nín thở. Bước chân nặng nề đi ngang ngoài cửa phòng rồi quay đầu.');
+
+    await E.title('HUY', 'Ông Vinh đang bỏ đống thùng phuy. Phải dụ thêm lần nữa.');
+    huyInCellar([7, 8], [[18, 8], [12, 8], [12, 6], [18, 6]], [{ ...thing('phuy2', 'drum', 'Thùng phuy trong phòng trái', 4, 3), fixed: true }]);
+    await E.waitFor(['phuy2'], 'Gõ cái thùng trong phòng góc trên bên trái');
+    E.sound('clang');
+    await note('KENG! KENG! "Đứa nào đấy?" Tiếng ông Vinh gầm lên, tiến về phía phòng bên trái.');
+
+    await E.title('NHIÊN', 'Cầu thang ở góc dưới bên trái.');
+    nhienInCellar([10, 4], [[4, 2], [2, 6], [8, 8], [2, 8], [2, 6]], [[6, 6], [9, 8], [11, 10], [6, 10], [4, 11]],
+      [{ ...thing('cauthang', 'stairs', 'Cầu thang lên', 1, 10), fixed: true }]);
+    await E.waitFor(['cauthang'], 'Tới cầu thang ở góc dưới bên trái');
+    await note('Bậc thang đầu tiên. Phía trên có mùi mưa. Nhiên suýt bật cười.');
+    E.sound('keys');
+    await note('Leng keng. Ngay trên đầu cầu thang.\nÔng ta không đi theo tiếng gõ nữa. Ông đã đứng đợi sẵn.');
+    await E.jumpscare();
+    await note('"Đi đâu đấy cháu?"\nNhiên bị lôi ngược xuống cuối hầm. Chiếc áo khoác bọc cuốn sổ vẫn nằm khuất sau cửa kho: ít ra thứ đó ông ta chưa thấy.');
+    await say('Nhiên', 'Huy... lấy cuốn sổ rồi chạy đi...');
+  }
+
+  // Huy bước vào kho cũ, nhớ lại đêm 14/11
+  async function oldStore() {
+    E.companion(null);
+    await E.title('HUY', 'Có tiếng hét ở phía cầu thang. Rồi im.');
+    E.setMap('ham', { at: [15, 4], night: true, ents: [
+      thing('remains', 'bones', 'Góc kho tối', 16, 1), thing('coat', 'bag', 'Áo khoác ướt', 13, 3), thing('wall', 'paper', 'Vết cào trên tường', 18, 3),
+    ] });
+    await search([
+      { id: 'remains', name: 'Góc kho tối', clue: 'Một bộ hài cốt. Bên cạnh là cặp kính vỡ và thẻ giảng viên năm 2010: "Phạm Trọng Nghĩa".' },
+      { id: 'coat', name: 'Áo khoác ướt', clue: 'Áo khoác của Nhiên, bỏ lại sau cánh cửa. Vẫn còn hơi ấm. Trong túi là cuốn sổ bìa xanh.' },
+      { id: 'wall', name: 'Vết cào trên tường', clue: 'Chữ cào bằng móng tay, còn mới: "Huy ơi".' },
+    ], 'Lục soát kho cũ');
+    await evidence('Áo khoác của Nhiên (Nhiên vừa ở đây, còn sống)', 'coat');
+    await evidence('Hài cốt và kính vỡ của thầy Nghĩa');
+    E.sound('keys');
+    await note('Tiếng chìa khóa leng keng ngay sau lưng.');
+    E.sound('scare');
+    await note('Ký ức đêm 23:40 ập về: Huy quay lại, bác Vinh đứng đó, chùm chìa khóa giơ cao. Huy ngã xuống cầu thang.');
+    await note('Nằm dưới chân thang, Huy còn nghe: Nhiên bị đẩy lại vào kho cũ, rồi tiếng khóa sập.');
+    E.beep(7);
+    await note('"Bíp... bíp... bíp..." Tiếng máy đo nhịp tim rõ mồn một.');
+    await say('Giọng Nguyên', 'Ngày thứ sáu rồi Huy... bác sĩ nói nếu mai không tỉnh...');
+    await say('Huy', 'Tiếng bíp từ đêm đầu tiên... là máy đo nhịp tim. Lớp còn thiếu một người... là mình.');
+    remember('Huy đang hôn mê từ đêm 14/11. Ông Vinh đánh Huy ngã cầu thang lúc 23:40.');
+    E.clock.stop();
+    await note('Mọi thứ chìm vào bóng tối...');
+  }
   async function night6(stage = 0) {
     if (stage <= 0) {
       await nhienPart();
@@ -1188,37 +1390,19 @@ const Story = (() => {
       const [ways, way] = shuffled(['Phá ổ khóa bằng đá', 'Tìm then cài giấu phía sau tủ sắt', 'Gọi người giữ chìa tới mở', 'Luồn dây kẽm vào ổ'], codes().doorway, 1);
       await quiz(['khodoor', 'CÂU ĐỐ 12: tới cửa kho cũ, bấm E để xem cách mở'], 'CÂU ĐỐ 12: Cửa kho khóa trái. Làm sao mở?', ways, way,
         'Một trang sổ cũ từng tả cánh cửa này.', { type: 'door' });
-      const [rule, latch] = LATCH[codes().latch];
+      const [rule] = LATCH[codes().latch];
       remember(`Vạch phấn cạnh then: "Then mở bằng ngày thầy không về. ${rule}"`);
-      await note(`Then cài có thêm một vòng khóa số. Cạnh đó là nét phấn: "Ngày thầy không về. ${rule}"`);
-      await typed(['tusat', 'CÂU ĐỐ 13: tới then cài sau tủ sắt, bấm E'], 'CÂU ĐỐ 13: Vòng khóa số trên then (4 số).', latch, 'Ngày ấy xuất hiện khắp câu chuyện này. Làm đúng theo nét phấn.', { type: 'ring', digits: 4 });
-      await trap('Từ cuối hành lang vọng lại giọng bác Vinh, rất hiền: "Huy à? Bác đây. Lại đây bác dẫn ra, dưới này nguy hiểm lắm."',
-        ['Đi về phía tiếng gọi', 'Im lặng, mở then cài thật nhanh'], 0,
-        'Ánh đèn pin rọi thẳng vào mặt. "Cháu tìm thấy rồi à..." Chùm chìa khóa giơ lên.');
-
-      E.setMap('ham', { at: [15, 4], keep: true, night: true, ents: [
-        thing('remains', 'bones', 'Góc kho tối', 16, 1), thing('coat', 'bag', 'Áo khoác ướt', 13, 3), thing('wall', 'paper', 'Vết cào trên tường', 18, 3),
-      ] });
-      await search([
-        { id: 'remains', name: 'Góc kho tối', clue: 'Một bộ hài cốt. Bên cạnh là cặp kính vỡ và thẻ giảng viên năm 2010: "Phạm Trọng Nghĩa".' },
-        { id: 'coat', name: 'Áo khoác ướt', clue: 'Áo khoác của Nhiên. Vẫn còn hơi ấm. Trong túi là cuốn sổ bìa xanh.' },
-        { id: 'wall', name: 'Vết cào trên tường', clue: 'Chữ cào bằng móng tay, còn mới: "Huy ơi".' },
-      ], 'Lục soát kho cũ');
-      await evidence('Áo khoác của Nhiên (Nhiên vừa ở đây, còn sống)', 'coat');
-      await evidence('Hài cốt và kính vỡ của thầy Nghĩa');
-      E.sound('keys');
-      await note('Tiếng chìa khóa leng keng ngay sau lưng.');
-      E.sound('scare');
-      await note('Ký ức đêm 23:40 ập về: Huy quay lại, bác Vinh đứng đó, chùm chìa khóa giơ cao. Huy ngã xuống cầu thang.');
-      E.beep(7);
-      await note('"Bíp... bíp... bíp..." Tiếng máy đo nhịp tim rõ mồn một.');
-      await say('Giọng Nguyên', 'Ngày thứ sáu rồi Huy... bác sĩ nói nếu mai không tỉnh...');
-      await say('Huy', 'Tiếng bíp từ đêm đầu tiên... là máy đo nhịp tim. Lớp còn thiếu một người... là mình.');
-      remember('Huy đang hôn mê từ đêm 14/11. Ông Vinh đánh Huy ngã cầu thang lúc 23:40.');
-      E.clock.stop();
-      E.companion(null);
-      await note('Mọi thứ chìm vào bóng tối...');
+      await note('Then cài còn bị một chốt khóa nhỏ giữ chặt. Không có chìa thì vòng khóa số không xoay được.');
+      E.autosave(5, 3, '💾 Game vừa tự lưu. Từ đây bạn điều khiển cả Huy lẫn Nhiên.');
     }
+    // Từ điểm lưu 3 và 4: Huy và Nhiên cùng một đêm
+    if (stage >= 3) { await resume(6, stage); E.focus(['then cài', 'Trang 3/7', 'Cửa trong']); }
+    if (stage <= 3) {
+      await passKey();
+      E.autosave(5, 4, '💾 Game vừa tự lưu. Một người bị bắt là cả hai làm lại từ đây.');
+    }
+    await sneakOut();
+    await oldStore();
   }
 
   // ---------- Đêm 7: Điểm danh ----------
