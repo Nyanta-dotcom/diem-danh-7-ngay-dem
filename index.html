@@ -6,8 +6,9 @@
 <title>Sông Hàn: Bảy Đêm</title>
 <style>
   * { box-sizing: border-box; }
-  body { margin: 0; min-height: 100vh; background: radial-gradient(circle at 50% 30%, #1a0c12, #050307 70%); color: #ece4d6; font: 17px/1.5 "Segoe UI", sans-serif; display: flex; justify-content: center; align-items: center; }
-  #wrap { width: min(960px, 100vw, calc((100vh - 4px) * 960 / 624)); aspect-ratio: 960 / 624; position: relative; overflow: hidden; border: 2px solid #2a1218; box-shadow: 0 0 40px #6a10184d; }
+  body { margin: 0; height: 100vh; overflow: hidden; background: radial-gradient(circle at 50% 30%, #1a0c12, #050307 70%); color: #ece4d6; font: 17px/1.5 "Segoe UI", sans-serif; display: flex; justify-content: center; align-items: center; }
+  /* Khung game giữ cỡ gốc 960 x 624 rồi phóng đều cho vừa cửa sổ, nên chữ và hình to theo màn hình */
+  #wrap { width: 964px; height: 628px; flex: none; transform: scale(var(--scale, 1)); position: relative; overflow: hidden; border: 2px solid #2a1218; box-shadow: 0 0 40px #6a10184d; }
   canvas#cv { width: 100%; height: 100%; display: block; image-rendering: pixelated; }
   /* Thanh trên: thẻ nhiệm vụ bên trái, các ô thông tin bên phải; cỡ chữ co theo khung game */
   #wrap { container-type: inline-size; }
@@ -75,9 +76,10 @@
   /* Menu, hướng dẫn, cài đặt */
   #screen.page { background: radial-gradient(circle at 50% 35%, #1c0a10e6, #040205f7 75%); justify-content: flex-start; padding-top: 28px; }
   #screen.menu { background: linear-gradient(90deg, #040205f5 0%, #040205d8 42%, #04020530 100%); align-items: flex-start; justify-content: center; text-align: left; padding: 24px 24px 24px 64px; }
+  .menu .foot { margin-top: 12px; }
   .kicker { color: #b88a5a; letter-spacing: 4px; font-size: 13px; }
-  #screen.menu h1 { font-size: 58px; margin: 4px 0; }
-  .sub { color: #a89a8a; margin-bottom: 26px; font-style: italic; }
+  #screen.menu h1 { font-size: 52px; line-height: 1.15; margin: 2px 0; }
+  .sub { color: #a89a8a; margin-bottom: 14px; font-style: italic; }
   .gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; width: min(760px, 100%); margin-bottom: 12px; }
   .gallery figure { margin: 0; background: #0e0a12ee; border: 1px solid #3a2a3a; border-top: 3px solid #8a2b2b; padding: 6px; text-align: center; }
   .gallery .portrait { width: 100%; aspect-ratio: 1; background-color: #1a1420; background-repeat: no-repeat; image-rendering: pixelated; display: block; }
@@ -86,7 +88,8 @@
   .beats { font-size: 34px; letter-spacing: 6px; text-align: center; color: #ffb347; margin: 8px 0; }
   .menu-list button:disabled { opacity: .45; cursor: default; }
   .menu-list { display: flex; flex-direction: column; gap: 6px; width: 320px; max-width: 100%; }
-  #screen .menu-list button { width: 100%; text-align: left; font-size: 18px; padding: 10px 18px; background: #160e18d8; border: 1px solid #3a2a3a; border-left: 3px solid #8a2b2b; letter-spacing: 1px; transition: all .15s; }
+  #screen .menu-list { width: 440px; gap: 5px; }
+  #screen .menu-list button { width: 100%; margin: 0; text-align: left; font-size: 16px; line-height: 1.35; padding: 7px 16px; background: #160e18d8; border: 1px solid #3a2a3a; border-left: 3px solid #8a2b2b; letter-spacing: 1px; transition: all .15s; }
   #screen .menu-list button:hover, #screen .menu-list button:focus-visible { background: #4a1a24; border-left-color: #ffb347; padding-left: 26px; outline: none; }
   .foot { margin-top: 24px; font-size: 12px; color: #887a76; max-width: 420px; }
   h2 { color: #d8343a; font-family: "Times New Roman", serif; letter-spacing: 3px; margin: 0 0 12px; font-size: 30px; text-shadow: 0 0 12px #ff1a2a66; }
@@ -122,6 +125,12 @@
   <div id="screen"></div>
   <canvas id="scare" width="960" height="624"></canvas>
 </div>
+<script>
+  // Phóng khung game cho đầy cửa sổ (giữ đúng tỉ lệ, không méo hình)
+  const fit = () => document.documentElement.style.setProperty('--scale', Math.min(innerWidth / 964, innerHeight / 628));
+  addEventListener('resize', fit);
+  fit();
+</script>
 <script src="sprites.js"></script>
 <script src="campus.js"></script>
 <script src="story.js"></script>

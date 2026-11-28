@@ -39,7 +39,7 @@
   const SOUND_KEY = 'songhan-am-thanh';
   // Cài đặt, lưu trong trình duyệt: âm thanh, âm lượng, tốc độ chữ, nhiễu hình
   const SET_KEY = 'songhan-cai-dat';
-  const settings = { sound: true, music: 60, sfx: 100, text: 18, grain: true, style: 'piano' };
+  const settings = { sound: true, music: 60, sfx: 100, text: 18, grain: true, style: 'piano', autoFull: true };
   try {
     Object.assign(settings, JSON.parse(localStorage.getItem(SET_KEY)) || {});
     if (localStorage.getItem(SOUND_KEY) === 'off') settings.sound = false;
@@ -951,6 +951,7 @@
         return w;
       };
       row('Âm thanh', toggle('sound', '🔊 Bật', '🔇 Tắt'));
+      row('Tự vào toàn màn hình', toggle('autoFull', 'Bật', 'Tắt'));
       row('Phong cách nhạc', choice('style', [['🎹 Piano ma mị', 'piano'], ['👻 Rùng rợn', 'ambient'], ['🕹 8-bit', 'chip']]));
       row('Nhạc nền', slider('music'));
       row('Hiệu ứng âm thanh', slider('sfx'));
@@ -1018,6 +1019,21 @@
     }));
   }
 
+  // Toàn màn hình của trình duyệt (bấm lại, hoặc Esc / F11 để thoát)
+  function toggleFull() {
+    if (document.fullscreenElement) document.exitFullscreen();
+    else document.documentElement.requestFullscreen?.().catch(() => toast('Trình duyệt không cho phép. Thử bấm F11.'));
+  }
+  // Trình duyệt chỉ cho vào toàn màn hình sau khi người chơi bấm, nên làm ngay ở lần bấm đầu tiên.
+  // Chỉ một lần: ai đã thoát ra thì không bị kéo vào lại.
+  let triedFull = false;
+  function autoFull(e) {
+    if (triedFull || e.key === 'Escape' || e.key === 'F11') return;
+    triedFull = true;
+    if (settings.autoFull && !document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
+  }
+  addEventListener('click', autoFull, true);
+  addEventListener('keydown', autoFull, true);
   async function rewardPage() {
     for (;;) {
       const what = await new Promise(resolve => page(s => {
@@ -1058,6 +1074,7 @@
         }
         addButton(nav, '📖  Hướng dẫn', async () => { await guidePage(); show(); });
         addButton(nav, '⚙  Cài đặt', async () => { await settingsPage(); show(); });
+        addButton(nav, '⛶  Toàn màn hình (bật / tắt)', toggleFull);
         const c = loadClear();
         const best = c.endings && c.endings.length ? ` · Kết thúc đã mở ${c.endings.length}/4 · Hạng cao nhất ${c.best}` : '';
         s.append(nav, mk('div', 'foot', `Mọi tình tiết đều là hư cấu · Nên đeo tai nghe${best}`));
@@ -1072,11 +1089,12 @@
       const pick = await new Promise(resolve => page(s => {
         s.append(mk('h2', '', 'TẠM DỪNG'));
         const nav = mk('nav', 'menu-list');
-        for (const [label, v] of [['▶  Tiếp tục', 'back'], ['🎒  Túi đồ', 'inv'], ['📓  Sổ tay manh mối', 'notes'], ['📖  Hướng dẫn', 'guide'], ['⚙  Cài đặt', 'settings'], ['⌂  Về menu chính', 'quit']])
+        for (const [label, v] of [['▶  Tiếp tục', 'back'], ['🎒  Túi đồ', 'inv'], ['📓  Sổ tay manh mối', 'notes'], ['📖  Hướng dẫn', 'guide'], ['⚙  Cài đặt', 'settings'], ['⛶  Toàn màn hình (bật / tắt)', 'full'], ['⌂  Về menu chính', 'quit']])
           addButton(nav, label, () => resolve(v));
         s.append(nav, mk('div', 'foot', 'Game tự lưu ở đầu mỗi chương. Về menu chính sẽ mất tiến độ trong chương đang chơi.'));
       }));
-      if (pick === 'guide') await guidePage();
+      if (pick === 'full') toggleFull();
+      else if (pick === 'guide') await guidePage();
       else if (pick === 'settings') await settingsPage();
       else {
         closeScreen();
