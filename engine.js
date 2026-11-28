@@ -1019,11 +1019,6 @@
     }));
   }
 
-  // Toàn màn hình của trình duyệt (bấm lại, hoặc Esc / F11 để thoát)
-  function toggleFull() {
-    if (document.fullscreenElement) document.exitFullscreen();
-    else document.documentElement.requestFullscreen?.().catch(() => toast('Trình duyệt không cho phép. Thử bấm F11.'));
-  }
   // Trình duyệt chỉ cho vào toàn màn hình sau khi người chơi bấm, nên làm ngay ở lần bấm đầu tiên.
   // Chỉ một lần: ai đã thoát ra thì không bị kéo vào lại.
   let triedFull = false;
@@ -1074,7 +1069,6 @@
         }
         addButton(nav, '📖  Hướng dẫn', async () => { await guidePage(); show(); });
         addButton(nav, '⚙  Cài đặt', async () => { await settingsPage(); show(); });
-        addButton(nav, '⛶  Toàn màn hình (bật / tắt)', toggleFull);
         const c = loadClear();
         const best = c.endings && c.endings.length ? ` · Kết thúc đã mở ${c.endings.length}/4 · Hạng cao nhất ${c.best}` : '';
         s.append(nav, mk('div', 'foot', `Mọi tình tiết đều là hư cấu · Nên đeo tai nghe${best}`));
@@ -1089,12 +1083,11 @@
       const pick = await new Promise(resolve => page(s => {
         s.append(mk('h2', '', 'TẠM DỪNG'));
         const nav = mk('nav', 'menu-list');
-        for (const [label, v] of [['▶  Tiếp tục', 'back'], ['🎒  Túi đồ', 'inv'], ['📓  Sổ tay manh mối', 'notes'], ['📖  Hướng dẫn', 'guide'], ['⚙  Cài đặt', 'settings'], ['⛶  Toàn màn hình (bật / tắt)', 'full'], ['⌂  Về menu chính', 'quit']])
+        for (const [label, v] of [['▶  Tiếp tục', 'back'], ['🎒  Túi đồ', 'inv'], ['📓  Sổ tay manh mối', 'notes'], ['📖  Hướng dẫn', 'guide'], ['⚙  Cài đặt', 'settings'],['⌂  Về menu chính', 'quit']])
           addButton(nav, label, () => resolve(v));
         s.append(nav, mk('div', 'foot', 'Game tự lưu ở đầu mỗi chương. Về menu chính sẽ mất tiến độ trong chương đang chơi.'));
       }));
-      if (pick === 'full') toggleFull();
-      else if (pick === 'guide') await guidePage();
+      if (pick === 'guide') await guidePage();
       else if (pick === 'settings') await settingsPage();
       else {
         closeScreen();
@@ -1187,21 +1180,33 @@
     captive = null;
   }
 
+  // Cảnh nối tiếp (keep): Huy đứng yên tại chỗ. Chỉ nhích một ô nếu có người hay đồ vừa xuất hiện đúng chỗ đó.
+  function stepAside(g_) {
+    const busy = (x, y) => !g_[y] || g_[y][x] !== '.' || ents.some(e => e.x === x && e.y === y && !e.flat);
+    if (!busy(player.x, player.y)) return;
+    const step = [[0, 1], [1, 0], [-1, 0], [0, -1]].find(([dx, dy]) => !busy(player.x + dx, player.y + dy));
+    if (step) { player.x += step[0]; player.y += step[1]; }
+  }
+
   function setMap(name, opts) {
     giveUpCaptive();
+    // Chỉ giữ chỗ đứng khi vẫn ở cùng một nơi: cùng bản đồ trường, hoặc cùng một phòng riêng
+    const toCampus = !opts.solo && !!Campus.ZONES[name];
+    const stay = opts.keep && (toCampus ? campusMode : !campusMode && mapName === name);
     world = null;
     hero = opts.hero || 'huy'; dark = !!opts.dark;
     $('stats').style.display = hero === 'huy' ? '' : 'none';
-    campusMode = !opts.solo && !!Campus.ZONES[name];
+    campusMode = toCampus;
     const off = zone => (campusMode ? Campus.ZONES[zone] : { ox: 0, oy: 0 });
     mapName = name;
     sceneNight = !!opts.night; zoneNight = {};
     if (!campusMode) { grid = Story.MAPS[name]; night = sceneNight; bg = Sprites.map(name, grid, night); }
     ents = opts.ents.map(e => { const o = off(e.zone || name); return { ...e, x: e.x + o.ox, y: e.y + o.oy }; });
-    [player.x, player.y] = [opts.at[0] + off(name).ox, opts.at[1] + off(name).oy];
+    if (!stay) [player.x, player.y] = [opts.at[0] + off(name).ox, opts.at[1] + off(name).oy];
     huntZones = opts.hunt ? [{ zone: campusMode ? name : null, type: typeof opts.hunt === 'string' ? opts.hunt : 'ke' }] : [];
     if (campusMode) { campusExtras(); ents.push(...Campus.ambient(ents, huntZones.map(h => h.zone), [player.x, player.y])); }
     Campus.placeItems(ents, campusMode ? Campus.grid(Story.MAPS) : grid, [player.x, player.y]);
+    if (stay) stepAside(campusMode ? Campus.grid(Story.MAPS) : grid);
     for (const h of huntZones) scatterCans(campusMode ? Campus.grid(Story.MAPS) : grid, h.zone, 2);
     if (campusMode) for (const h of huntZones) scatterBars(Campus.grid(Story.MAPS), h.zone);
     if (opts.guard) scatterCans(grid, null, 3);
@@ -1213,6 +1218,7 @@
   // Cảnh trải trên nhiều khu: đi lại tự do khắp trường, chỉ cửa khóa mới chặn đường
   function setWorld(def) {
     giveUpCaptive();
+    const stay = def.keep && campusMode;
     world = true; campusMode = true; sceneNight = true; zoneNight = {}; huntZones = [];
     hero = 'huy'; dark = false; $('stats').style.display = '';
     ents = [];
@@ -1233,10 +1239,11 @@
       }
     }
     const [room, x, y] = def.start, start = Campus.ZONES[zoneName(def.rooms[room])];
-    [player.x, player.y] = [x + start.ox, y + start.oy];
+    if (!stay) [player.x, player.y] = [x + start.ox, y + start.oy];
     campusExtras();
     ents.push(...Campus.ambient(ents, huntZones.map(h => h.zone), [player.x, player.y]));
     Campus.placeItems(ents, Campus.grid(Story.MAPS), [player.x, player.y]);
+    if (stay) stepAside(Campus.grid(Story.MAPS));
     for (const h of huntZones) { scatterCans(Campus.grid(Story.MAPS), h.zone, 2); scatterBars(Campus.grid(Story.MAPS), h.zone); }
     startScene();
   }

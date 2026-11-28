@@ -453,7 +453,7 @@ const Story = (() => {
     if (stage <= 1) {
       if (stage === 1) await resume(1, 1);
       E.clock.start(T(21, 50));
-      E.setMap('hall', { at: [2, 6], ents: [
+      E.setMap('hall', { at: [2, 6], keep: stage !== 1, ents: [
         person('duyanh', 'Duy Anh', 7, 5, 'Mai tao trực nhật, phải tới sớm.'),
         person('phu', 'Phú', 11, 7, 'Nhiên hiền lắm.'),
         person('triet', 'Triết', 16, 5, 'Nhìn gì?'),
@@ -481,13 +481,13 @@ const Story = (() => {
     if (stage <= 2) {
       if (stage === 2) await resume(1, 2);
       E.clock.start(T(22, 30));
-      E.setMap('classroom', { at: [16, 9], night: true, hunt: true, ents: [
+      E.setMap('classroom', { at: [16, 9], keep: stage !== 2, night: true, hunt: true, ents: [
         thing('k1', 'paper', 'Chữ khắc trên bàn đầu', 4, 5),
         { ...thing('k2', 'paper', 'Chữ khắc trên bàn thư viện', 10, 8), zone: 'library' },
         { ...thing('k3', 'paper', 'Chữ khắc trên tủ hành lang', 16, 5), zone: 'hall' }, thing('desk', 'box', 'Ngăn bàn giáo viên', 7, 2),
         item('med', 2, 10), item('bat', 18, 3), pc(1, 2, 18, 11), disk(6, 11),
       ] });
-      await note('22:30. Đèn lớp tắt phụt. Cửa tự khóa. Có tiếng bước chân lê dưới sàn.');
+      await note('22:30. Đèn cả trường tắt phụt. Từ phía lớp học vọng ra tiếng bước chân lê dưới sàn.');
       await note('⚠ Kẻ Điểm Danh lảng vảng trong bóng tối. Bị nó chạm vào sẽ mất máu.\n• Giữ Shift: chạy (nhưng nó nghe thấy tiếng)\n• Bấm E khi đứng cạnh bàn, tủ: trốn\n• Bấm F: chiếu đèn pin làm nó choáng\n• Bấm Q: uống thuốc hồi máu\n• Máy tính góc phòng là điểm lưu');
       await search([
         { id: 'k1', name: 'Chữ khắc trên bàn đầu', clue: '"Nhiên thích ngồi chỗ nhìn được mưa. Phú dùng chung sách với Nhiên, với tay là tới."' },
@@ -550,6 +550,7 @@ const Story = (() => {
     if (stage >= 1) await resume(2, 1);
     E.clock.start(T(21, 45));
     E.setWorld({
+      keep: stage !== 1,
       start: ['san', 10, 10],
       layout: { lop: [0, 0], hanhlang: [1, 0], thuvien: [2, 0], san: [1, 1] },
       rooms: {
@@ -574,7 +575,7 @@ const Story = (() => {
       },
     });
     E.companion('phu', 'Phú');
-    await note('Sân trước cổng trường. Hàng cây lớn dọc đường Hoa Phượng rũ nước mưa, đèn đường Bến Sông hắt vàng qua hàng rào.');
+    await note('Có tiếng chân chạy tới. Ngoài sân trước, hàng cây dọc đường Hoa Phượng rũ nước mưa.');
     await talk([['Phú', 'Huy! Tao tìm mày nãy giờ. Tao đi với mày, tìm Nhiên.'],
       ['Phú', 'Nhiên đang làm kỷ yếu "15 năm". Nó lục hồ sơ cũ suốt.'],
       ['Phú', 'Chiều nay mày nói nó "muốn làm gì thì làm". Nó buồn lắm đó.'], ['Huy', '...']]);
@@ -648,6 +649,7 @@ const Story = (() => {
     if (stage >= 1) await resume(3, 1);
     E.clock.start(T(22, 15));
     E.setWorld({
+      keep: stage !== 1,
       start: ['hanhlang', 2, 6],
       layout: { lop: [0, 0], hanhlang: [1, 0], vesinh: [2, 0] },
       rooms: {
@@ -759,7 +761,7 @@ const Story = (() => {
     if (stage <= 1) {
       if (stage === 1) await resume(4, 1);
       E.clock.start(T(21, 50));
-      E.setMap('room', { at: [3, 9], ents: [person('dung', 'Anh Dũng', 9, 5), person('thay', 'Thầy giáo', 13, 8, 'Đừng ép em ấy.'), pc(4, 1, 1, 11)] });
+      E.setMap('room', { at: [3, 9], keep: stage !== 1, ents: [person('dung', 'Anh Dũng', 9, 5), person('thay', 'Thầy giáo', 13, 8, 'Đừng ép em ấy.'), pc(4, 1, 1, 11)] });
       await E.waitFor(['dung'], 'Thăm Anh Dũng ở phòng y tế.');
       await talk([['Anh Dũng', 'Tao nhớ mình chạy. Nhớ mưa. Còn chạy khỏi cái gì thì... trống trơn.'],
         ['Thầy giáo', 'Đừng ép em ấy. Đưa em ấy lại những thứ quen thuộc, để ký ức tự về.']]);
@@ -768,7 +770,7 @@ const Story = (() => {
     if (stage <= 2) {
       if (stage === 2) await resume(4, 2);
       E.clock.start(T(22, 40));
-      E.setMap('room', { at: [9, 7], ents: [person('dung', 'Anh Dũng', 9, 5),
+      E.setMap('room', { at: [9, 7], keep: stage !== 2, ents: [person('dung', 'Anh Dũng', 9, 5),
         thing('mem1', 'phone', 'Điện thoại của Anh Dũng', 5, 8),
         { ...thing('mem2', 'paper', 'Biên bản của bảo vệ', 14, 7), zone: 'hall' },
         { ...thing('mem3', 'bag', 'Áo khoác của Anh Dũng', 4, 4), zone: 'yard' }, thing('sac', 'box', 'Giường y tế', 4, 2), ...pg(4, 17, 10), pc(4, 2, 1, 11), ...doc('soyte', 12, 3)] });
@@ -834,7 +836,7 @@ const Story = (() => {
     if (stage <= 1) {
       if (stage === 1) await resume(5, 1);
       E.clock.start(T(21, 55));
-      E.setMap('yard', { at: [10, 10], ents: [
+      E.setMap('yard', { at: [10, 10], keep: stage !== 1, ents: [
         person('tdung', 'Thế Dũng', 6, 5), person('sy', 'Sỹ', 15, 6), person('phat', 'Phát', 3, 9),
         person('thay', 'Thầy giáo', 16, 9), person('hung', 'Tuấn Hưng', 12, 11), person('loc5', 'Lộc', 5, 11, '', 'loc'),
         { ...thing('balo', 'backpack', 'Balo cạnh cửa hầm', 17, 2), zone: 'nhaxe' },
@@ -844,7 +846,7 @@ const Story = (() => {
         ...pg(5, 2, 11), pc(5, 1, 1, 3), ...doc('toroi', 16, 3), disk(9, 6),
       ] });
       roomHint(5);
-      await note('Lại là sân trước cổng trường. Cờ trên cột ướt sũng, quấn chặt vào cán.');
+      await note('Mọi người đang tụ ở sân trước cổng trường. Cờ trên cột ướt sũng, quấn chặt vào cán.');
       await E.waitFor(['tdung'], 'Hỏi Thế Dũng về các giao dịch.');
       await talk([['Thế Dũng', 'Chuyển tiền thì có gì phạm pháp?'], ['Thế Dũng', '...Thằng Phát giữ giùm tiền cá độ. Nhiên phát hiện nó ôm luôn tiền của nhiều đứa.']]);
       await search([
@@ -999,7 +1001,7 @@ const Story = (() => {
     if (stage <= 1) {
       if (stage === 1) await resume(6, 1);
       E.clock.start(T(22, 40));
-      E.setMap('nhaxe', { at: [10, 11], night: true, ents: [
+      E.setMap('nhaxe', { at: [10, 11], keep: stage !== 1, night: true, ents: [
         thing('keole', 'puddle', 'Vệt kéo lê', 10, 6), thing('giay', 'shoe', 'Chiếc giày bê bết bùn', 1, 6),
         thing('chia', 'key', 'Vật gì lấp lánh dưới bánh xe', 10, 3), thing('kem', 'paper', 'Yên xe máy', 15, 5),
         thing('cuaham', 'door', 'Cửa xuống hầm dãy C', 18, 1), pc(6, 1, 1, 11), ...doc('vexe', 18, 11),
@@ -1009,7 +1011,7 @@ const Story = (() => {
         { id: 'crate2', kind: 'crate', name: 'Thùng gỗ', x: 14, y: 6, push: true },
         { id: 'creset', kind: 'lever', name: 'Cần đặt lại thùng', x: 3, y: 6, reset: true },
       ] });
-      await note('Nhà xe phía sau. Mái tôn dội tiếng mưa ầm ầm. Hàng xe máy ướt sũng đứng im trong bóng tối.');
+      await note('Vệt nước chạy ra nhà xe phía sau. Ngoài đó mái tôn dội tiếng mưa ầm ầm, hàng xe máy đứng im trong bóng tối.');
       await search([
         { id: 'keole', name: 'Vệt kéo lê', clue: 'Một vệt dài trên nền xi măng, như ai đó bị kéo lê từ cửa hầm ra tận giữa nhà xe.' },
         { id: 'giay', name: 'Chiếc giày bê bết bùn', clue: 'Một chiếc giày thể thao, dây buộc kiểu Huy hay buộc. Huy nhìn xuống chân mình: vẫn đủ hai chiếc.' },
@@ -1082,7 +1084,7 @@ const Story = (() => {
         ['Đi về phía tiếng gọi', 'Im lặng, mở then cài thật nhanh'], 0,
         'Ánh đèn pin rọi thẳng vào mặt. "Cháu tìm thấy rồi à..." Chùm chìa khóa giơ lên.');
 
-      E.setMap('ham', { at: [15, 4], night: true, ents: [
+      E.setMap('ham', { at: [15, 4], keep: true, night: true, ents: [
         thing('remains', 'bones', 'Góc kho tối', 16, 1), thing('coat', 'bag', 'Áo khoác ướt', 13, 3), thing('wall', 'paper', 'Vết cào trên tường', 18, 3),
       ] });
       await search([
