@@ -3,6 +3,7 @@ import { Sprites } from '../world/sprites.js';
 import { Campus } from '../world/campus.js';
 import { Story } from '../story/story.js';
 import { Puzzles } from '../story/puzzles.js';
+import { rand, seed as seedRun, seedFromUrl, newSeed, currentSeed } from '../logic/rng.js';
 
 (() => {
   const T = 48;
@@ -1884,7 +1885,7 @@ import { Puzzles } from '../story/puzzles.js';
         && !ents.some(e => e.x === x && e.y === y)) free.push([x, y]);
     }));
     for (let i = 0; i < n && free.length; i++) {
-      const [x, y] = free.splice(Math.random() * free.length | 0, 1)[0];
+      const [x, y] = free.splice(rand() * free.length | 0, 1)[0];
       ents.push({ id: `can${x}_${y}`, kind: 'can', name: 'Lon rỗng', x, y, pickup: 'can', flat: true });
     }
   }
@@ -1895,7 +1896,7 @@ import { Puzzles } from '../story/puzzles.js';
     }));
     return out;
   };
-  const takeAny = list => list.splice(Math.random() * list.length | 0, 1)[0];
+  const takeAny = list => list.splice(rand() * list.length | 0, 1)[0];
   // Bàn cũ đặt gần cửa của khu có quái: đẩy ra chắn lối để câu giờ
   function scatterBars(g_, zone) {
     const doorDist = (x, y) => Math.min(...Campus.PATHS.map(([a, b, c, d]) => Math.max(a - x, 0, x - c) + Math.max(b - y, 0, y - d)));
@@ -2293,7 +2294,7 @@ import { Puzzles } from '../story/puzzles.js';
       if (![[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => 'LCBDS'.includes((grid[player.y + dy] || '')[player.x + dx] || '#'))) {
         toast('Phúc: Đứng cạnh tủ, bàn hay buồng nào đó tao mới cạy được.'); return false;
       }
-      const roll = Math.random();
+      const roll = rand();
       if (roll < .34 && (items().can || 0) < CAN_MAX) { items().can = (items().can || 0) + 1; toast('Phúc cạy ra được một lon rỗng 🥫.'); }
       else if (roll < .67) { items().med++; toast('Phúc cạy ra được một hộp thuốc 💊.'); }
       else { state.battery = Math.min(100, (state.battery ?? 0) + 40); toast('Phúc cạy ra được pin 🔋 (+40).'); }
@@ -2344,7 +2345,7 @@ import { Puzzles } from '../story/puzzles.js';
   function startBreath(kind) {
     held.clear();
     const left = BREATHS.filter(b => b !== lastBreath);
-    lastBreath = BREATHS.includes(kind) ? kind : left[Math.random() * left.length | 0];
+    lastBreath = BREATHS.includes(kind) ? kind : left[rand() * left.length | 0];
     const rule = BREATH[tier()], need = rule.need + (tier() === 'normal' && nightNo() >= 5 ? 1 : 0);
     holding = { kind: lastBreath, rule, t: 0, wait: rule.ready, hits: 0, miss: 0, need, flash: 0, phase: 0, angle: -Math.PI / 2, mid: .5, half: 0 };
     nextStage();
@@ -2358,14 +2359,14 @@ import { Puzzles } from '../story/puzzles.js';
     if (h.kind === 'bar') {
       h.half = breathMix(h.rule.bar.half);   // vùng xanh nhỏ dần, lần cuối bé nhất
       // Lần đầu ở giữa, sau đó lệch qua trái, phải
-      h.mid = h.hits ? .5 + (h.mid < .5 ? 1 : h.mid > .5 ? -1 : Math.random() < .5 ? 1 : -1) * (.16 + Math.random() * (.3 - h.half - .02)) : .5;
+      h.mid = h.hits ? .5 + (h.mid < .5 ? 1 : h.mid > .5 ? -1 : rand() < .5 ? 1 : -1) * (.16 + rand() * (.3 - h.half - .02)) : .5;
     } else if (h.kind === 'rings') {
       h.half = breathMix(h.rule.rings.half);
-      h.mid = Math.random() * Math.PI * 2;
+      h.mid = rand() * Math.PI * 2;
     } else {
       const length = h.rule.arrows.len[h.hits];
       const names = ['ArrowLeft', 'ArrowUp', 'ArrowDown', 'ArrowRight'];
-      h.keys = Array.from({ length }, () => names[Math.random() * 4 | 0]);
+      h.keys = Array.from({ length }, () => names[rand() * 4 | 0]);
       h.done = 0;
       h.limit = h.left = 1000 + length * h.rule.arrows.each;
     }
@@ -2656,7 +2657,7 @@ import { Puzzles } from '../story/puzzles.js';
   // Ô xa người chơi nhưng vẫn trong cùng khu. Người chơi đang ở phòng an toàn thì đưa nó ra khu khác.
   const farTile = () => {
     const t = floorTiles(campusMode && !safeHere() ? curZone : null).filter(([x, y]) => Math.abs(x - player.x) + Math.abs(y - player.y) >= 8 && !safeAt(x, y));
-    return t.length ? t[Math.random() * t.length | 0] : null;
+    return t.length ? t[rand() * t.length | 0] : null;
   };
   // Người chơi có đang ở khu có quái không
   // Đã thức thì nó đi khắp trường, không chỉ quanh quẩn ở một khu
@@ -2676,11 +2677,11 @@ import { Puzzles } from '../story/puzzles.js';
     let zone = null;
     if (campusMode) {
       const all = Object.keys(Campus.ZONES);
-      zone = Math.random() < .55 ? curZone : all[Math.random() * all.length | 0];
+      zone = rand() < .55 ? curZone : all[rand() * all.length | 0];
       if (zone === 'room' && !huntZones.some(h => h.zone === 'room')) zone = 'nhaxe';
     }
     const t = floorTiles(zone);
-    return t[Math.random() * t.length | 0];
+    return t[rand() * t.length | 0];
   };
   let hidSpot = null;   // đang núp trong chỗ trốn nào (null = nép tạm cạnh đồ đạc)
   const canHide = () => [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => 'LDBMGPSHC'.includes((grid[player.y + dy] || '')[player.x + dx] || '#'));
@@ -2737,7 +2738,7 @@ import { Puzzles } from '../story/puzzles.js';
     const chasing = aware || (!hidden && !distracted && now < (stalker.memory || 0));
     setHunting(chasing);
     // Chiêu tắt đèn pin
-    if (chasing && d <= 5 && now > snuffReady && Math.random() < .3) {
+    if (chasing && d <= 5 && now > snuffReady && rand() < .3) {
       snuffUntil = now + cfg().snuff;
       snuffReady = now + cfg().snuffEvery;
       SOUNDS.bad();
@@ -2778,7 +2779,7 @@ import { Puzzles } from '../story/puzzles.js';
       }
     }
     else {
-      if (!stalker.goal || (stalker.goal[0] === stalker.x && stalker.goal[1] === stalker.y) || Math.random() < .008) stalker.goal = roamGoal();
+      if (!stalker.goal || (stalker.goal[0] === stalker.x && stalker.goal[1] === stalker.y) || rand() < .008) stalker.goal = roamGoal();
       step = pathStep(stalker, { x: stalker.goal[0], y: stalker.goal[1] }, true);
       if (step && step[0] === player.x && step[1] === player.y) step = null;   // đi tuần không đụng chỗ trốn
     }
@@ -4513,6 +4514,8 @@ import { Puzzles } from '../story/puzzles.js';
     const nights = mk('div', 'grid');
     for (let n = 0; n < 7; n++) btn(String(n + 1), () => jumpNight(n), false, nights);
     dbgBox.append(nights, mk('div', 'note', 'Tải lại trang và ghi đè bản lưu hiện tại.'));
+    head('SEED LƯỢT NÀY');
+    dbgBox.append(mk('p', 'seed', `Seed ${state.seed ?? '?'} · đang chạy ${currentSeed()}. Mở lại với ?seed=${state.seed ?? ''} để chơi đúng lượt này.`));
     head('ĐÁP ÁN LƯỢT NÀY');
     btn('👁 Hiện đáp án', () => {
       const text = Story.answers(state).map(([n, t]) => `${n}\n${t}`).join('\n\n');
@@ -4555,7 +4558,8 @@ import { Puzzles } from '../story/puzzles.js';
       jumping = false;
       const replay = typeof pick === 'object' ? pick.night : null;
       Object.keys(state).forEach(k => delete state[k]);
-      Object.assign(state, pick === 'continue' ? saved.state : (replay && loadNights()[replay]) || Story.newState());
+      Object.assign(state, pick === 'continue' ? saved.state : (replay && loadNights()[replay]) || Story.newState(seedFromUrl(location.search) ?? newSeed()));
+      if (state.seed === undefined) state.seed = newSeed();   // bản lưu cũ chưa có seed
       if (pick === 'ngplus' || pick === 'nightmare') {
         const c = loadClear();
         state.pages = [...(c.pages || [])];
@@ -4570,7 +4574,10 @@ import { Puzzles } from '../story/puzzles.js';
       }
       lastSave = pick === 'continue' ? { chapter: saved.chapter, stage: saved.stage || 0, state: JSON.stringify(saved.state) } : null;
       refreshHud();
-      await Story.run(E, pick === 'continue' ? saved.chapter : replay || 0, pick === 'continue' ? saved.stage || 0 : 0);
+      const from = pick === 'continue' ? saved.chapter : replay || 0, fromStage = pick === 'continue' ? saved.stage || 0 : 0;
+      // Dãy random của lối chơi: cùng seed, cùng chỗ bắt đầu thì phản diện, nín thở... ra giống nhau
+      seedRun(state.seed + from * 1000 + fromStage);
+      await Story.run(E, from, fromStage);
       save(null);
     }
   }

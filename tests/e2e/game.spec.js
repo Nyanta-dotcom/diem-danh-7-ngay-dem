@@ -7,12 +7,14 @@ function watchErrors(page) {
   const errors = [];
   page.on('pageerror', e => errors.push(String(e)));
   page.on('console', m => { if (m.type() === 'error' && !IGNORE.some(r => r.test(m.text()))) errors.push(m.text()); });
-  page.on('requestfailed', r => errors.push('tải hỏng: ' + r.url()));
+  // Tải lại trang giữa chừng thì trình duyệt hủy các file đang tải (ERR_ABORTED): không phải lỗi game
+  page.on('requestfailed', r => { if (!/ERR_ABORTED/.test(r.failure()?.errorText || '')) errors.push('tải hỏng: ' + r.url()); });
   return errors;
 }
 
 async function fresh(page) {
   await page.goto('/');
+  await page.locator('#screen.menu').waitFor();
   await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); localStorage.setItem('songhan-ios-help', '1'); });
   await page.goto('/');
 }
@@ -95,3 +97,23 @@ for (let night = 1; night <= 7; night++) {
     expect(errors).toEqual([]);
   });
 }
+
+// ?seed=: chơi lại đúng một lượt (cùng mật mã, cùng đáp án)
+test('cùng seed thì cùng đáp án', async ({ page }) => {
+  test.skip(!!process.env.BUILD, 'bảng debug chỉ bật khi chạy trên máy');
+  const run = async () => {
+    await fresh(page);
+    await page.goto('/?seed=777');
+    await page.locator('#screen button.mi', { hasText: 'Chơi mới' }).click();
+    await page.locator('#screen button.skip').click();
+    await page.locator('#screen button', { hasText: 'Tiếp tục' }).click();
+    await page.keyboard.press('Backquote');
+    const box = page.locator('#dbg');
+    await expect(box).toContainText('Seed 777');
+    await box.locator('button', { hasText: 'Hiện đáp án' }).click();
+    return box.locator('.ans').innerText();
+  };
+  const first = await run(), second = await run();
+  expect(first.length).toBeGreaterThan(50);
+  expect(second).toBe(first);
+});

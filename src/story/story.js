@@ -1,5 +1,7 @@
 // Cốt truyện "Bảy đêm": bản đồ, 7 đêm, câu đố và 4 kết thúc.
 // Muốn đổi lời thoại hay tên nhân vật thì sửa ở file này.
+import { makeRng, newSeed, rand } from '../logic/rng.js';
+
 export const Story = (() => {
   // Mỗi bản đồ 20 x 13 ô.  . sàn   # tường   D bàn   B kệ/thùng   L tủ   G cây
   const MAPS = {
@@ -233,29 +235,30 @@ export const Story = (() => {
     draft: [2, 0, 3, 1], keep: [0, 1, 2, 3],   // thứ tự xáo của tin nhắn dở và của các món đồ
     desk: 7, tune: [0, 2, 4, 2, 1], locker: [3, 47],   // bàn lệch, bài đàn, [số giường, số phút] của tủ đồ
   };
-  const pick = list => list[Math.random() * list.length | 0];
-  const mix = list => {
+  // r: hàm random. Mật mã dùng dãy riêng theo seed của lượt, nên cùng seed là cùng đáp án.
+  const pick = (list, r = rand) => list[r() * list.length | 0];
+  const mix = (list, r = rand) => {
     const a = [...list];
-    for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; }
+    for (let i = a.length - 1; i > 0; i--) { const j = r() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; }
     return a;
   };
-  const rollCodes = () => ({
-    staff: '07' + (11 + Math.floor(Math.random() * 88)),
-    order: mix(['sw_r', 'sw_g', 'sw_y']),
-    seats: mix(['Triết', 'Huy', 'Nhiên', 'Duy Anh', 'Phú']),
-    photo: pick(['19:50', '19:55', '20:05', '20:15', '20:20', '20:35', '20:40', '20:45']),
-    word: pick(['THUVIEN', 'KESACH', 'KEANH', 'TUHOSO', 'PHONGDOC']),
-    gate: pick(['22:35', '22:40', '22:45', '22:55']),
-    borrow: pick(['22:46', '22:48', '22:50', '22:52', '22:55']),
-    books: [2 + Math.floor(Math.random() * 6), 1 + Math.floor(Math.random() * 6)],
-    holder: pick(['Phát', 'Lộc']),
-    mirrors: mix(['bac', 'den', 'none']),
-    memo: mix([0, 1, 2, 3]), people: mix([0, 1, 2, 3]), doorway: mix([0, 1, 2, 3]), scratch: mix([0, 1, 2]),
-    latch: Math.floor(Math.random() * 4),
-    draft: mix([0, 1, 2, 3]), keep: mix([0, 1, 2, 3]),
-    desk: Math.floor(Math.random() * 60),
-    tune: Array.from({ length: 5 }, () => Math.floor(Math.random() * 7)),
-    locker: [1 + Math.floor(Math.random() * 6), 10 + Math.floor(Math.random() * 50)],
+  const rollCodes = (r = rand) => ({
+    staff: '07' + (11 + Math.floor(r() * 88)),
+    order: mix(['sw_r', 'sw_g', 'sw_y'], r),
+    seats: mix(['Triết', 'Huy', 'Nhiên', 'Duy Anh', 'Phú'], r),
+    photo: pick(['19:50', '19:55', '20:05', '20:15', '20:20', '20:35', '20:40', '20:45'], r),
+    word: pick(['THUVIEN', 'KESACH', 'KEANH', 'TUHOSO', 'PHONGDOC'], r),
+    gate: pick(['22:35', '22:40', '22:45', '22:55'], r),
+    borrow: pick(['22:46', '22:48', '22:50', '22:52', '22:55'], r),
+    books: [2 + Math.floor(r() * 6), 1 + Math.floor(r() * 6)],
+    holder: pick(['Phát', 'Lộc'], r),
+    mirrors: mix(['bac', 'den', 'none'], r),
+    memo: mix([0, 1, 2, 3], r), people: mix([0, 1, 2, 3], r), doorway: mix([0, 1, 2, 3], r), scratch: mix([0, 1, 2], r),
+    latch: Math.floor(r() * 4),
+    draft: mix([0, 1, 2, 3], r), keep: mix([0, 1, 2, 3], r),
+    desk: Math.floor(r() * 60),
+    tune: Array.from({ length: 5 }, () => Math.floor(r() * 7)),
+    locker: [1 + Math.floor(r() * 6), 10 + Math.floor(r() * 50)],
   });
   const codes = () => ({ ...DEFAULT_CODES, ...(st().codes || {}) });
   const WIRE = { sw_r: 'ĐỎ', sw_g: 'XANH', sw_y: 'VÀNG' };
@@ -315,7 +318,8 @@ export const Story = (() => {
     coat: 'Lớp lót áo có vết cào: "Huy ơi".',
   };
 
-  const newState = () => ({ codes: rollCodes(), trust: 5, evidence: [], inv: [], notes: [], pages: [], docs: [], flags: {}, hp: 100, battery: 50, items: { med: 1, can: 1 },
+  // seed: số quyết định mật mã và các lựa chọn ngẫu nhiên của lượt; thêm ?seed=số vào địa chỉ là chơi lại đúng lượt đó
+  const newState = (seed = newSeed()) => ({ seed: seed >>> 0, codes: rollCodes(makeRng(seed)), trust: 5, evidence: [], inv: [], notes: [], pages: [], docs: [], flags: {}, hp: 100, battery: 50, items: { med: 1, can: 1 },
     clues: [], files: [], loops: 0, saves: 2, savesUsed: 0, deaths: 0, playMs: 0, mode: 'normal', box: [], lost: [] });
 
   const person = (id, name, x, y, line, look) => ({ id, name, x, y, line, look });
@@ -1236,7 +1240,7 @@ export const Story = (() => {
       // Đúng một lần: Nhiên gọi từ cửa bên phải, trong khi hành lang đang có điểm lạ
       const trap = !trapped && streak === 3;
       let odd = null;
-      if (trap || Math.random() < .6) {
+      if (trap || rand() < .6) {
         if (!bag.length) bag = mix(ODDITIES.map((_, i) => i));
         odd = ODDITIES[bag.pop()];
       }
@@ -1669,7 +1673,7 @@ export const Story = (() => {
         if (first === 'tlong') {
           st().flags.long = true;
           await note('Người bên trong gõ một nhịp, rồi chờ. Phải gõ đáp lại đúng nhịp thì họ mới tin không phải ông Vinh.');
-          const beats = Array.from({ length: 5 }, () => (Math.random() < .5 ? 'C' : 'T')).join('');
+          const beats = Array.from({ length: 5 }, () => (rand() < .5 ? 'C' : 'T')).join('');
           await retry(['tlong', 'Tới cửa phòng giữa, gõ đáp lại', true],
             async () => judge(await E.rhythm('[11] Ba tiếng gõ yếu ớt bên trong.\nGõ lại đúng nhịp thì họ mới tin mày không phải ông ta.', beats, '▲ là tiếng cao, ▼ là tiếng trầm.'), () => true));
           await talk([['Thành Long', 'Huy...! Ổng trói tao ở đây từ chiều.'],

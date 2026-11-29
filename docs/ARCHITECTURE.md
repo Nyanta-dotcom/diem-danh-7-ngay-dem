@@ -26,7 +26,7 @@
 |---|---|
 | Tách logic thuần khỏi phần vẽ | Logic (máu, bước đi, nín thở, xếp hạng) nằm lẫn trong `engine.js`, không test riêng được |
 | Không viết cứng chỉ số | Bảng độ khó, nín thở, tốc độ viết thẳng trong code |
-| Random có seed | 45 chỗ `Math.random`, không tái hiện được một lượt chơi |
+| Random có seed | ✅ `src/logic/rng.js` (B1). Mật mã theo seed của lượt; phản diện, nín thở dùng dãy chạy đặt lại mỗi lần vào chơi. Mưa, nhiễu, âm thanh vẫn `Math.random` |
 | Mỗi việc sửa trong một hệ | `engine.js` 4500 dòng, sửa chỗ này dễ đụng chỗ khác |
 | Build và hosting tĩnh | ✅ Vite, Vercel build (C1) |
 

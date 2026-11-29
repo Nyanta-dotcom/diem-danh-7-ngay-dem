@@ -20,7 +20,7 @@ Game đã chơi hết 7 đêm, đang ở **Phase 4: Polish** của quy trình. K
 
 Đường dẫn file game, cách chơi và web chưa đổi gì.
 
-## Phase C1: Chuyển sang module và Vite ✅ (đã làm, chờ bạn chơi thử)
+## Phase C1: Chuyển sang module và Vite ✅ (đã lên web)
 
 1. Mỗi file `src/*.js` thành ES module (`export` / `import`), thứ tự nạp do `import` quyết định.
 2. `index.html` chỉ nạp `src/main.js`.
@@ -31,7 +31,7 @@ Game đã chơi hết 7 đêm, đang ở **Phase 4: Polish** của quy trình. K
 **Đổi với bạn:** không bấm đúp `index.html` để chơi được nữa; chạy `npm run dev` rồi mở http://localhost:5179.
 **Rủi ro:** lần đẩy đầu tiên Vercel đổi sang build. Đề xuất đẩy lên nhánh phụ trước để Vercel tạo bản xem thử, chơi được rồi mới gộp vào `main`.
 
-## Phase B1: Random có seed
+## Phase B1: Random có seed ✅ (đã làm)
 
 1. `src/logic/rng.js`: random có seed (mulberry32).
 2. Mọi random ảnh hưởng lối chơi (mật mã, xáo thứ tự, phản diện chọn đường, nín thở) dùng hàm này. Mưa, nhiễu hình vẫn random thường.

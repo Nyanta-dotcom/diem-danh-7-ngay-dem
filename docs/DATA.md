@@ -73,7 +73,8 @@ S ≥ 100, A ≥ 85, B ≥ 70, còn lại C
 
 | Trường | Kiểu | Ghi chú |
 |---|---|---|
-| codes | object | Mật mã của lượt này (sinh ngẫu nhiên) |
+| seed | số 32 bit | Quyết định mật mã và các lựa chọn ngẫu nhiên. `?seed=số` trên địa chỉ để chơi lại đúng lượt; bảng debug hiện seed |
+| codes | object | Mật mã của lượt này (sinh từ seed) |
 | hp, battery | số | 0..100 |
 | items | `{ med, can }` | Thuốc, lon |
 | inv, box | mảng id | Túi đồ (giới hạn `BAG`), rương |
