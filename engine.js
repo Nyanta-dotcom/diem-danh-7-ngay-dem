@@ -978,10 +978,10 @@
       const mask = tier() !== 'easy' && Math.random() < .75 ? Sprites.monster('ke', tier(), 1) : null;
       const frame = now => {
         const t = Math.min(1, (now - start) / ms);
-        x.fillStyle = Math.random() < .15 ? '#5a0000' : '#000';
+        x.fillStyle = rnd60(now, 11) < .15 ? '#5a0000' : '#000';
         x.fillRect(0, 0, 960, 624);
         const size = 300 + 900 * Math.min(1, t * 1.6) ** 2;
-        const sx = (Math.random() - .5) * 40, sy = (Math.random() - .5) * 40;
+        const sx = (rnd60(now, 12) - .5) * 40, sy = (rnd60(now, 13) - .5) * 40;
         if (mask) {
           const [hx, hy, hw, hh] = mask.head, w = size * 1.05, h = w * hh / hw;
           x.save();
@@ -992,9 +992,9 @@
           for (const [ex, ey] of mask.eyes.slice(0, 2)) x.fillRect((ex - hx) / hw * w - w / 2, (ey - hy) / hh * h - h / 2, w / hw, h / hh);
           x.restore();
         } else x.drawImage(scareFace, 480 - size / 2 + sx, 312 - size / 2 + sy, size, size);
-        if (Math.random() < .3) { x.fillStyle = 'rgba(255,0,0,.25)'; x.fillRect(0, 0, 960, 624); }
+        if (rnd60(now, 14) < .3) { x.fillStyle = 'rgba(255,0,0,.25)'; x.fillRect(0, 0, 960, 624); }
         x.fillStyle = 'rgba(255,255,255,.08)';
-        for (let i = 0; i < 6; i++) x.fillRect(0, Math.random() * 624, 960, 2 + Math.random() * 6);
+        for (let i = 0; i < 6; i++) x.fillRect(0, rnd60(now, 15 + i) * 624, 960, 2 + rnd60(now, 21 + i) * 6);
         if (t < 1) { requestAnimationFrame(frame); return; }
         x.fillStyle = '#000'; x.fillRect(0, 0, 960, 624);
         setTimeout(() => { el.style.display = 'none'; resolve(); }, 350);
@@ -1145,7 +1145,7 @@
         const now = performance.now(), t = clamp((now - start) / ms);
         while (todo.length && t >= todo[0][0]) { const [, name] = todo.shift(); SOUNDS[name](name === 'knock' ? 2 : undefined); }
         const jolt = t > .7 ? 16 * (t - .7) / .3 : 0;
-        x.setTransform(1, 0, 0, 1, (Math.random() - .5) * jolt * 2, (Math.random() - .5) * jolt * 2);
+        x.setTransform(1, 0, 0, 1, (rnd60(now, 27) - .5) * jolt * 2, (rnd60(now, 28) - .5) * jolt * 2);
         paint(x, t, now);
         x.setTransform(1, 0, 0, 1, 0, 0);
         if (note && t < .8) { box_(x, 0, 556, 960, 68, '#000000d0'); x.font = '18px Segoe UI'; x.textAlign = 'center'; x.fillStyle = '#e8ded0'; x.fillText(note.length > 100 ? note.slice(0, note.lastIndexOf(' ', 100)) + '...' : note, 480, 596); }
@@ -1602,9 +1602,9 @@
   }
   function applyCamera(now) {
     const k = Math.max(0, (shakeUntil - now) / shakeSpan) * shakePow;
-    const jolt = () => Math.round((Math.random() - .5) * 2 * k);
+    const jolt = salt => Math.round((rnd60(now, salt) - .5) * 2 * k);
     const zoom = shot ? 1 + (shot.zoom - 1) * ease(shot.k) : 1, parts = [];
-    if (k > .4) parts.push(`translate(${jolt()}px, ${jolt()}px)`);
+    if (k > .4) parts.push(`translate(${jolt(9)}px, ${jolt(10)}px)`);
     const scale = Math.max(zoom, k > .4 ? 1.02 : 1);
     if (scale > 1.001) parts.push(`scale(${scale.toFixed(3)})`);
     cv.style.transform = parts.join(' ');
@@ -3047,6 +3047,9 @@
   const vignette = g.createRadialGradient(480, 312, 230, 480, 312, 620);
   vignette.addColorStop(0, '#00000000'); vignette.addColorStop(1, '#000000b0');
 
+  // Số ngẫu nhiên 0..1 chỉ đổi 60 lần mỗi giây: rung, nhấp nháy giống nhau trên màn 60 Hz lẫn 144 Hz
+  const rnd60 = (now, salt) => { const s = Math.sin(Math.floor(now * .06) * 12.9898 + salt * 78.233) * 43758.5453; return s - Math.floor(s); };
+
   // ---------- Chuyển động: trượt giữa các ô, khung bước, thở, dấu chân, đèn pin ----------
   // Luật chơi vẫn tính theo ô; đây chỉ là vị trí và dáng để vẽ.
   let anim = new WeakMap(), animGrid = null, prints = [], splashes = [], footSide = 1, lastDraw = 0;
@@ -3060,12 +3063,15 @@
     let a = anim.get(e);
     if (!a) anim.set(e, a = { x: e.x, y: e.y, fx: e.x, fy: e.y, tx: e.x, ty: e.y, t0: -1e9, dur: 1, steps: 0, dir: null, fresh: false, at: -1 });
     if (a.at === now) return a;
+    const seen = a.at;   // lần vẽ trước
     a.at = now;
     a.fresh = false;
     if (a.tx !== e.x || a.ty !== e.y) {
       if (Math.abs(e.x - a.tx) + Math.abs(e.y - a.ty) === 1) {
         a.dir = [e.x - a.tx, e.y - a.ty];
-        a.fx = a.x; a.fy = a.y; a.t0 = now; a.dur = stepTime(e, now); a.steps++; a.fresh = true;
+        // Tính bước mới từ khung trước, để khung này đã nhích chứ không đứng một nhịp
+        a.t0 = now - seen < 50 ? seen : now;
+        a.fx = a.x; a.fy = a.y; a.dur = stepTime(e, now) + (now - a.t0); a.steps++; a.fresh = true;
       } else { a.fx = e.x; a.fy = e.y; a.t0 = -1e9; }   // bị dời xa (lùi vào bóng tối, sang cảnh): không trượt
       a.tx = e.x; a.ty = e.y;
     }
@@ -3085,7 +3091,8 @@
     const tired = me && exhausted, seed = Math.abs(e.x * 7 + e.y * 13) % 20;
     return { step: 0, tired, breath: Math.floor((now + seed * 137) / (tired ? 230 : 900)) % 2 === 1, blink: (now + seed * 311) % 3200 < 130 };
   }
-  const snap = v => Math.round(v * 16) * 3;   // ô -> điểm màn hình, theo lưới điểm ảnh
+  // Ô -> điểm màn hình. Làm tròn tới từng điểm (không theo lưới 3 điểm) để đi và lia máy quay không giật
+  const snap = v => Math.round(v * T);
 
   // Dấu chân ướt và bụi nước khi chạy
   function trackSteps(a, now) {
@@ -3116,9 +3123,12 @@
     }
   }
   // Bóng đêm: quầng sáng quanh người, thêm vệt đèn pin theo hướng nhìn (còn pin mới sáng)
+  // Lớp tối vẽ nhỏ bằng 1/3 (đúng cỡ một điểm ảnh của game) rồi phóng lên: nhẹ hơn 9 lần mà mắt không thấy khác
   const gloom = document.createElement('canvas');
-  gloom.width = 960; gloom.height = 624;
+  gloom.width = 320; gloom.height = 208;
   const gl = gloom.getContext('2d');
+  gl.scale(1 / 3, 1 / 3);   // mã vẽ bên dưới vẫn tính theo khung 960 x 624
+  const layGloom = () => { g.imageSmoothingEnabled = true; g.drawImage(gloom, 0, 0, 960, 624); g.imageSmoothingEnabled = false; };
   // ---------- Tầm nhìn: tường, tủ, kệ và hàng cây chắn ánh sáng ----------
   const OPAQUE = '#LBSGW';
   const opaque = (x, y) => { const row = grid[y]; return !row || x < 0 || x >= row.length || OPAQUE.includes(row[x]); };
@@ -3159,6 +3169,11 @@
   // Che những ô trong vòng sáng mà mắt không nhìn tới được (phòng bên kia tường).
   // Mặt tường, tủ, kệ sát chỗ nhìn thấy vẫn hiện, nên vòng sáng không bị cắt méo.
   const LOOKS = [[0, 0], [-.4, -.4], [.4, -.4], [-.4, .4], [.4, .4]];
+  // Mặt nạ bóng: mỗi ô chỉ 3 x 3 điểm, phóng to lên thì mép tự mềm.
+  // Đừng dùng filter blur ở đây: trình duyệt làm mờ lại cả khung cho từng ô một, giật hẳn.
+  const MASK = 3, mask = document.createElement('canvas');
+  mask.width = mask.height = 48 * MASK;
+  const mx = mask.getContext('2d');
   function shadeUnseen(cx, cy, ox, oy, r) {
     const me = { x: (cx + ox) / T - .5, y: (cy + oy) / T - .5 };
     const x0 = Math.floor((cx + ox - r) / T), x1 = Math.floor((cx + ox + r) / T);
@@ -3170,9 +3185,8 @@
       return seen.get(k);
     };
     const around = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]];
-    gl.save();
-    gl.filter = 'blur(7px)';   // mép bóng mềm
-    gl.fillStyle = '#010104fd';
+    mx.clearRect(0, 0, mask.width, mask.height);
+    mx.fillStyle = '#010104fd';
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
       let show = floorSeen(x, y);
       if (!show && opaque(x, y)) {
@@ -3180,21 +3194,22 @@
         // khối tường đặc (không giáp sàn) thì cứ để, còn lại phải giáp một ô sàn đang nhìn thấy
         show = !open.length || open.some(([dx, dy]) => floorSeen(x + dx, y + dy));
       }
-      if (!show) gl.fillRect(x * T - ox, y * T - oy, T, T);
+      if (!show) mx.fillRect((x - x0) * MASK, (y - y0) * MASK, MASK, MASK);
     }
-    gl.restore();
+    const w = x1 - x0 + 1, h = y1 - y0 + 1;
+    gl.drawImage(mask, 0, 0, w * MASK, h * MASK, x0 * T - ox, y0 * T - oy, w * T, h * T);
   }
 
   // Ban đêm chỉ thấy một vòng sáng chập chờn quanh người, ngoài vòng đen hẳn. Phòng bên kia tường vẫn tối.
   function drawNight(now, cx, cy) {
-    const snuffed = now < snuffUntil, flicker = !menuMode && nearThreat() <= 5 && Math.random() < .13;
+    const snuffed = now < snuffUntil, flicker = !menuMode && nearThreat() <= 5 && rnd60(now, 1) < .13;
     const drained = !menuMode && hero === 'huy' && (state.battery ?? 0) <= 0;   // hết pin: vòng sáng co lại
     // roomLight > 1: cảnh cần nhìn rộng (hành lang lặp)
     let r = roomLight > 1 || menuMode ? 270 * roomLight : dark ? 125 : drained ? 150 : 215;
-    r += Math.sin(now / 130) * 5 + Math.sin(now / 47) * 3 - (Math.random() < .04 ? 28 : 0);
+    r += Math.sin(now / 130) * 5 + Math.sin(now / 47) * 3 - (rnd60(now, 2) < .04 ? 28 : 0);
     if (tier() === 'nightmare') r *= .86 + .1 * Math.sin(now / 1700);   // đèn đóm thoi thóp
     if (snuffed || flicker) r *= .55;
-    const ox = Math.round(camX * 16) * 3, oy = Math.round(camY * 16) * 3;
+    const ox = snap(camX), oy = snap(camY);
     gl.globalCompositeOperation = 'source-over';
     gl.clearRect(0, 0, 960, 624);
     gl.fillStyle = '#010104fd'; gl.fillRect(0, 0, 960, 624);
@@ -3210,7 +3225,7 @@
     }
     gl.globalCompositeOperation = 'source-over';
     if (!menuMode && !shot) shadeUnseen(cx, cy, ox, oy, r);
-    g.drawImage(gloom, 0, 0);
+    layGloom();
     if (menuMode || snuffed) return;
     const warm = g.createRadialGradient(cx, cy, 10, cx, cy, r);
     warm.addColorStop(0, 'rgba(255,214,150,.13)'); warm.addColorStop(1, 'rgba(255,214,150,0)');
@@ -3235,7 +3250,7 @@
       const age = Math.max(0, now - w.born), front = Math.max(1, w.r * Math.min(1, age / 600));
       hole(w.x - ox, w.y - oy, front, .85 * (age < 600 ? 1 : 1 - (age - 600) / 1700));
     }
-    g.drawImage(gloom, 0, 0);
+    layGloom();
     g.lineWidth = 2;
     for (const w of waves) {
       const age = Math.max(0, now - w.born), x = w.x - ox, y = w.y - oy;   // khung hình có thể mang giờ sớm hơn lúc sóng ra đời
@@ -3283,10 +3298,11 @@
     const frame = e.frozen ? 0 : Math.floor(now / (fast ? 110 : 300)) % 4;
     const m = Sprites.monster(type, tier(), frame);
     const stunned = e.stunned && now < e.stunned;
-    const jitter = wind ? Math.random() * 10 - 5 : Math.random() < .1 ? Math.random() * 6 - 3 : 0;
+    const salt = ghost ? 40 : e === twin ? 50 : 0;
+    const jitter = wind ? rnd60(now, salt + 3) * 10 - 5 : rnd60(now, salt + 4) < .1 ? rnd60(now, salt + 5) * 6 - 3 : 0;
     const w = m.w * 3, h = m.h * 3 * (wind ? .8 : 1), left = px + 24 - w / 2 + jitter, top = py + 46 - h;
     if (!ghost) smoke(px + 24, py + 44, now, w);
-    g.globalAlpha = ghost ? .4 : stunned ? .25 + Math.random() * .3 : .9 + Math.random() * .1;
+    g.globalAlpha = ghost ? .4 : stunned ? .25 + rnd60(now, salt + 6) * .3 : .9 + rnd60(now, salt + 6) * .1;
     g.drawImage(m.c, left, top, w, h);
     g.globalAlpha = 1;
     if (!stunned && m.eyeColor && canSee(player, e)) for (const [x, y, n] of m.eyes) glow.push([left + x * 3 - ox, top + y * h / m.h - oy, n * 3, m.eyeColor]);
@@ -3316,6 +3332,7 @@
     if (!bg) bg = Sprites.map(mapName, grid, night);
     if (animGrid !== grid) { resetMotion(); animGrid = grid; }
     const dt = Math.min(.05, (now - (lastDraw || now)) / 1000);
+    const pace = dt * 60;   // số "khung 60 Hz" đã trôi qua: mọi thứ giảm dần, rơi xuống đều tính theo đây
     lastDraw = now;
     const mine = motion(player, now);
     trackSteps(mine, now);
@@ -3329,9 +3346,10 @@
     }
     camX = Math.max(0, Math.min(W() - 20, fx - 9.5));
     camY = Math.max(0, Math.min(H() - 13, fy - 6));
-    const ox = Math.round(camX * 16) * 3, oy = Math.round(camY * 16) * 3;
+    const ox = snap(camX), oy = snap(camY);
     if (shot) shot.at = [Math.max(0, Math.min(100, (fx * T + T / 2 - ox) / 9.6)), Math.max(0, Math.min(100, (fy * T + T / 2 - oy) / 6.24))];
-    g.drawImage(bg, ox / 3, oy / 3, 320, 208, 0, 0, 960, 624);
+    const bx0 = Math.floor(ox / 3), by0 = Math.floor(oy / 3);   // nền cắt theo điểm ảnh gốc rồi xê nốt 1, 2 điểm lẻ
+    g.drawImage(bg, bx0, by0, 321, 209, bx0 * 3 - ox, by0 * 3 - oy, 963, 627);
     g.save();
     g.translate(-ox, -oy);
 
@@ -3416,7 +3434,7 @@
       g.strokeStyle = '#aac4ff40'; g.lineWidth = 1.5;
       g.beginPath();
       for (const d of drops) {
-        d.y += d.v; d.x -= d.v * .25;
+        d.y += d.v * pace; d.x -= d.v * .25 * pace;
         if (d.y > 640) { d.y = -20; d.x = Math.random() * 1100; }
         g.moveTo(d.x, d.y); g.lineTo(d.x + 3, d.y - 12);
       }
@@ -3426,7 +3444,7 @@
     if (sonar && !menuMode && !cheat.bright && !shot) drawSonar(now, psx, psy, ox, oy);   // đang quay cận thì cho thấy
     else if (night && !cheat.bright) {
       drawNight(now, psx, psy);
-      if (flash <= 0 && !busy() && Math.random() < 1 / 1500) { flash = 1; SOUNDS.thunder(); }
+      if (flash <= 0 && !busy() && Math.random() < pace / 1500) { flash = 1; SOUNDS.thunder(); }
     } else {
       g.fillStyle = vignette; g.fillRect(0, 0, 960, 624);
     }
@@ -3444,15 +3462,15 @@
       sightPath(g, psx, psy, ox, oy); g.clip();
       g.fillStyle = b; g.fillRect(0, 0, 960, 624);
       g.restore();
-      beam -= .04;
+      beam -= .04 * pace;
     }
     if (stalker && stalker.hunting) {
       g.strokeStyle = `rgba(200,0,0,${.35 + .25 * Math.sin(now / 110)})`;
       g.lineWidth = 18; g.strokeRect(0, 0, 960, 624);
     }
-    if (redFlash > 0) { g.fillStyle = `rgba(160,0,0,${redFlash * .55})`; g.fillRect(0, 0, 960, 624); redFlash -= .025; }
-    if (flash > 0) { g.fillStyle = `rgba(200,210,255,${flash * .45})`; g.fillRect(0, 0, 960, 624); flash -= .05; }
-    if (settings.grain) g.drawImage(grain, -Math.random() * 160, -Math.random() * 104, 1120, 728);
+    if (redFlash > 0) { g.fillStyle = `rgba(160,0,0,${redFlash * .55})`; g.fillRect(0, 0, 960, 624); redFlash -= .025 * pace; }
+    if (flash > 0) { g.fillStyle = `rgba(200,210,255,${flash * .45})`; g.fillRect(0, 0, 960, 624); flash -= .05 * pace; }
+    if (settings.grain) g.drawImage(grain, -rnd60(now, 7) * 160, -rnd60(now, 8) * 104, 1120, 728);
 
     // Đèn pin của bác Vinh
     g.save();
@@ -3709,7 +3727,7 @@
     if (!busy() && !menuMode) clockTick(dt);
     if (holding && !menuMode) {
       holding.t += Math.min(dt, 50);
-      holding.flash *= .9;
+      holding.flash *= .9 ** (Math.min(dt, 50) * .06);
       if (holding.t > 11000) endBreath(false);
     }
     if (!busy()) {
