@@ -241,3 +241,26 @@ test('trời tối: phản diện ra, khung hình ổn', async ({ page }) => {
   expect(avg).toBeLessThan(34);
   expect(errors).toEqual([]);
 });
+
+// Sổ tay, túi đồ, bản đồ, thanh đồ nhanh: mở được bằng phím, không lỗi
+test('sổ tay, túi đồ, bản đồ, đồ nhanh', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'dùng phím');
+  const errors = watchErrors(page);
+  await fresh(page);
+  await page.locator('#screen button.mi', { hasText: 'Chơi mới' }).click();
+  await page.locator('#screen button.skip').click();
+  await page.locator('#screen button', { hasText: 'Tiếp tục' }).click();
+  await expect(page.locator('#text')).toContainText('Huy giật mình', { timeout: 10_000 });
+  await page.locator('#box').click(); await page.locator('#box').click();
+  await expect(page.locator('#box')).toBeHidden();
+  for (const key of ['n', 'i', 'm']) {
+    await page.keyboard.press(key);
+    await expect(page.locator('#panel')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#panel')).toBeHidden();
+  }
+  for (const key of ['1', '2', '3', '1']) await page.keyboard.press(key);
+  await page.keyboard.press('f');   // rọi đèn pin (ban ngày cũng tốn pin)
+  await page.waitForTimeout(500);
+  expect(errors).toEqual([]);
+});

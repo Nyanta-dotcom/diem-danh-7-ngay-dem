@@ -1,56 +1,55 @@
 # Kiến trúc
 
-## Hiện tại
+## Hiện tại (sau Phase C2)
 
 - **Canvas 2D thuần**, không dùng engine. Âm thanh tạo bằng Web Audio, không có file nhạc.
-- **Vite đóng gói** (từ Phase C1). `index.html` nạp `src/main.js`; mỗi file là ES module, `import` lẫn nhau:
-
-| File | Dòng | Việc |
-|---|---|---|
-| `src/world/sprites.js` | ~815 | Vẽ nhân vật, đồ vật, bản đồ bằng điểm ảnh |
-| `src/world/campus.js` | ~376 | Ghép các phòng thành khuôn viên 60 x 39 ô, chỗ trốn, lối tắt |
-| `src/story/story.js` | ~2040 | Cốt truyện 7 đêm, câu đố, kết thúc. Gọi bộ máy qua đối tượng `E` |
-| `src/story/puzzles.js` | ~280 | Giao diện từng kiểu câu đố |
-| `src/core/engine.js` | ~4570 | Mọi thứ còn lại, trong **một hàm bao lớn** dùng chung biến |
-| `public/` | | Ảnh, biểu tượng, manifest, robots: chép nguyên vào `dist/` |
-
-- Cốt truyện chỉ nói chuyện với bộ máy qua `E` (khoảng 60 hàm). Nhờ vậy `story.js` chạy được trong Node với một `E` giả: đó là bộ thử cốt truyện.
-- Vòng lặp: `requestAnimationFrame`, thời gian thực (`dt`), không phải bước cố định. Hiệu ứng tính theo thời gian nên chạy đúng ở 60 Hz và 144 Hz.
-- Trạng thái màn hình: Menu → Chơi → Tạm dừng → Thua / Kết thúc, điều khiển bằng `async/await` trong cốt truyện.
-- Lưu: `localStorage` (xem [DATA.md](DATA.md)).
-- Triển khai: GitHub → Vercel chạy `npm run build`, đưa thư mục `dist/` lên web. Tên file JS, CSS có mã băm nên trình duyệt luôn lấy bản mới.
-
-### Điểm yếu so với quy trình
-
-| Quy tắc trong quy trình | Hiện trạng |
-|---|---|
-| Tách logic thuần khỏi phần vẽ | Mới tách xếp hạng (`src/logic/rank.js`); máu, bước đi, nín thở còn trong `engine.js` (C2) |
-| Không viết cứng chỉ số | ✅ `src/data/balance.json` (B2), có test ràng buộc |
-| Random có seed | ✅ `src/logic/rng.js` (B1). Mật mã theo seed của lượt; phản diện, nín thở dùng dãy chạy đặt lại mỗi lần vào chơi. Mưa, nhiễu, âm thanh vẫn `Math.random` |
-| Mỗi việc sửa trong một hệ | `engine.js` 4500 dòng, sửa chỗ này dễ đụng chỗ khác |
-| Build và hosting tĩnh | ✅ Vite, Vercel build (C1) |
-
-## Mục tiêu (sau Phase C)
+- **Vite đóng gói.** `index.html` nạp `src/main.js`; mỗi file là ES module.
+- Vòng lặp `requestAnimationFrame`, tính theo thời gian thật (`dt`) nên chạy đúng ở 60 Hz và 144 Hz.
+- Cốt truyện chỉ nói chuyện với bộ máy qua đối tượng `E`, nên `story.js` chạy được trong Node với `E` giả (bộ thử cốt truyện).
+- Triển khai: GitHub → Vercel chạy `npm run build`, đưa `dist/` lên web. Tên file có mã băm nên người chơi luôn nhận bản mới.
 
 ```
-index.html  →  src/main.js (module)
 src/
-  core/      vòng lặp, trạng thái chung, nhập phím, lưu game
-  systems/   từng hệ một file: phản diện, nín thở, tầm nhìn, đồng hành, đồ nhanh, cắt cảnh...
-  ui/        menu, sổ tay, bảng câu đố, hộp thoại, điều khiển cảm ứng
-  audio/     âm thanh, nhạc
-  logic/     hàm thuần, không đụng DOM hay canvas (test bằng Vitest)
-  data/      balance.json và các bảng số khác
-  story/     cốt truyện (giữ nguyên cách nói chuyện qua E)
-  world/     sprites, campus
-tests/
-  unit/      Vitest: logic thuần, dữ liệu
-  story/     chạy cả 7 đêm với E giả
-  e2e/       Playwright: mở game thật trên Chrome, máy tính và điện thoại
+  main.js                 điểm vào
+  core/
+    engine.js    ~2200    vòng lặp, nhập phím, bản đồ, di chuyển, cắt cảnh, hàm vẽ chính, cầu nối E cho cốt truyện
+    settings.js           cài đặt lưu trong trình duyệt
+    save.js               bản lưu, hồ sơ phá đảo (mergeClear thuần)
+  logic/                  hàm thuần, không đụng DOM hay canvas, có test Vitest
+    rng.js                random có seed
+    rank.js               điểm và hạng
+    breath.js             luật nín thở
+    stick.js              hướng cần gạt
+    vision.js             vật chắn ánh sáng, đường nhìn
+    foes.js               nhịp bước, máu mất, người đi tuần nhìn thấy
+  systems/                từng hệ của lối chơi
+    breath.js  foes.js  vision.js  companion.js  props.js (thùng, cầu dao, phòng bí mật, màn rượt đuổi)
+  ui/
+    menus.js  scenes.js (cuộc gọi, cảnh chết)  notebook.js (sổ tay, túi, câu đố)  minimap.js  hotbar.js  touch.js
+  audio/audio.js          tiếng và nhạc
+  data/balance.json       mọi số cân bằng
+  story/  story.js puzzles.js
+  world/  sprites.js campus.js
 ```
 
-- **Vite** đóng gói, thêm mã vào tên file nên trình duyệt luôn lấy bản mới; Vercel chạy `vite build`.
-- **Seed:** một hàm random có seed dùng chung; thêm `?seed=123` vào địa chỉ là chơi lại đúng lượt đó.
+### Cách các module nối với engine
+
+- Mỗi module xuất một hàm tạo, ví dụ `createFoes(api)`, trả về các hàm engine cần.
+- `api` là một đối tượng trong `engine.js` toàn getter (và setter cho biến có ghi): module đọc `api.player`, `api.stalker`… lúc chạy, nên luôn thấy đúng giá trị hiện tại, không bị lệch trạng thái.
+- Mọi hàm tạo được gọi ở một khối trong `engine.js` (dòng có chú thích "Các module tách ra"), ngay trước `const E = {`, sau khi engine đã khai báo xong mọi thứ. Thêm module mới thì thêm dòng vào khối đó.
+- Phần luật thuần nằm ở `logic/`; `systems/` và `ui/` gọi luật đó rồi lo vẽ, phát tiếng, hiện chữ.
+- Móc `window.__dev` (chỉ khi bật debug) cho bộ thử trình duyệt gọi thẳng cảnh chết, nín thở, trời tối, bị đánh.
+
+### Còn lại so với quy trình
+
+| Quy tắc | Hiện trạng |
+|---|---|
+| Tách logic thuần khỏi phần vẽ | ✅ phần chính (C2). Di chuyển và cắt cảnh còn trong engine |
+| Không viết cứng chỉ số | ✅ `balance.json` (B2) |
+| Random có seed | ✅ `rng.js` (B1) |
+| Mỗi việc sửa trong một hệ | ✅ phần lớn; `engine.js` còn ~2200 dòng lõi |
+| Build và hosting tĩnh | ✅ Vite, Vercel (C1) |
+| Không tạo object mới trong vòng lặp | Chưa làm: hiện đủ nhanh (khoảng 144 khung/giây trên máy thử), chưa cần |
 
 ## Lệnh
 

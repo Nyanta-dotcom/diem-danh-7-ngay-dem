@@ -44,7 +44,7 @@ Game đã chơi hết 7 đêm, đang ở **Phase 4: Polish** của quy trình. K
 2. Test kiểm ràng buộc: số bước đuổi nằm giữa chạy và đi bộ; mức Vừa gục sau đúng 3 đòn; khó hơn thì không dễ hơn ở bất kỳ chỉ số nào.
 3. Chỉnh độ khó sau playtest chỉ cần sửa JSON.
 
-## Phase C2: Tách engine.js theo từng hệ
+## Phase C2: Tách engine.js theo từng hệ ✅ (đã làm: engine 4570 → 2218 dòng, 6 module logic thuần, 11 module hệ và giao diện)
 
 Mỗi lần tách một phần, theo thứ tự ít dính nhau trước:
 
