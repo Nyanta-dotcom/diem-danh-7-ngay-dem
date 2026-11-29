@@ -194,3 +194,19 @@ test('cần gạt cảm ứng đi được', async ({ page, isMobile }) => {
   expect(after[0]).toBeLessThan(before[0]);
   expect(after[1]).toBe(before[1]);
 });
+
+// Bản lưu: vào đêm 3 bằng bản lưu, về menu thì thấy thẻ bản lưu và nút Chơi tiếp
+test('bản lưu hiện ở menu và chơi tiếp được', async ({ page }) => {
+  test.skip(!!process.env.BUILD, 'cần file nguồn để dựng bản lưu');
+  const errors = watchErrors(page);
+  await fresh(page);
+  await page.evaluate(async () => {
+    const { Story } = await import('/src/story/story.js');
+    localStorage.setItem('songhan-bay-dem', JSON.stringify({ chapter: 2, stage: 0, state: Story.debugState(2) }));
+  });
+  await page.goto('/');
+  await expect(page.locator('#screen .savecard')).toContainText('Đêm 3');
+  await page.locator('#screen button.mi', { hasText: 'Chơi tiếp' }).click();
+  await expect(page.locator('#screen h1')).toHaveText('ĐÊM 3', { timeout: 15_000 });
+  expect(errors).toEqual([]);
+});

@@ -6,6 +6,7 @@ import { Puzzles } from '../story/puzzles.js';
 import balance from '../data/balance.json' with { type: 'json' };
 import { rankScore, rankOf } from '../logic/rank.js';
 import { readStick } from '../logic/stick.js';
+import { load, save, loadClear, loadNights, keepNight as keepNightState, recordClear } from './save.js';
 import { settings, storeSettings } from './settings.js';
 import { SOUNDS, EVENTS, tone, noise, voice, breath, setMood, applySettings, setThreatDistance, soundReady, wantedMood } from '../audio/audio.js';
 import { rand, seed as seedRun, seedFromUrl, newSeed, currentSeed } from '../logic/rng.js';
@@ -3097,14 +3098,7 @@ import { createTouch } from '../ui/touch.js';
   }
 
   // ---------- Lưu game ----------
-  const SAVE = 'songhan-bay-dem';
-  const CLEAR = 'songhan-bay-dem-phadao';
-  const loadClear = () => { try { return JSON.parse(localStorage.getItem(CLEAR)) || {}; } catch (e) { return {}; } };
-  const load = () => { try { return JSON.parse(localStorage.getItem(SAVE)); } catch (e) { return null; } };
-  const NIGHTS = 'songhan-bay-dem-cacdem';   // trạng thái đầu mỗi đêm, để chọn đêm sau khi phá đảo
-  const loadNights = () => { try { return JSON.parse(localStorage.getItem(NIGHTS)) || {}; } catch (e) { return {}; } };
-  const keepNight = i => { const all = loadNights(); all[i] = JSON.parse(JSON.stringify(state)); try { localStorage.setItem(NIGHTS, JSON.stringify(all)); } catch (e) { /* bỏ qua */ } };
-  const save = data => { try { localStorage.setItem(SAVE, JSON.stringify(data)); } catch (e) { /* bỏ qua */ } };
+  const keepNight = i => keepNightState(i, state);
 
   const E = {
     state, say, choose, code, order, react, rhythm, title, setMap, waitFor, chase,
@@ -3174,12 +3168,7 @@ import { createTouch } from '../ui/touch.js';
       const mins = Math.round((state.playMs || 0) / 60000);
       const score = rankScore({ deaths: state.deaths, saves: state.savesUsed, docs, ending: n, secret: !!(state.flags && state.flags.secret), mins, nightmare: hard() });
       const rank = rankOf(score);
-      const clear = loadClear();
-      clear.endings = [...new Set([...(clear.endings || []), n])].sort();
-      clear.pages = [...new Set([...(clear.pages || []), ...(state.pages || [])])];
-      clear.docs = [...new Set([...(clear.docs || []), ...(state.docs || [])])];
-      if (!clear.best || 'SABC'.indexOf(rank) < 'SABC'.indexOf(clear.best)) clear.best = rank;
-      try { localStorage.setItem(CLEAR, JSON.stringify(clear)); } catch (e) { /* bỏ qua */ }
+      const clear = recordClear({ ending: n, rank, pages: state.pages, docs: state.docs });
       return `XẾP HẠNG: ${rank}${hard() ? '  ☠ Ác mộng' : ''}\nThời gian ${mins} phút · Chết ${state.deaths || 0} lần · Lưu ${state.savesUsed || 0} lần · Tài liệu ${docs}/${total} · Trang sổ ${(state.pages || []).length}/7\nĐã mở ${clear.endings.length}/4 kết thúc. Menu chính đã mở New Game+ và chế độ Ác mộng.`;
     },
   };
