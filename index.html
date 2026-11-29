@@ -2,8 +2,17 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Sông Hàn: Bảy Đêm</title>
+<meta name="theme-color" content="#050307">
+<meta name="format-detection" content="telephone=no">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Bảy Đêm">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
 <style>
   * { box-sizing: border-box; scrollbar-width: none; }
   /* Ẩn thanh cuộn ở mọi bảng, vẫn cuộn được bằng con lăn chuột */
@@ -273,6 +282,49 @@
   #panel .xclose:hover, #screen .xclose:hover { background: #8a2b2b; border-color: #ffb347; }
   #scare { position: absolute; inset: 0; width: 100%; height: 100%; display: none; image-rendering: pixelated; z-index: 10; }
   @keyframes blink { 50% { opacity: 0; } }
+  /* ---------- Điện thoại, máy tính bảng ---------- */
+  html { overflow: hidden; }
+  /* Chỗ bị tai thỏ, đảo tương tác, vạch Home chiếm (0 trên máy thường) */
+  :root { --sal: env(safe-area-inset-left, 0px); --sar: env(safe-area-inset-right, 0px); --sat: env(safe-area-inset-top, 0px); --sab: env(safe-area-inset-bottom, 0px); }
+  body.touch { padding-bottom: var(--sab); -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; }
+  body.touch input { -webkit-user-select: text; user-select: text; }
+  body.touch.typing { align-items: flex-start; }
+  body.touch.typing #wrap { transform-origin: top center; }
+  body.touch.typing #panel { top: 4px; transform: translateX(-50%); }
+  #install { position: fixed; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; padding: 12px; background: #000c; overflow: auto; touch-action: pan-y; }
+  #install > div { max-width: 460px; max-height: 100%; overflow: auto; padding: 14px 18px; background: #14101a; border: 2px solid #8a2b2b; border-radius: 8px; font-size: 14px; line-height: 1.45; }
+  #install b { color: #ffb347; font-size: 16px; }
+  #install p { margin: 5px 0; }
+  #install button { margin: 8px 0 0; text-align: center; }
+  body.touch { position: fixed; inset: 0; height: auto; touch-action: none; overscroll-behavior: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  body.touch #panel, body.touch #screen, body.touch .booklist, body.touch .toolout { touch-action: pan-y; }
+  .tc { position: fixed; z-index: 30; width: auto; margin: 0; padding: 4px; display: none; align-items: center; justify-content: center; text-align: center; border-radius: 50%; background: #2a1820d9; border: 2px solid #ffb347; color: #ffe3a0; font-size: 13px; line-height: 1.2; touch-action: none; }
+  button.tc:hover, button.tc:focus-visible { background: #2a1820d9; outline: none; }
+  button.tc:active, button.tc.on { background: #8a5a20; }
+  #tc-act { right: max(8px, calc(var(--sar) - 12px)); bottom: max(12px, var(--sab)); width: 86px; height: 86px; font-size: 15px; font-weight: 700; }
+  #tc-act.idle { opacity: .45; font-size: 28px; }
+  #tc-use { right: max(20px, var(--sar)); bottom: calc(max(12px, var(--sab)) + 96px); width: 64px; height: 64px; }
+  #tc-back { right: max(20px, var(--sar)); bottom: calc(max(12px, var(--sab)) + 170px); width: 64px; height: 64px; }
+  #tc-give { right: max(20px, var(--sar)); bottom: calc(max(12px, var(--sab)) + 244px); width: 64px; height: 64px; font-size: 12px; }
+  #tc-menu { right: max(8px, calc(var(--sar) - 12px)); top: max(8px, var(--sat)); width: 46px; height: 46px; font-size: 22px; }
+  #tc-full { left: max(8px, calc(var(--sal) - 12px)); top: max(8px, var(--sat)); width: 46px; height: 46px; font-size: 20px; }
+  #tc-stick { display: none; position: fixed; z-index: 29; width: 116px; height: 116px; margin: -58px 0 0 -58px; border-radius: 50%; border: 2px solid #ffffff66; background: #00000055; pointer-events: none; }
+  #tc-stick i { position: absolute; left: 34px; top: 34px; width: 44px; height: 44px; border-radius: 50%; background: #e8d8c0cc; }
+  #tc-stick.run { border-color: #ff5a4a; }
+  body.touch #dbgbtn { top: 80px; }
+  body.touch #hud { font-size: 19px; }
+  body.touch #stats .chip { padding: .4em .7em; min-width: 2.8em; justify-content: center; }
+  body.touch #stats kbd, body.touch #hotbar b, body.touch #hotbar .use { display: none; }
+  body.touch #hotbar button { width: 78px; height: 68px; font-size: 14px; }
+  body.touch #hotbar button i { font-size: 26px; }
+  body.touch #text { font-size: 21px; }
+  body.touch #who { font-size: 18px; }
+  body.touch #panel { max-height: 97%; font-size: 20px; }
+  body.touch #panel button { padding-top: 11px; padding-bottom: 11px; }
+  body.touch #panel .xclose, body.touch #screen .xclose { width: 52px; height: 52px; font-size: 24px; line-height: 48px; padding: 0; }
+  #rotate { display: none; position: fixed; inset: 0; z-index: 50; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px; text-align: center; background: #07040a; color: #ece4d6; }
+  #rotate b { font-size: 56px; }
+  @media (orientation: portrait) { body.touch #rotate { display: flex; } }
   @keyframes flicker { 0%, 92%, 100% { opacity: 1; } 93% { opacity: .3; } 95% { opacity: .9; } 96% { opacity: .2; } }
 </style>
 </head>
@@ -285,10 +337,19 @@
   <div id="screen"></div>
   <canvas id="scare" width="960" height="624"></canvas>
 </div>
+<div id="rotate"><b>⟳</b><div>Xoay ngang điện thoại để chơi</div></div>
 <script>
   // Phóng khung game cho đầy cửa sổ (giữ đúng tỉ lệ, không méo hình)
-  const fit = () => document.documentElement.style.setProperty('--scale', Math.min(innerWidth / 964, innerHeight / 628));
+  // Màn cảm ứng chừa mỗi bên ít nhất 96 điểm cho các nút (nhiều hơn nếu có tai thỏ), chừa vạch Home phía dưới
+  const fit = () => {
+    const touch = document.body.classList.contains('touch'), css = getComputedStyle(document.documentElement);
+    const inset = name => (touch && parseFloat(css.getPropertyValue(name))) || 0;
+    const side = touch ? Math.max(96, Math.max(inset('--sal'), inset('--sar')) + 76) : 0;
+    document.documentElement.style.setProperty('--scale', Math.min((innerWidth - side * 2) / 964, (innerHeight - inset('--sab')) / 628));
+  };
   addEventListener('resize', fit);
+  // iPhone báo kích thước cũ ngay lúc vừa xoay: tính lại sau một chút
+  addEventListener('orientationchange', () => setTimeout(fit, 300));
   fit();
 </script>
 <script src="sprites.js"></script>

@@ -2,8 +2,60 @@
 (() => {
   const T = 48;
   const $ = id => document.getElementById(id);
+  // iOS 15 trở về trước chưa có roundRect: tự vẽ, không thì cả khung hình bị lỗi
+  const CanvasProto = CanvasRenderingContext2D.prototype;
+  if (!CanvasProto.roundRect) CanvasProto.roundRect = function (x, y, w, h, r) {
+    r = Math.min(r || 0, w / 2, h / 2);
+    this.moveTo(x + r, y);
+    this.arcTo(x + w, y, x + w, y + h, r);
+    this.arcTo(x + w, y + h, x, y + h, r);
+    this.arcTo(x, y + h, x, y, r);
+    this.arcTo(x, y, x + w, y, r);
+    this.closePath();
+  };
   const cv = $('cv'), g = cv.getContext('2d');
   const state = Story.newState();
+
+  // Màn hình cảm ứng: điện thoại, máy tính bảng. Thêm ?touch vào địa chỉ để thử trên máy tính.
+  const TOUCH = matchMedia('(pointer: coarse)').matches || /[?&]touch\b/.test(location.search);
+  // iPhone, iPad (iPad mới tự xưng là máy Mac). ?ios để thử trên máy tính.
+  const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) || /[?&]ios\b/.test(location.search);
+  // Đã mở từ biểu tượng ngoài màn hình chính: vốn đã toàn màn hình
+  const APP = navigator.standalone === true || matchMedia('(display-mode: standalone), (display-mode: fullscreen) and (pointer: coarse)').matches;
+  // Điện thoại không có phím: đổi tên phím trong lời nhắc thành tên nút trên màn hình. Xếp câu dài trước.
+  const TOUCH_WORDS = [
+    [/\(bấm E hoặc di chuyển để ra\)/giu, '(chạm nút to hoặc đẩy cần để ra)'],
+    [/bấm E \/ Space/giu, 'bấm nút to'],
+    [/bấm N để xem manh mối và hồ sơ giấy tờ, I để/giu, 'chạm 📓 để xem manh mối và hồ sơ giấy tờ, 🎒 để'],
+    [/bấm (I|N) để đóng|bấm M hoặc Tab để đóng/giu, 'chạm ✕ để đóng'],
+    [/bấm E(?![\p{L}\d])/giu, 'bấm nút to'],
+    [/bấm F(?![\p{L}\d])/giu, 'bấm nút Dùng'],
+    [/bấm R để ném/giu, 'chọn ô 🥫 rồi bấm Dùng để ném'],
+    [/bấm Q để dùng/giu, 'chọn ô 💊 rồi bấm Dùng'],
+    [/bấm Q:/giu, 'chọn ô 💊 rồi bấm Dùng:'],
+    [/Q: dùng thuốc/gu, 'ô 💊 rồi Dùng: uống thuốc'],
+    [/bấm N(?![\p{L}\d])/giu, 'chạm 📓'],
+    [/bấm I(?![\p{L}\d])/giu, 'chạm 🎒'],
+    [/bấm M(?![\p{L}\d])/giu, 'chạm 🗺'],
+    [/\(phím M\)/gu, '(nút 🗺)'],
+    [/\(phím I\)/gu, '(nút 🎒)'],
+    [/\(phím T\)/gu, '(ô 👥)'],
+    [/✕ hoặc Esc|Esc hoặc ✕/gu, '✕'],
+    [/bấm Esc/giu, 'chạm ✕'],
+    [/thả Shift để nghỉ/gu, 'đẩy cần nhẹ lại để nghỉ'],
+    [/giữ Shift/giu, 'đẩy cần hết cỡ'],
+    [/giữ (phím )?C khi di chuyển/giu, 'bật nút Đi lùi khi di chuyển'],
+    [/giữ C để đi lùi/giu, 'bật nút Đi lùi'],
+    [/T: nhờ kỹ năng\. G: đưa thuốc\./gu, 'Ô 👥 rồi Dùng: nhờ kỹ năng. Đưa thuốc: nút bên phải.'],
+    [/\(F: gõ/gu, '(nút Dùng: gõ'],
+    [/F để gõ/gu, 'Bấm Dùng để gõ'],
+    [/ hoặc gõ phím, Enter để thử/gu, ' rồi bấm thử'],
+    [/F {2}Gõ để nhìn xa · Shift chạy là rất ồn/gu, 'Nút Dùng: gõ để nhìn xa · Chạy là rất ồn'],
+  ];
+  function tx(text) {
+    if (!TOUCH || !text) return text;
+    return TOUCH_WORDS.reduce((t, [re, to]) => t.replace(re, m => (m[0] !== m[0].toLowerCase() ? to[0].toUpperCase() + to.slice(1) : to)), String(text));
+  }
 
   let grid = Story.MAPS.room, night = false, ents = [], targets = [];
   const player = { x: 2, y: 2, dir: [0, 1], stepMs: 150, running: false };
@@ -71,7 +123,8 @@
 
   // Trình duyệt chỉ cho phát tiếng sau khi người chơi bấm phím hoặc chuột
   function ctx() {
-    if (audio) { if (audio.state === 'suspended') audio.resume(); return audio; }
+    // iOS còn có trạng thái 'interrupted' sau khi chuyển ứng dụng hay có cuộc gọi
+    if (audio) { if (audio.state !== 'running' && audio.state !== 'closed') audio.resume(); return audio; }
     try { audio = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return null; }
     master = audio.createGain(); master.gain.value = muted ? 0 : 1; master.connect(audio.destination);
     musicBus = audio.createGain(); musicBus.gain.value = settings.music / 100; musicBus.connect(master);
@@ -367,6 +420,12 @@
   function toggleMute() { settings.sound = !settings.sound; saveSettings(); }
   const unlock = () => { if (ctx()) applyMood(); };
   addEventListener('pointerdown', unlock, true);
+  // Điện thoại (nhất là iPhone) chỉ cho phát tiếng từ lúc nhấc ngón lên
+  addEventListener('pointerup', unlock, true);
+  addEventListener('touchend', unlock, true);
+  addEventListener('click', unlock, true);
+  // Nút gạt im lặng của iPhone mặc định tắt luôn tiếng game: xin kiểu phát như xem phim (iOS 16.4 trở lên)
+  if (navigator.audioSession) navigator.audioSession.type = 'playback';
   addEventListener('keydown', unlock, true);
 
   // ---------- Giao diện ----------
@@ -417,6 +476,7 @@
   const face = $('face'), fg = face.getContext('2d');
   fg.imageSmoothingEnabled = false;
   function say(who, text, look, tint) {
+    text = tx(text);
     $('box').className = tint || '';
     look = look || Story.SPEAKERS[who];
     const pic = look && PHOTOS[look];
@@ -840,13 +900,13 @@
     return closable(true, resolve => {
       const p = openPanel(title);
       const input = document.createElement('input');
-      input.maxLength = 8; input.autocomplete = 'off';
+      input.maxLength = 8; input.autocomplete = 'off'; input.enterKeyHint = 'done';
       p.appendChild(input);
       const done = () => resolve(input.value.trim());
       input.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') done(); if (e.key === 'Escape' && p.dismiss) p.dismiss(); };
       addButton(p, 'Xác nhận', done);
       addTools(p, hint);
-      setTimeout(() => input.focus(), 0);
+      if (!TOUCH) setTimeout(() => input.focus(), 0);   // điện thoại: chạm vào ô thì bàn phím mới bật
       return p;
     });
   }
@@ -1082,7 +1142,7 @@
     guard_nhien: ['BỊ PHÁT HIỆN', '"Còn dám ra ngoài à?"\nMột người bị bắt là cả hai phải làm lại.', (x, t, now) => guardScene(x, t, now, 'nhien'), [[0, 'keys'], [.4, 'keys'], [.82, 'clang']]],
     voice: ['GIỌNG NÓI HIỀN TỪ', '', (x, t, now) => {
       guardScene(x, t, now, 'huy');
-      if (t < .5) { x.font = 'italic 28px Segoe UI'; x.textAlign = 'center'; x.fillStyle = '#ffe3a0'; x.fillText('"Lại đây, bác dẫn ra..."', 360, 200); }
+      if (t < .5) { x.font = 'italic 28px "Segoe UI", sans-serif'; x.textAlign = 'center'; x.fillStyle = '#ffe3a0'; x.fillText('"Lại đây, bác dẫn ra..."', 360, 200); }
     }, [[.4, 'keys'], [.82, 'clang']]],
     cabinet: ['CÁNH TỦ', '', (x, t) => {
       box_(x, 0, 0, 960, 624, '#16101a'); box_(x, 0, 500, 960, 124, '#241a22');
@@ -1106,7 +1166,7 @@
       x.drawImage(scareFace, 560 - 60 * near - s / 2, 230 - s / 2, s, s);
       x.globalAlpha = 1;
       who_(x, 'huy', t > .6 ? 'right' : 'down', 440, 600, 380);
-      if (t < .55) { x.font = 'italic 30px Segoe UI'; x.textAlign = 'center'; x.fillStyle = '#c8d0e8'; x.fillText('"Huy..."', 700, 120 + 8 * Math.sin(t * 40)); }
+      if (t < .55) { x.font = 'italic 30px "Segoe UI", sans-serif'; x.textAlign = 'center'; x.fillStyle = '#c8d0e8'; x.fillText('"Huy..."', 700, 120 + 8 * Math.sin(t * 40)); }
       if (t > .74) face_(x, clamp((t - .74) / .2));
       if (t > .95) box_(x, 0, 0, 960, 624, '#000');
     }, [[0, 'knock'], [.6, 'bad'], [.74, 'scream']]],
@@ -1148,7 +1208,7 @@
         x.setTransform(1, 0, 0, 1, (rnd60(now, 27) - .5) * jolt * 2, (rnd60(now, 28) - .5) * jolt * 2);
         paint(x, t, now);
         x.setTransform(1, 0, 0, 1, 0, 0);
-        if (note && t < .8) { box_(x, 0, 556, 960, 68, '#000000d0'); x.font = '18px Segoe UI'; x.textAlign = 'center'; x.fillStyle = '#e8ded0'; x.fillText(note.length > 100 ? note.slice(0, note.lastIndexOf(' ', 100)) + '...' : note, 480, 596); }
+        if (note && t < .8) { box_(x, 0, 556, 960, 68, '#000000d0'); x.font = '18px "Segoe UI", sans-serif'; x.textAlign = 'center'; x.fillStyle = '#e8ded0'; x.fillText(note.length > 100 ? note.slice(0, note.lastIndexOf(' ', 100)) + '...' : note, 480, 596); }
         if (t < 1) { requestAnimationFrame(frame); return; }
         box_(x, 0, 0, 960, 624, '#000');
         setTimeout(() => { el.style.display = 'none'; resolve(); }, 300);
@@ -1222,15 +1282,21 @@
   ];
   const KEYS_MORE = [['N', 'Sổ tay'], ['M', 'Bản đồ'], ['R', 'Ném lon'], ['Q', 'Uống thuốc'], ['T', 'Kỹ năng bạn'], ['G', 'Đưa thuốc'], ['C', 'Đi lùi'], ['V', 'Âm thanh']];
 
+  const TOUCH_GUIDE = [
+    ['🕹', 'Đi và chạy', ['Đặt ngón ở nửa trái, kéo theo hướng muốn đi.', 'Kéo xa hết cỡ là chạy.']],
+    ['✋', 'Nút to', ['Chữ trên nút đổi theo việc làm được: xem, nhặt, nói, trốn.', 'Hội thoại: bấm để sang câu.']],
+    ['🔦', 'Dùng đồ', ['Chạm ô đồ để chọn, rồi bấm Dùng.', 'Chạm lại ô đang chọn cũng là dùng.']],
+    ['☰', 'Menu', ['☰ để tạm dừng. Túi đồ, sổ tay, bản đồ ở thanh trên.', 'Gặp Bóng trong gương sẽ hiện nút Đi lùi.']],
+  ];
   function guidePage() {
     return new Promise(resolve => page(s => {
-      const tabs = mk('div', 'gtabs'), body = mk('div', 'gbody'), hint = mk('div', 'ghint', '← → đổi thẻ · Esc đóng');
+      const tabs = mk('div', 'gtabs'), body = mk('div', 'gbody'), hint = mk('div', 'ghint', TOUCH ? 'Chạm thẻ để đổi · ✕ để đóng' : '← → đổi thẻ · Esc đóng');
       let at = 0;
       const show = i => {
         at = (i + GUIDE.length) % GUIDE.length;
         [...tabs.children].forEach((t, k) => t.classList.toggle('on', k === at));
         body.textContent = '';
-        const content = GUIDE[at][1];
+        const content = TOUCH && GUIDE[at][1] === 'KEYS' ? TOUCH_GUIDE : GUIDE[at][1];
         if (content === 'KEYS') {
           const list = mk('div', 'gkeys');
           for (const [keys, what] of KEYS_MAIN) {
@@ -1259,7 +1325,7 @@
         body.append(grid);
       };
       GUIDE.forEach(([label], i) => {
-        const b = mk('button', 'gtab', label);
+        const b = mk('button', 'gtab', TOUCH && GUIDE[i][1] === 'KEYS' ? '👆 Điều khiển' : label);
         b.type = 'button';
         b.onclick = () => { show(i); SOUNDS.blip(); };
         tabs.append(b);
@@ -1378,16 +1444,25 @@
     }));
   }
 
-  // Trình duyệt chỉ cho vào toàn màn hình sau khi người chơi bấm, nên làm ngay ở lần bấm đầu tiên.
-  // Chỉ một lần: ai đã thoát ra thì không bị kéo vào lại.
-  let triedFull = false;
+  // Trình duyệt chỉ cho vào toàn màn hình từ một lần chạm hay bấm, không cho vào ngay khi mở trang.
+  // Điện thoại thì khóa luôn chiều ngang. Trả về undefined nếu máy không cho (iPhone).
+  const goFull = () => document.documentElement.requestFullscreen?.({ navigationUI: 'hide' })
+    .then(() => { if (TOUCH) screen.orientation?.lock?.('landscape').catch(() => {}); });
+  // Máy tính: chỉ một lần, ai đã thoát ra thì không bị kéo vào lại.
+  // Điện thoại: hễ đang ở ngoài (lỡ vuốt, vừa chuyển ứng dụng) thì lần chạm kế tiếp vào lại. Tắt trong Cài đặt.
+  let triedFull = false, askedAt = -1e9;
   function autoFull(e) {
-    if (triedFull || e.key === 'Escape' || e.key === 'F11') return;
+    if (e.key === 'Escape' || e.key === 'F11' || e.target?.closest?.('input, #install, #tc-full')) return;
+    if (triedFull && !TOUCH) return;
     triedFull = true;
-    if (settings.autoFull && !document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
+    if (!settings.autoFull || APP || document.fullscreenElement || performance.now() - askedAt < 700) return;   // một cái chạm chỉ xin một lần
+    askedAt = performance.now();
+    goFull()?.catch(() => {});
   }
   addEventListener('click', autoFull, true);
   addEventListener('keydown', autoFull, true);
+  // Cần gạt và nút cảm ứng không sinh ra 'click' nên nghe cả lúc nhấc ngón
+  addEventListener('pointerup', e => { if (TOUCH && e.pointerType !== 'mouse') autoFull(e); }, true);
   async function rewardPage() {
     for (;;) {
       const what = await new Promise(resolve => page(s => {
@@ -1453,7 +1528,7 @@
           item(nav, '☠', 'Thử thách Ác mộng', 'Phản diện mạnh nhất, không có máy tính lưu', () => done('nightmare'));
           item(nav, '🏆', 'Chọn đêm, phòng ảnh, kết thúc', '', async () => { const pick = await rewardPage(); if (pick) done(pick); else show(); });
         }
-        item(nav, '📖', 'Hướng dẫn', 'Phím bấm, cách trốn, cách giải đố', async () => { await guidePage(); show(); });
+        item(nav, '📖', 'Hướng dẫn', `${TOUCH ? 'Điều khiển' : 'Phím bấm'}, cách trốn, cách giải đố`, async () => { await guidePage(); show(); });
         item(nav, '⚙', 'Cài đặt', 'Độ khó, âm thanh, tốc độ chữ', async () => { await settingsPage(); show(); });
         // Mũi tên lên xuống để chọn mục, Enter để vào
         nav.onkeydown = e => {
@@ -1468,7 +1543,7 @@
         foot.append(mk('span', '', 'Mọi tình tiết đều là hư cấu'), mk('span', '', '🎧 Nên đeo tai nghe'));
         const keys = mk('span');
         keys.append(mk('kbd', '', '↑↓'), document.createTextNode(' chọn  '), mk('kbd', '', 'Enter'), document.createTextNode(' vào'));
-        foot.append(keys);
+        if (!TOUCH) foot.append(keys);
         if (c.endings && c.endings.length) foot.append(mk('span', '', `Kết thúc ${c.endings.length}/4 · Hạng cao nhất ${c.best}`));
         s.append(nav, foot);
         // Sổ điểm danh 2010: dòng cuối bị đóng dấu VẮNG
@@ -1586,7 +1661,7 @@
       g.textAlign = 'center';
       if (m.bubble) {
         const shown = m.text.slice(0, Math.ceil(age / 28));
-        g.font = 'bold 12px Segoe UI';
+        g.font = 'bold 12px "Segoe UI", sans-serif';
         const w = g.measureText(m.text).width + 18, x = Math.max(4, Math.min(956 - w, cx - w / 2)), y = top - 42;
         g.fillStyle = '#f6efe0'; g.beginPath(); g.roundRect(x, y, w, 24, 8); g.fill();
         g.beginPath(); g.moveTo(cx - 6, y + 23); g.lineTo(cx + 6, y + 23); g.lineTo(cx, y + 32); g.fill();
@@ -1595,7 +1670,7 @@
         const pop = Math.min(1, age / 130), y = top - 24 - 10 * pop;
         g.fillStyle = '#fffdf4'; g.beginPath(); g.roundRect(cx - 15, y - 17, 30, 28, 9); g.fill();
         g.strokeStyle = '#1a0a0a'; g.lineWidth = 2; g.stroke();
-        g.fillStyle = m.text === '!' ? '#d0141c' : '#1a0a0a'; g.font = `900 ${Math.round(14 + 8 * pop)}px Segoe UI`;
+        g.fillStyle = m.text === '!' ? '#d0141c' : '#1a0a0a'; g.font = `900 ${Math.round(14 + 8 * pop)}px "Segoe UI", sans-serif`;
         g.fillText(m.text, cx, y + 5);
       }
     }
@@ -1976,7 +2051,7 @@
     for (const e of ents) if (e.hide) { x.fillStyle = '#3ce07a'; x.fillRect(e.x * scale, e.y * scale, scale, scale); }
     for (const e of ents) if (e.lock) { x.fillStyle = '#ff3030'; x.fillRect(e.x * scale - 1, e.y * scale - 1, scale + 2, scale + 2); }
     if (campusMode) {
-      x.font = `bold ${Math.max(8, Math.round(scale * 2.7))}px Segoe UI`; x.textAlign = 'center';
+      x.font = `bold ${Math.max(8, Math.round(scale * 2.7))}px "Segoe UI", sans-serif`; x.textAlign = 'center';
       for (const z of Object.values(Campus.ZONES)) {
         x.fillStyle = '#000000a0';
         x.fillText(z.short, (z.ox + 10) * scale + 1, (z.oy + 7) * scale + 1);
@@ -2017,7 +2092,8 @@
       g.fillStyle = '#ffd24a'; g.fillRect(x + Math.cos(ang) * d - size / 2, y + Math.sin(ang) * d - size / 2, size, size);
     }
     g.fillStyle = '#ff3a3a'; g.fillRect(x - 4, y - 4, 8, 8);
-    // Nhãn phím
+    // Nhãn phím (màn cảm ứng thì không có)
+    if (TOUCH) { g.restore(); return; }
     g.fillStyle = '#171019'; g.strokeStyle = '#8a7a6a'; g.lineWidth = 1.5;
     g.beginPath(); g.roundRect(x + r - 16, y + r - 15, 24, 22, 5); g.fill(); g.stroke();
     g.font = 'bold 13px Consolas, monospace'; g.textAlign = 'center'; g.fillStyle = '#ffe3a0'; g.fillText('M', x + r - 4, y + r + 1);
@@ -2183,10 +2259,10 @@
   function drawBreath() {
     const x = 280, y = 440, w = 400;
     g.fillStyle = '#000000b0'; g.fillRect(0, 0, 960, 624);
-    g.textAlign = 'center'; g.font = 'bold 20px Segoe UI'; g.fillStyle = '#ffe3a0';
+    g.textAlign = 'center'; g.font = 'bold 20px "Segoe UI", sans-serif'; g.fillStyle = '#ffe3a0';
     g.fillText('Nó đang đứng ngay ngoài chỗ trốn. NÍN THỞ!', 480, y - 46);
-    g.font = '14px Segoe UI'; g.fillStyle = '#d8cfc2';
-    g.fillText(`Bấm E / Space khi vạch trắng nằm trong vùng xanh  ·  ${holding.hits}/${holding.need}  ·  lỡ ${holding.miss}/2`, 480, y - 20);
+    g.font = '14px "Segoe UI", sans-serif'; g.fillStyle = '#d8cfc2';
+    g.fillText(tx(`Bấm E / Space khi vạch trắng nằm trong vùng xanh  ·  ${holding.hits}/${holding.need}  ·  lỡ ${holding.miss}/2`), 480, y - 20);
     g.fillStyle = '#2a1e28'; g.fillRect(x, y, w, 26);
     const half = BREATH_HALF();
     g.fillStyle = holding.flash > 0 ? '#6ada7a' : holding.flash < 0 ? '#c0282d' : '#2f7a4a';
@@ -2359,7 +2435,7 @@
   }
 
   // ---------- Kẻ Điểm Danh đi tuần ----------
-  function toast(text, ms = 2600) { toastText = text; toastUntil = performance.now() + ms; }
+  function toast(text, ms = 2600) { toastText = tx(text); toastUntil = performance.now() + ms; }
   const floorTiles = zone => {
     const out = [];
     grid.forEach((row, y) => [...row].forEach((c, x) => { if ((!zone || Campus.zoneAt(x, y) === zone) && walkable(x, y)) out.push([x, y]); }));
@@ -2858,6 +2934,16 @@
     return null;
   }
 
+  // Chữ cho nút hành động: việc sẽ làm nếu bấm lúc này ('' = không có gì)
+  function actionLabel() {
+    if (inkNear()) return 'Soi đèn tím';
+    const e = nearby();
+    const usable = e && (e.captive || e.shortcut || e.bar || e.pickup || e.save || e.lock || e.side || e.line || e.exit || e.secret || e.reset || (e.hide && danger()) || targets.includes(e.id));
+    if (!usable) return (smartAction() || [''])[0];
+    return e.hide ? 'Trốn' : e.captive ? 'Kéo lại!' : e.shortcut ? 'Rút then' : e.bar ? 'Dẹp đi' : e.pickup ? 'Nhặt' : e.save ? 'Máy tính' : e.lock ? 'Mở khóa' : e.reset ? 'Đặt lại thùng'
+      : e.exit ? 'Ra ngoài' : e.lever ? 'Gạt cầu dao' : e.hiding ? 'Thì thầm' : e.line && !e.kind ? 'Nói chuyện' : 'Xem';
+  }
+
   function interact() {
     if (busy()) return;
     if (hidden) { hidden = false; toast('Bạn rời chỗ trốn.'); return; }
@@ -2956,6 +3042,10 @@
   cv.addEventListener('pointerdown', ev => {
     if (holding) return breathPress();
     if (advance) return advance();
+    if (TOUCH && ev.clientX <= innerWidth / 2) return;   // nửa trái là cần gạt, chạm nhanh thì cần gạt gọi lại
+    tapAt(ev);
+  });
+  function tapAt(ev) {
     if (busy()) return;
     const r = cv.getBoundingClientRect();
     const sx = (ev.clientX - r.left) / r.width * 960, sy = (ev.clientY - r.top) / r.height * 624;
@@ -2967,7 +3057,161 @@
     const adjacent = Math.abs(dx) + Math.abs(dy) === 1;
     if (adjacent && ents.some(e => e.x === x && e.y === y && !e.flat)) { player.dir = dir; interact(); }
     else if (performance.now() - lastMove >= stepWait()) { lastMove = performance.now(); move(dir); }
-  });
+  }
+
+  // ---------- Điều khiển cảm ứng: cần gạt nổi bên trái, nút bên phải ----------
+  const REACH = 50;   // cần gạt đi xa nhất; đẩy quá 1,2 lần là chạy
+  let pads = null, stick = null, padSig = '';
+  function setupTouch() {
+    if (!TOUCH) return;
+    document.body.classList.add('touch');
+    const box = mk('div');
+    box.id = 'touch';
+    const button = (id, text, press) => {
+      const b = mk('button', 'tc', text);
+      b.id = id;
+      b.type = 'button';
+      b.addEventListener('pointerdown', ev => { ev.preventDefault(); ev.stopPropagation(); press(); });
+      box.append(b);
+      return b;
+    };
+    const free = fn => () => { if (!busy() && !menuMode) fn(); };
+    pads = {
+      act: button('tc-act', '', () => { if (holding) breathPress(); else if (advance) advance(); else if (!busy() && !menuMode) interact(); }),
+      use: button('tc-use', 'Dùng', free(useSlot)),
+      back: button('tc-back', 'Đi lùi', () => { cDown = !cDown; }),
+      give: button('tc-give', 'Đưa thuốc', free(giveMed)),
+      menu: button('tc-menu', '☰', free(pauseMenu)),
+      full: button('tc-full', '⛶', () => {}),
+    };
+    // Trình duyệt chỉ cho mở toàn màn hình từ sự kiện click. iPhone không cho: chỉ cách thêm vào màn hình chính.
+    pads.full.onclick = () => {
+      const entering = goFull();
+      if (entering) entering.catch(() => { if (IOS) installHelp(); });
+      else installHelp();
+    };
+    // Máy cho toàn màn hình: đang cầm dọc thì một cái chạm là vào và tự xoay ngang
+    if (document.documentElement.requestFullscreen && !IOS && !APP)
+      $('rotate').lastElementChild.textContent = 'Chạm vào đây để chơi toàn màn hình, hoặc xoay ngang điện thoại';
+    // iPhone không cho trang web tự vào toàn màn hình: chỉ cách cài ngay lần đầu vào
+    if (IOS && !APP && !document.documentElement.requestFullscreen) {
+      let seen = false;
+      try { seen = !!localStorage.getItem(INSTALL_SEEN); } catch (e) { /* bỏ qua */ }
+      if (!seen) installHelp();
+    }
+    pads.full.addEventListener('pointerdown', ev => ev.stopImmediatePropagation(), true);
+    // Chặn phóng to bằng hai ngón và kéo cả trang (Safari bỏ qua lời dặn trong thẻ viewport)
+    document.addEventListener('gesturestart', ev => ev.preventDefault());
+    document.addEventListener('touchmove', ev => {
+      if (!ev.target.closest?.('#panel, #screen, #dbg, #install, input')) ev.preventDefault();
+    }, { passive: false });
+    // Bàn phím điện thoại che nửa dưới: đang gõ thì đẩy khung game lên đầu
+    document.addEventListener('focusin', ev => { if (ev.target.matches?.('#panel input:not([type=range])')) document.body.classList.add('typing'); });
+    document.addEventListener('focusout', () => document.body.classList.remove('typing'));
+    pads.base = mk('div');
+    pads.base.id = 'tc-stick';
+    pads.base.append(pads.knob = mk('i'));
+    box.append(pads.base);
+    document.body.append(box);
+    // Chữ nhắc phím nằm trong bảng, màn hình, thanh trên: đổi ngay khi vừa hiện ra
+    const retext = node => {
+      if (node.nodeType === 3) { const t = tx(node.data); if (t !== node.data) node.data = t; }
+      else for (const child of node.childNodes) retext(child);
+    };
+    new MutationObserver(list => {
+      for (const m of list) if (m.type === 'characterData') retext(m.target); else m.addedNodes.forEach(retext);
+    }).observe($('wrap'), { childList: true, subtree: true, characterData: true });
+
+    addEventListener('pointerdown', ev => {
+      if (stick || menuMode || busy() || ev.clientX > innerWidth / 2 || ev.target.closest('button, input, #panel, #screen, #box, #dbg, #scare')) return;
+      stick = { id: ev.pointerId, x: ev.clientX, y: ev.clientY, at: performance.now(), moved: false, code: null, run: false, from: ev };
+      pads.base.style.left = `${ev.clientX}px`;
+      pads.base.style.top = `${ev.clientY}px`;
+      pads.base.style.display = 'block';
+      pads.knob.style.transform = '';
+    });
+    addEventListener('pointermove', ev => {
+      if (!stick || ev.pointerId !== stick.id) return;
+      const dx = ev.clientX - stick.x, dy = ev.clientY - stick.y, far = Math.hypot(dx, dy);
+      const k = far > REACH ? REACH / far : 1;
+      pads.knob.style.transform = `translate(${dx * k}px, ${dy * k}px)`;
+      const code = far < 14 ? null : Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'ArrowRight' : 'ArrowLeft') : (dy > 0 ? 'ArrowDown' : 'ArrowUp');
+      if (code) stick.moved = true;
+      stick.run = far > REACH * 1.2;
+      shiftDown = stick.run;
+      pads.base.classList.toggle('run', stick.run);
+      if (code === stick.code) return;
+      if (stick.code) held.delete(stick.code);
+      stick.code = code;
+      if (!code) return;
+      held.add(code);
+      const now = performance.now();
+      if (busy()) return;
+      if (now - lastMove >= stepWait()) stepByKey(code, now); else queued = code;
+    });
+    const lift = ev => {
+      if (!stick || ev.pointerId !== stick.id) return;
+      const { moved, at, from } = stick;
+      dropStick();
+      // Chạm nhanh không kéo vào khung game: xem, nói chuyện, đi một ô như trước
+      if (ev.type === 'pointerup' && !moved && performance.now() - at < 300 && from.target === cv) tapAt(from);
+    };
+    addEventListener('pointerup', lift);
+    addEventListener('pointercancel', lift);
+    addEventListener('blur', () => stick && dropStick());
+  }
+  const INSTALL_SEEN = 'songhan-ios-help';
+  function installHelp() {
+    if ($('install')) return;
+    const box = mk('div');
+    box.id = 'install';
+    const card = mk('div');
+    card.append(mk('b', '', 'Chơi toàn màn hình trên iPhone'));
+    for (const line of ['iPhone không cho trang web tự phóng to. Cài một lần, từ đó mở là toàn màn hình.', '1. Mở game bằng Safari (đang ở trong Zalo, Messenger thì bấm ⋯ rồi mở bằng trình duyệt).', '2. Bấm nút Chia sẻ (ô vuông có mũi tên lên).', '3. Chọn "Thêm vào MH chính", rồi "Thêm".', '4. Mở game từ biểu tượng Bảy Đêm và xoay ngang.',
+      'Lưu ý: bản lưu trong biểu tượng tách riêng với bản lưu trong Safari. Nên cài trước khi chơi.']) card.append(mk('p', '', line));
+    const close = mk('button', '', 'Đã hiểu');
+    close.type = 'button';
+    close.onclick = () => {
+      box.remove();
+      try { localStorage.setItem(INSTALL_SEEN, '1'); } catch (e) { /* bỏ qua */ }
+    };
+    card.append(close);
+    box.append(card);
+    document.body.append(box);
+  }
+  function dropStick() {
+    if (stick.code) held.delete(stick.code);
+    stick = null;
+    shiftDown = false;
+    pads.base.style.display = 'none';
+  }
+  // Mỗi khung hình: nút nào hiện, chữ gì. Chỉ đụng vào trang khi có thay đổi.
+  function updateTouch() {
+    if (!pads) return;
+    if (stick && menuMode) dropStick();
+    if (stick && stick.code && !busy()) { held.add(stick.code); shiftDown = stick.run; }   // sang cảnh mới vẫn đi tiếp
+    const shown = id => $(id).style.display !== 'none' && $(id).style.display !== '';
+    const play = !menuMode && !shown('screen') && !shown('scare') && !dbgOpen();
+    const free = play && !busy();
+    const mirror = free && [stalker, twin].some(w => w && w.type === 'mirror');
+    if (!mirror && cDown && play) cDown = false;
+    const label = holding ? 'Nín thở' : advance ? 'Tiếp' : !free ? '' : hidden ? 'Ra' : actionLabel();
+    const item = free ? slotList()[slot] || slotList()[0] : null;
+    const view = {
+      act: play && !shown('panel') && (!!advance || !!holding || (free && !cutscene)),
+      use: free && !hidden, back: mirror, menu: free,
+      give: free && hero === 'huy' && !!comp && !comp.shield && (items().med || 0) > 0,
+      full: !APP && !document.fullscreenElement && (IOS || !!document.documentElement.requestFullscreen) && (menuMode || free),
+    };
+    const sig = JSON.stringify([view, label, item && item.icon, cDown]);
+    if (sig === padSig) return;
+    padSig = sig;
+    for (const [key, on] of Object.entries(view)) pads[key].style.display = on ? 'flex' : 'none';
+    pads.act.textContent = label || '✋';
+    pads.act.classList.toggle('idle', !label);
+    pads.use.textContent = item ? `${item.icon} Dùng` : 'Dùng';
+    pads.back.classList.toggle('on', cDown);
+  }
 
   // Đang chạy không, và bước kế tiếp phải cách bước trước bao lâu (máu thấp thì chậm lại)
   const sprinting = () => shiftDown && !exhausted && held.size > 0;
@@ -3275,12 +3519,12 @@
     g.textAlign = 'left';
     g.fillStyle = '#120d17e8'; g.strokeStyle = '#6a4a2a'; g.lineWidth = 1.5;
     g.beginPath(); g.roundRect(8, y, 220, h, 8); g.fill(); g.stroke();
-    g.font = 'bold 13px Segoe UI'; g.fillStyle = '#ffe3a0'; g.fillText(`👤 Đang điều khiển: ${badge}`, 18, y + 19);
+    g.font = 'bold 13px "Segoe UI", sans-serif'; g.fillStyle = '#ffe3a0'; g.fillText(`👤 Đang điều khiển: ${badge}`, 18, y + 19);
     if (!sonar) return;
-    g.font = 'bold 11px Segoe UI'; g.fillStyle = '#d8cfc2'; g.fillText('Tiếng ồn', 18, y + 37);
+    g.font = 'bold 11px "Segoe UI", sans-serif'; g.fillStyle = '#d8cfc2'; g.fillText('Tiếng ồn', 18, y + 37);
     g.fillStyle = '#2a1e28'; g.beginPath(); g.roundRect(74, y + 28, 140, 10, 5); g.fill();
     if (loud > 3) { g.fillStyle = loud > 55 ? '#ff6a5a' : '#7fc08a'; g.beginPath(); g.roundRect(74, y + 28, 140 * loud / 100, 10, 5); g.fill(); }
-    g.fillStyle = '#9ab4e0'; g.fillText('F  Gõ để nhìn xa · Shift chạy là rất ồn', 18, y + 54);
+    g.fillStyle = '#9ab4e0'; g.fillText(tx('F  Gõ để nhìn xa · Shift chạy là rất ồn'), 18, y + 54);
   }
 
   // Khói đen quanh chân phản diện
@@ -3349,7 +3593,8 @@
     const ox = snap(camX), oy = snap(camY);
     if (shot) shot.at = [Math.max(0, Math.min(100, (fx * T + T / 2 - ox) / 9.6)), Math.max(0, Math.min(100, (fy * T + T / 2 - oy) / 6.24))];
     const bx0 = Math.floor(ox / 3), by0 = Math.floor(oy / 3);   // nền cắt theo điểm ảnh gốc rồi xê nốt 1, 2 điểm lẻ
-    g.drawImage(bg, bx0, by0, 321, 209, bx0 * 3 - ox, by0 * 3 - oy, 963, 627);
+    const sw = Math.min(321, bg.width - bx0), sh = Math.min(209, bg.height - by0);   // không cắt lấn ra ngoài ảnh (Safari cũ)
+    g.drawImage(bg, bx0, by0, sw, sh, bx0 * 3 - ox, by0 * 3 - oy, sw * 3, sh * 3);
     g.save();
     g.translate(-ox, -oy);
 
@@ -3528,17 +3773,17 @@
       g.beginPath(); g.arc(sx, sy, 16 + 4 * Math.sin(now / 120), 0, 7); g.stroke();
     }
     if (captive) {
-      g.textAlign = 'center'; g.font = 'bold 20px Segoe UI'; g.fillStyle = '#000000b8'; g.fillRect(330, 66, 300, 30);
+      g.textAlign = 'center'; g.font = 'bold 20px "Segoe UI", sans-serif'; g.fillStyle = '#000000b8'; g.fillRect(330, 66, 300, 30);
       g.fillStyle = '#ff7060'; g.fillText(`CỨU ${captive.name.toUpperCase()}!  ${Math.ceil(captive.left / 1000)}s`, 480, 87);
     }
     if (deadline) {
-      g.textAlign = 'center'; g.font = 'bold 18px Segoe UI'; g.fillStyle = '#000000b8'; g.fillRect(360, captive ? 100 : 66, 240, 28);
+      g.textAlign = 'center'; g.font = 'bold 18px "Segoe UI", sans-serif'; g.fillStyle = '#000000b8'; g.fillRect(360, captive ? 100 : 66, 240, 28);
       g.fillStyle = '#ffd24a'; g.fillText(`${deadline.label}  ${Math.ceil(deadline.box.left)}s`, 480, captive ? 120 : 86);
     }
     if (comp && SKILLS[comp.look] && !menuMode) {
       const wait = Math.ceil((skillAt - now) / 1000);
-      const label = `👥 ${comp.name}${comp.shield ? ' 💊' : ''}  ·  T ${SKILLS[comp.look][0]}${wait > 0 ? ` (${wait}s)` : ''}  ·  G đưa thuốc`;
-      g.font = 'bold 13px Segoe UI'; g.textAlign = 'left';
+      const label = `👥 ${comp.name}${comp.shield ? ' 💊' : ''}  ·  ${TOUCH ? '' : 'T '}${SKILLS[comp.look][0]}${wait > 0 ? ` (${wait}s)` : ''}${TOUCH ? '' : '  ·  G đưa thuốc'}`;
+      g.font = 'bold 13px "Segoe UI", sans-serif'; g.textAlign = 'left';
       const w = g.measureText(label).width + 20;
       g.fillStyle = '#120d17e0'; g.beginPath(); g.roundRect(8, 590, w, 26, 13); g.fill();
       g.fillStyle = '#ffe3a0'; g.fillText(label, 18, 608);
@@ -3547,11 +3792,11 @@
     drawEmotes(now, ox, oy);
     if (holding) drawBreath();
     if (hidden && !holding && !cutscene) {
-      g.textAlign = 'center'; g.font = 'bold 20px Segoe UI'; g.fillStyle = '#9ad0ff';
+      g.textAlign = 'center'; g.font = 'bold 20px "Segoe UI", sans-serif'; g.fillStyle = '#9ad0ff';
       g.fillText('ĐANG TRỐN', 480, 150);
     }
     if (now < toastUntil) {
-      g.textAlign = 'center'; g.font = 'bold 16px Segoe UI';
+      g.textAlign = 'center'; g.font = 'bold 16px "Segoe UI", sans-serif';
       const w = g.measureText(toastText).width + 30;
       g.fillStyle = '#120d17ee'; g.strokeStyle = '#6a4a2a'; g.lineWidth = 1.5;
       const ty = advance ? 420 : 520;   // đang có hộp thoại thì đưa thông báo lên trên
@@ -3573,19 +3818,13 @@
       g.beginPath(); g.moveTo(18, 0); g.lineTo(-8, -11); g.lineTo(-8, 11); g.closePath(); g.stroke(); g.fill();
       g.restore();
     }
-    // Gợi ý phím E khi đứng cạnh thứ tương tác được
-    if (!menuMode && !busy() && !hidden) {
-      const e = nearby();
-      const usable = e && (e.captive || e.shortcut || e.bar || e.pickup || e.save || e.lock || e.side || e.line || e.exit || e.secret || e.reset || (e.hide && danger()) || targets.includes(e.id));
-      let label = '';
-      if (inkNear()) label = 'Soi đèn tím';
-      else if (usable) label = e.hide ? 'Trốn' : e.captive ? 'Kéo lại!' : e.shortcut ? 'Rút then' : e.bar ? 'Dẹp đi' : e.pickup ? 'Nhặt' : e.save ? 'Máy tính' : e.lock ? 'Mở khóa' : e.reset ? 'Đặt lại thùng'
-        : e.exit ? 'Ra ngoài' : e.lever ? 'Gạt cầu dao' : e.hiding ? 'Thì thầm' : e.line && !e.kind ? 'Nói chuyện' : 'Xem';
-      else label = (smartAction() || [''])[0];
+    // Gợi ý phím E khi đứng cạnh thứ tương tác được (màn cảm ứng thì chữ nằm trên nút to)
+    if (!menuMode && !busy() && !hidden && !TOUCH) {
+      let label = actionLabel();
       if (label) {
         label = 'E  ' + label;
         const cx = psx, cy = psy + T / 2 + 4;
-        g.font = 'bold 13px Segoe UI'; g.textAlign = 'center';
+        g.font = 'bold 13px "Segoe UI", sans-serif'; g.textAlign = 'center';
         const w = g.measureText(label).width + 18;
         g.fillStyle = '#120d17e8'; g.strokeStyle = '#ffb347'; g.lineWidth = 1.5;
         g.beginPath(); g.roundRect(cx - w / 2, cy, w, 20, 10); g.fill(); g.stroke();
@@ -3595,7 +3834,7 @@
     // Tên và dấu "!" vẽ sau bóng tối để luôn đọc được
     g.save();
     g.translate(-ox, -oy);
-    g.textAlign = 'center'; g.font = 'bold 13px Segoe UI';
+    g.textAlign = 'center'; g.font = 'bold 13px "Segoe UI", sans-serif';
     for (const e of cutscene ? [] : ents) {
       const at = anim.get(e) || e, cx = at.x * T + T / 2, top = at.y * T;
       if (e.name && dist(e) <= (e.hiding ? 2 : 3) && !unseen(e) && (!night || e.hiding || canSee(player, e))) {
@@ -3704,7 +3943,7 @@
     g.textAlign = 'left';
     const row = (i, icon, v, from, to, text) => {
       const ry = y + 8 + i * 18;
-      g.font = '13px Segoe UI'; g.fillStyle = '#fff'; g.fillText(icon, 15, ry + 11);
+      g.font = '13px "Segoe UI", sans-serif'; g.fillStyle = '#fff'; g.fillText(icon, 15, ry + 11);
       g.fillStyle = '#2a1e28'; g.beginPath(); g.roundRect(36, ry + 1, 126, 11, 6); g.fill();
       const w = 126 * Math.max(0, Math.min(100, v)) / 100;
       if (w > 2) {
@@ -3712,12 +3951,12 @@
         grad.addColorStop(0, from); grad.addColorStop(1, to);
         g.fillStyle = grad; g.beginPath(); g.roundRect(36, ry + 1, w, 11, 6); g.fill();
       }
-      g.font = 'bold 10px Segoe UI'; g.fillStyle = '#d8cfc2'; g.fillText(text, 168, ry + 10);
+      g.font = 'bold 10px "Segoe UI", sans-serif'; g.fillStyle = '#d8cfc2'; g.fillText(text, 168, ry + 10);
     };
     const hp = state.hp ?? 100, bat = state.battery ?? 0;
     row(0, '❤', hp, '#8a1018', '#ff5a5a', String(hp));
-    row(1, '⚡', stamina, exhausted ? '#4a4a4a' : '#1f6a34', exhausted ? '#9a9a9a' : '#6ada7a', exhausted ? 'Mệt' : 'Shift');
-    row(2, '🔦', bat, '#8a6a10', '#ffe070', 'F');
+    row(1, '⚡', stamina, exhausted ? '#4a4a4a' : '#1f6a34', exhausted ? '#9a9a9a' : '#6ada7a', exhausted ? 'Mệt' : TOUCH ? 'Chạy' : 'Shift');
+    row(2, '🔦', bat, '#8a6a10', '#ffe070', TOUCH ? '' : 'F');
   }
 
   function loop(now) {
@@ -3793,6 +4032,7 @@
     tickTension(now, dt);
     applyCamera(now);
     updateHotbar();
+    updateTouch();
     draw(now);
     requestAnimationFrame(loop);
   }
@@ -4044,6 +4284,8 @@
 
   async function main() {
     setupDebug();
+    setupTouch();
+    if (TOUCH) dispatchEvent(new Event('resize'));   // chừa chỗ hai bên cho nút
     let jumping = takeJump();
     if (dbgButton) dbgButton.classList.toggle('on', Object.values(cheat).some(Boolean));
     requestAnimationFrame(loop);
