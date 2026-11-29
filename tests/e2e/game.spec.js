@@ -231,6 +231,10 @@ test('trời tối: phản diện ra, khung hình ổn', async ({ page }) => {
   await page.waitForTimeout(3000);
   const later = await page.evaluate(() => window.__dev.foe());
   expect(later).not.toEqual(start);   // nó có đi
+  // Bị đánh trúng: mức Vừa mất 34 máu, kèm cảnh hù
+  await page.evaluate(() => window.__dev.hit());
+  expect(await page.evaluate(() => window.__dev.hp())).toBe(66);
+  await expect(page.locator('#scare')).toBeHidden({ timeout: 5000 });
   const gaps = (await measureFrames(page, 2000)).sort((a, b) => a - b);
   const avg = gaps.reduce((s, g) => s + g, 0) / gaps.length;
   console.log(`trời tối: trung bình ${avg.toFixed(1)} ms/khung`);

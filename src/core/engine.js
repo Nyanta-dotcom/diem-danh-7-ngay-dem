@@ -7,6 +7,7 @@ import balance from '../data/balance.json' with { type: 'json' };
 import { rankScore, rankOf } from '../logic/rank.js';
 import { readStick } from '../logic/stick.js';
 import * as Vision from '../logic/vision.js';
+import * as Foes from '../logic/foes.js';
 import { load, save, loadClear, loadNights, keepNight as keepNightState, recordClear } from './save.js';
 import { settings, storeSettings } from './settings.js';
 import { SOUNDS, EVENTS, tone, noise, voice, breath, setMood, applySettings, setThreatDistance, soundReady, wantedMood } from '../audio/audio.js';
@@ -16,6 +17,7 @@ import { createScenes } from '../ui/scenes.js';
 import { createBreath } from '../systems/breath.js';
 import { createTouch } from '../ui/touch.js';
 import { createVision } from '../systems/vision.js';
+import { createFoes } from '../systems/foes.js';
 
 (() => {
   const T = 48;
@@ -126,6 +128,55 @@ import { createVision } from '../systems/vision.js';
     get state() { return state; },
     get waves() { return waves; },
     set waves(v) { waves = v; },
+    get P() { return P; },
+    get calmThreats() { return calmThreats; },
+    get campusMode() { return campusMode; },
+    get caughtBy() { return caughtBy; },
+    set caughtBy(v) { caughtBy = v; },
+    get cfg() { return cfg; },
+    get cheat() { return cheat; },
+    get curZone() { return curZone; },
+    get ents() { return ents; },
+    set ents(v) { ents = v; },
+    get evolve() { return evolve; },
+    get hard() { return hard; },
+    get huntDelay() { return huntDelay; },
+    get huntType() { return huntType; },
+    set huntType(v) { huntType = v; },
+    get huntZones() { return huntZones; },
+    get ignoreBars() { return ignoreBars; },
+    set ignoreBars(v) { ignoreBars = v; },
+    get jumpscare() { return jumpscare; },
+    get lastRun() { return lastRun; },
+    get lastStep() { return lastStep; },
+    get loseCompanion() { return loseCompanion; },
+    get lungeReady() { return lungeReady; },
+    set lungeReady(v) { lungeReady = v; },
+    get lure() { return lure; },
+    get lured() { return lured; },
+    get objective() { return objective; },
+    get pathLength() { return pathLength; },
+    get pathStep() { return pathStep; },
+    get redFlash() { return redFlash; },
+    set redFlash(v) { redFlash = v; },
+    get refreshHud() { return refreshHud; },
+    get safeAt() { return safeAt; },
+    get safeHere() { return safeHere; },
+    get snuffReady() { return snuffReady; },
+    set snuffReady(v) { snuffReady = v; },
+    set snuffUntil(v) { snuffUntil = v; },
+    get spawnAt() { return spawnAt; },
+    set spawnAt(v) { spawnAt = v; },
+    set stalker(v) { stalker = v; },
+    get takeAny() { return takeAny; },
+    get targets() { return targets; },
+    set targets(v) { targets = v; },
+    set twin(v) { twin = v; },
+    get twinAt() { return twinAt; },
+    set twinAt(v) { twinAt = v; },
+    get waiting() { return waiting; },
+    set waiting(v) { waiting = v; },
+    get walkable() { return walkable; },
   };
   const $ = id => document.getElementById(id);
   // iOS 15 trở về trước chưa có roundRect: tự vẽ, không thì cả khung hình bị lỗi
@@ -214,6 +265,7 @@ import { createVision } from '../systems/vision.js';
   // Vòng lặp: đồng hồ 21:30 -> 23:17, tiếng máy đo nhịp tim; bác Vinh đi tuần ở tầng hầm
   let clock = null, beepTimer = null, guard = null, lastFrame = 0, deathText = '';
   let lastStep = 0, cDown = false, huntType = 'ke';
+  let hidSpot = null;   // đang núp trong chỗ trốn nào (null = nép tạm cạnh đồ đạc)
   let deathKind = '', caughtBy = 'ke';   // cảnh chết sẽ chiếu: theo bẫy, hoặc theo kẻ vừa bắt
   // Khu nhiều phòng nối bằng cửa; bạn đồng hành đi theo
   let world = null, roomName = null, objBase = '', followAt = null, comp = null;
@@ -1655,237 +1707,7 @@ import { createVision } from '../systems/vision.js';
 
   // ---------- Kẻ Điểm Danh đi tuần ----------
   function toast(text, ms = 2600) { toastText = tx(text); toastUntil = performance.now() + ms; }
-  const floorTiles = zone => {
-    const out = [];
-    grid.forEach((row, y) => [...row].forEach((c, x) => { if ((!zone || Campus.zoneAt(x, y) === zone) && walkable(x, y)) out.push([x, y]); }));
-    return out;
-  };
-  // Ô xa người chơi nhưng vẫn trong cùng khu. Người chơi đang ở phòng an toàn thì đưa nó ra khu khác.
-  const farTile = () => {
-    const t = floorTiles(campusMode && !safeHere() ? curZone : null).filter(([x, y]) => Math.abs(x - player.x) + Math.abs(y - player.y) >= 8 && !safeAt(x, y));
-    return t.length ? t[rand() * t.length | 0] : null;
-  };
-  // Người chơi có đang ở khu có quái không
-  // Đã thức thì nó đi khắp trường, không chỉ quanh quẩn ở một khu
-  const huntHere = () => huntZones.find(h => !h.zone || h.zone === curZone) || (campusMode ? huntZones[0] : undefined);
-  // Chỗ nó hiện ra: đâu đó trong trường, không quá gần mà cũng không quá xa, và đi tới được chỗ người chơi
-  const spawnTile = () => {
-    if (!campusMode) return farTile();
-    const t = floorTiles(null).filter(([x, y]) => { const d = Math.abs(x - player.x) + Math.abs(y - player.y); return d >= 10 && d <= 24 && !safeAt(x, y); });
-    for (let i = 0; i < 8 && t.length; i++) {
-      const [x, y] = takeAny(t);
-      if (pathStep({ x, y }, player)) return [x, y];
-    }
-    return farTile();
-  };
-  // Đi tuần: hơn nửa số lần mò về khu người chơi đang đứng, còn lại sang một khu bất kỳ
-  const roamGoal = () => {
-    let zone = null;
-    if (campusMode) {
-      const all = Object.keys(Campus.ZONES);
-      zone = rand() < .55 ? curZone : all[rand() * all.length | 0];
-      if (zone === 'room' && !huntZones.some(h => h.zone === 'room')) zone = 'nhaxe';
-    }
-    const t = floorTiles(zone);
-    return t[rand() * t.length | 0];
-  };
-  let hidSpot = null;   // đang núp trong chỗ trốn nào (null = nép tạm cạnh đồ đạc)
-  const canHide = () => [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => 'LDBMGPSHC'.includes((grid[player.y + dy] || '')[player.x + dx] || '#'));
-
-  function setHunting(on) {
-    if (!stalker || stalker.hunting === on) return;
-    stalker.hunting = on;
-    setMood(on ? 'chase' : 'night');
-    if (on && stalker.type === 'blind') toast('NÓ NGHE THẤY BẠN! Đứng im, đi chậm, hoặc trốn (E cạnh kệ sách).');
-    else if (on && stalker.type === 'mirror') toast('Bóng trong gương đang tiến lại! Quay mặt nhìn thẳng vào nó.');
-    else if (on) toast('NÓ THẤY BẠN! Giữ Shift để chạy, hoặc bấm E cạnh tủ/bàn để trốn!');
-  }
-
-  function stalkerStep(now) {
-    if (monster) return;   // đang có màn rượt đuổi theo kịch bản
-    const here = huntHere();
-    // Đã ra khỏi khu có quái và nó không còn đuổi thì nó biến mất
-    if (stalker && !here && !stalker.hunting) { stalker = null; spawnAt = 0; return; }
-    if (!stalker) {
-      twin = null; twinAt = 0;
-      if (!here) { spawnAt = 0; return; }
-      if (!spawnAt) { spawnAt = now + huntDelay(); huntType = here.type; return; }
-      if (now > spawnAt) {
-        spawnAt = 0;
-        const t = spawnTile();
-        if (t) {
-          stalker = { x: t[0], y: t[1], next: now + (hard() ? 500 : 900), hunting: false, stunned: 0, goal: null, type: huntType, look: huntType };
-          SOUNDS.knock(3);
-          if (nightNo() >= 3) setTimeout(() => toast('Nó nhanh hơn đêm trước... và đã biết lục chỗ trốn.', 3200), 4700);
-          toast({ ke: 'Cộc... cộc... cộc... Có thứ gì đang đi quanh trường.',
-            blind: 'Tiếng gõ... Thứ không có mắt đang đi khắp trường, lần theo tiếng bước chân. Đừng chạy!',
-            mirror: 'Mặt gương nứt ra... Bóng trong gương đã bước ra ngoài. Giữ C để đi lùi mà vẫn nhìn nó.' }[huntType], 4500);
-        }
-      }
-      return;
-    }
-    if (stalker.lunge) { lungeStep(now); return; }
-    if (now < stalker.next) return;
-    if (now < stalker.stunned) { stalker.next = now + 200; return; }
-    const d = dist(stalker), running = now - lastRun < 500, type = stalker.type;
-    // Kẻ Điểm Danh: nhìn thấy trong 5 ô, nghe tiếng chạy trong 9 ô
-    // Tiếng gõ (mù): chỉ nghe tiếng chạy trong 10 ô, tiếng bước đi trong 3 ô
-    // Bóng trong gương: luôn đuổi, nhưng đứng im khi bạn nhìn thẳng vào nó
-    let aware;
-    // Từ mức Vừa, Tiếng gõ nghe được cả hơi thở khi ở sát
-    if (type === 'blind') aware = !hidden && ((running && d <= 10) || (now - lastStep < 350 && d <= 3) || d <= (tier() === 'easy' ? 1 : 2));
-    else if (type === 'mirror') aware = !hidden && d <= 12;
-    else aware = !hidden && (d <= cfg().sight || (running && d <= cfg().sight + 4));
-    const distracted = type !== 'mirror' && d > 1 && lured(stalker, now, 14);
-    if (distracted) { aware = false; stalker.memory = 0; }
-    // Đã thấy bạn thì còn đuổi thêm một lúc, kể cả sang khu khác
-    if (aware && type !== 'mirror') stalker.memory = now + (type === 'blind' ? cfg().memory / 2 : cfg().memory);
-    if (safeHere()) { aware = false; stalker.memory = 0; }
-    const chasing = aware || (!hidden && !distracted && now < (stalker.memory || 0));
-    setHunting(chasing);
-    // Chiêu tắt đèn pin
-    if (chasing && d <= 5 && now > snuffReady && rand() < .3) {
-      snuffUntil = now + cfg().snuff;
-      snuffReady = now + cfg().snuffEvery;
-      SOUNDS.bad();
-      toast('Đèn pin phụt tắt!', 2200);
-    }
-    if (chasing && type === 'ke' && startLunge(now, d)) return;
-    if (distracted) {
-      stalker.next = now + 380;
-      const to = pathStep(stalker, lure, true);
-      if (to && !(to[0] === player.x && to[1] === player.y)) [stalker.x, stalker.y] = to;
-      return;
-    }
-    if (type === 'mirror' && aware) {
-      const [fx, fy] = player.dir;
-      // Chỉ đứng im khi ở đủ gần để bạn thật sự nhìn thấy nó
-      if (d <= 8 && fx * (stalker.x - player.x) + fy * (stalker.y - player.y) > 0) { stalker.next = now + 120; stalker.frozen = true; return; }
-    }
-    stalker.frozen = false;
-    stalker.next = now + (stalker.hunting ? cfg()[type] : cfg().patrol * evolve());
-    let step;
-    if (stalker.hunting) {
-      step = pathStep(stalker, player, true);
-      const around = step ? pathLength : Infinity;
-      if (ents.some(e => e.bar)) {   // thùng chắn: đi vòng quá xa (hoặc hết đường) thì đập
-        ignoreBars = true;
-        const through = pathStep(stalker, player, true);
-        ignoreBars = false;
-        if (through && around - pathLength > 6) {
-          step = through;
-          const bar = ents.find(e => e.bar && e.x === step[0] && e.y === step[1]);
-          if (bar) {
-            stalker.next = now + 800;
-            SOUNDS.knock(1);
-            if (++bar.hits >= 3) { ents = ents.filter(e => e !== bar); toast('RẦM! Nó đã phá thùng chắn.', 2200); }
-            return;
-          }
-        }
-      }
-    }
-    else {
-      if (!stalker.goal || (stalker.goal[0] === stalker.x && stalker.goal[1] === stalker.y) || rand() < .008) stalker.goal = roamGoal();
-      step = pathStep(stalker, { x: stalker.goal[0], y: stalker.goal[1] }, true);
-      if (step && step[0] === player.x && step[1] === player.y) step = null;   // đi tuần không đụng chỗ trốn
-    }
-    if (!step || safeAt(...step) || ents.some(e => e.bar && e.x === step[0] && e.y === step[1])) { stalker.goal = null; return; }
-    [stalker.x, stalker.y] = step;
-    SOUNDS.step();
-    if (stalker.x === player.x && stalker.y === player.y) hurt();
-    else if (comp && !hidden && stalker.x === comp.x && stalker.y === comp.y) loseCompanion();
-    if (comp && !stalker.hunting && d <= 6 && now - comp.lastWarn > 9000) {
-      comp.lastWarn = now;
-      toast(`${comp.name}: Suỵt... có thứ gì đang tới gần.`, 2500);
-    }
-  }
-
-  // Chiêu lao tới (từ mức Vừa): co người báo trước rồi phóng thẳng. Bước sang ngang là né được.
-  function startLunge(now, d) {
-    const s = stalker, dx = player.x - s.x, dy = player.y - s.y;
-    if (!cfg().lunge || now < lungeReady || (dx && dy) || d < 3 || d > 5) return false;
-    const dir = [Math.sign(dx), Math.sign(dy)];
-    for (let k = 1; k < d; k++) if (!walkable(s.x + dir[0] * k, s.y + dir[1] * k)) return false;
-    s.lunge = { dir, left: d + 1, dashing: false };
-    s.next = now + 750;
-    lungeReady = now + cfg().lunge;
-    if (soundReady()) voice({ type: 'sawtooth', from: 180, to: 900, vol: .12, attack: .5, dur: .85, filter: 900, q: 2 });
-    toast('Nó co người lại... BƯỚC SANG BÊN!', 1500);
-    return true;
-  }
-  function lungeStep(now) {
-    const s = stalker, l = s.lunge;
-    if (hidden || now < s.stunned) { s.lunge = null; return; }
-    if (now < s.next) return;
-    const x = s.x + l.dir[0], y = s.y + l.dir[1];
-    if (l.left > 0 && walkable(x, y) && !safeAt(x, y)) {
-      l.left--; l.dashing = true;
-      s.x = x; s.y = y; s.next = now + 75;
-      if (x === player.x && y === player.y) { s.lunge = null; hurt(); }
-      else if (comp && !hidden && x === comp.x && y === comp.y) loseCompanion();
-      return;
-    }
-    s.lunge = null;
-    s.next = now + 850;   // lỡ đà, đứng khựng một lúc
-  }
-
-  // Mức Ác mộng, từ đêm 4: thêm một bóng thứ hai, chậm hơn một chút
-  function twinStep(now) {
-    if (!stalker || tier() !== 'nightmare' || nightNo() < 4) { twin = null; return; }
-    if (!twin) {
-      if (!twinAt) twinAt = now + 9000;
-      else if (now > twinAt) {
-        const t = spawnTile();
-        if (t) { twin = { x: t[0], y: t[1], next: now + 900, stunned: 0, goal: null, type: stalker.type, look: stalker.type }; twinAt = 0; SOUNDS.knock(2); toast('...Có tới HAI đứa.', 3000); }
-      }
-      return;
-    }
-    if (now < twin.next || now < twin.stunned) return;
-    const chasing = !hidden && !safeHere() && dist(twin) <= cfg().sight;
-    twin.hunting = chasing;
-    twin.next = now + (chasing ? cfg()[twin.type] + 6 : cfg().patrol * 1.2);
-    if (chasing && twin.type === 'mirror' && dist(twin) <= 8 && player.dir[0] * (twin.x - player.x) + player.dir[1] * (twin.y - player.y) > 0) return;
-    let step;
-    if (chasing) step = pathStep(twin, player, true);
-    else {
-      if (!twin.goal || (twin.goal[0] === twin.x && twin.goal[1] === twin.y)) twin.goal = roamGoal();
-      step = pathStep(twin, { x: twin.goal[0], y: twin.goal[1] }, true);
-      if (step && step[0] === player.x && step[1] === player.y) step = null;
-    }
-    if (!step || safeAt(...step) || ents.some(e => e.bar && e.x === step[0] && e.y === step[1]) || (step[0] === stalker.x && step[1] === stalker.y)) { twin.goal = null; return; }
-    [twin.x, twin.y] = step;
-    if (twin.x === player.x && twin.y === player.y) hurt(twin);
-    else if (comp && !hidden && twin.x === comp.x && twin.y === comp.y) loseCompanion();
-  }
-
-  function hurt(by) {
-    if (cheat.god) return;
-    const now = performance.now(), who = by || stalker;
-    if (now < hurtUntil || !who) return;
-    hurtUntil = now + P.hurtCooldownMs;
-    if (stalker) { stalker.memory = 0; stalker.lunge = null; }
-    state.hp = Math.max(0, (state.hp ?? 100) - cfg().dmg);
-    if (state.hp <= 0 && !(waiting && waiting.reject)) state.hp = 1;
-    redFlash = 1;
-    SOUNDS.scare();
-    refreshHud();
-    // Nó lùi vào bóng tối rồi quay lại sau
-    const t = farTile();
-    if (t) [who.x, who.y] = t;
-    who.stunned = now + 3000;
-    setHunting(false);
-    if (state.hp > 0) {
-      held.clear();
-      jumpscare(900).then(() => toast(`Một luồng lạnh buốt... thoáng thấy một căn kho tối. Máu còn ${state.hp} (Q: dùng thuốc).`, 3200));
-      return;
-    }
-    caughtBy = who.type || 'ke';
-    stalker = null; spawnAt = 0; calmThreats();
-    const { reject } = waiting;
-    waiting = null; targets = []; objective('');
-    reject(new Error('GAMEOVER'));
-  }
-
+  const { canHide, farTile, huntHere, hurt, setHunting, stalkerStep, twinStep } = createFoes(api);
   function flashlight() {
     // Đèn soi mực: không tốn pin, chỉ dùng ở mảng tường đang cần soi
     const ink = ents.find(e => e.uv && dist(e) <= 3);
@@ -1981,15 +1803,7 @@ import { createVision } from '../systems/vision.js';
 
   function guardSees() {
     if (cheat.god || hidden || performance.now() < (guard.blind || 0)) return false;
-    if (dist(guard) <= 1) return true;
-    const [dx, dy] = guard.dir;
-    let x = guard.x, y = guard.y;
-    for (let k = 1; k <= cfg().eye; k++) {
-      x += dx; y += dy;
-      if (!grid[y] || '#LBDG'.includes(grid[y][x])) return false;
-      if (x === player.x && y === player.y) return true;
-    }
-    return false;
+    return Foes.guardSees(grid, guard, player, cfg().eye);
   }
   function guardStep(now) {
     if (!guard || monster) return;
@@ -3018,7 +2832,7 @@ import { createVision } from '../systems/vision.js';
     return location.protocol === 'file:' || ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
   })();
   // Chỉ khi bật debug (máy mình, ?debug): cho bộ thử trình duyệt gọi thẳng vài cảnh khó kích hoạt bằng tay
-  if (DEBUG) window.__dev = { DEATHS, deathScene, jumpscare, startBreath, busy: () => !!holding, pos: () => [player.x, player.y], dark: () => setSky(true), foe: () => (stalker ? [stalker.x, stalker.y, stalker.type] : null) };
+  if (DEBUG) window.__dev = { DEATHS, deathScene, jumpscare, startBreath, busy: () => !!holding, pos: () => [player.x, player.y], dark: () => setSky(true), hit: () => hurt(), hp: () => state.hp, foe: () => (stalker ? [stalker.x, stalker.y, stalker.type] : null) };
   const JUMP = 'songhan-jump';
   const cheat = { god: false, freeze: false, fast: false, bright: false };
   let marked = null, warpAt = 0, dbgBox = null, dbgButton = null;
