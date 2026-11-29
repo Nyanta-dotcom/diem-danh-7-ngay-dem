@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 420" width="1200" height="420" role="img" aria-labelledby="t d">
+  <title id="t">Sông Hàn: Bảy Đêm</title>
+  <desc id="d">Đêm mưa. Một bóng cao gầy mắt đỏ đứng trong quầng đèn.</desc>
+  <style>
+    .serif { font-family: "Times New Roman", "Noto Serif", "Liberation Serif", serif; }
+    .rain { animation: fall .55s linear infinite; }
+    .title { animation: flicker 6s infinite; }
+    .light { animation: breathe 4s ease-in-out infinite; }
+    .eye { animation: blink 7s infinite; }
+    .bolt { opacity: 0; animation: bolt 9s infinite; }
+    @keyframes fall { to { transform: translate(-18px, 60px); } }
+    @keyframes flicker { 0%, 91%, 100% { opacity: 1; } 92% { opacity: .35; } 94% { opacity: .95; } 95% { opacity: .25; } 96% { opacity: 1; } }
+    @keyframes breathe { 50% { opacity: .78; } }
+    @keyframes blink { 0%, 44%, 50%, 100% { opacity: 1; } 46%, 48% { opacity: 0; } }
+    @keyframes bolt { 0%, 87%, 93%, 100% { opacity: 0; } 88% { opacity: .2; } 89% { opacity: .02; } 90% { opacity: .14; } }
+    @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+  </style>
+  <defs>
+    <radialGradient id="lamp">
+      <stop offset="0" stop-color="#8a6234"/>
+      <stop offset=".55" stop-color="#3d2716" stop-opacity=".85"/>
+      <stop offset="1" stop-color="#07040a" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="planks" width="64" height="22" patternUnits="userSpaceOnUse">
+      <path d="M0 21.5H64M20 0V11M52 11V22M0 11H64" stroke="#000" stroke-opacity=".28" stroke-width="2" fill="none"/>
+    </pattern>
+    <pattern id="drops" width="97" height="60" patternUnits="userSpaceOnUse">
+      <path d="M20 4l-5 18M66 26l-5 18M88 2l-4 14M40 38l-4 14" stroke="#9ab4e0" stroke-opacity=".32" stroke-width="1.5"/>
+    </pattern>
+    <clipPath id="frame"><rect width="1200" height="420" rx="14"/></clipPath>
+  </defs>
+
+  <g clip-path="url(#frame)">
+    <rect width="1200" height="420" fill="#07040a"/>
+
+    <!-- quầng đèn, sàn gỗ và hai chiếc bàn -->
+    <g class="light">
+      <ellipse cx="900" cy="250" rx="300" ry="230" fill="url(#lamp)"/>
+      <ellipse cx="900" cy="270" rx="230" ry="170" fill="url(#planks)"/>
+    </g>
+    <g fill="#8a5f38" opacity=".8">
+      <path d="M760 282h74v14h-74zM766 296h8v22h-8zM820 296h8v22h-8z"/>
+      <path d="M986 318h74v14h-74zM992 332h8v22h-8zM1046 332h8v22h-8z"/>
+    </g>
+
+    <!-- Kẻ Điểm Danh -->
+    <g fill="#050308">
+      <path d="M884 92h42v14h8v36h-8v10h-42v-10h-8v-36h8z"/>
+      <path d="M876 152h58v20h8v96h-12v-72h-6v72h-38v-72h-6v72h-12v-96h8z"/>
+      <path d="M888 268h12v78h-16v-8h4zM910 268h12v70h4v8h-16z"/>
+      <path d="M864 268h6v22h-6zM874 268h6v16h-6zM930 268h6v16h-6zM940 268h6v22h-6z"/>
+    </g>
+    <g class="eye" fill="#ff2a2a">
+      <path d="M890 116h10v7h-10zM910 116h10v7h-10z"/>
+      <path d="M887 113h16v13h-16zM907 113h16v13h-16z" opacity=".28"/>
+    </g>
+    <ellipse cx="906" cy="348" rx="62" ry="9" fill="#000" opacity=".55"/>
+
+    <!-- chữ -->
+    <text x="64" y="92" class="serif" fill="#c89a6a" font-size="19" font-weight="bold" letter-spacing="7">TRINH THÁM · KINH DỊ · SINH TỒN</text>
+    <g class="title">
+      <text x="60" y="152" class="serif" fill="#e8dcc8" font-size="40" letter-spacing="14">SÔNG HÀN</text>
+      <text x="63" y="266" class="serif" fill="#3a0206" font-size="112" font-weight="900" letter-spacing="8">BẢY ĐÊM</text>
+      <text x="58" y="261" class="serif" fill="#d0141c" font-size="112" font-weight="900" letter-spacing="8">BẢY ĐÊM</text>
+    </g>
+    <text x="64" y="346" class="serif" fill="#b8a898" font-size="23" font-style="italic">Đêm nào cũng mưa. Đêm nào cũng có một người vắng mặt.</text>
+
+    <!-- mưa và chớp -->
+    <g class="rain"><rect x="-80" y="-120" width="1380" height="660" fill="url(#drops)"/></g>
+    <rect class="bolt" width="1200" height="420" fill="#dce6ff"/>
+  </g>
+</svg>

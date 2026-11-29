@@ -1,13 +1,215 @@
-# Sông Hàn: Bảy Đêm
+<p align="center">
+  <a href="https://diem-danh-7-ngay-dem.vercel.app"><img src="readme/banner.svg" alt="Sông Hàn: Bảy Đêm" width="100%"></a>
+</p>
 
-Game trinh thám kinh dị 2D chạy trên trình duyệt, viết bằng JavaScript thuần. Mọi tình tiết đều là hư cấu, không phản ánh con người ngoài đời.
+<p align="center">
+  <a href="https://diem-danh-7-ngay-dem.vercel.app"><img src="https://img.shields.io/badge/%E2%96%B6_CH%C6%A0I_NGAY-kh%C3%B4ng_c%E1%BA%A7n_c%C3%A0i-b3121a?style=for-the-badge" alt="Chơi ngay, không cần cài"></a>
+</p>
 
-Mở `index.html` để chơi. Phím: mũi tên/WASD di chuyển, Shift chạy, E làm việc hợp với tình huống (xem, nhặt, nói chuyện, trốn...), 1-4 chọn đồ và F dùng, I mở túi đồ, sổ tay, bản đồ, Esc đóng bảng hoặc tạm dừng.
+<p align="center">
+  <img src="https://img.shields.io/badge/m%C3%A1y_t%C3%ADnh_%2B_%C4%91i%E1%BB%87n_tho%E1%BA%A1i-22c55e" alt="Máy tính và điện thoại">
+  <img src="https://img.shields.io/badge/ti%E1%BA%BFng_Vi%E1%BB%87t-100%25-f59e0b" alt="Tiếng Việt">
+  <img src="https://img.shields.io/badge/JavaScript-thu%E1%BA%A7n-f7df1e?logo=javascript&logoColor=black" alt="JavaScript thuần">
+  <img src="https://img.shields.io/badge/th%C6%B0_vi%E1%BB%87n-0-19233f" alt="Không dùng thư viện">
+</p>
 
-Trên điện thoại (cầm ngang): đặt ngón ở nửa trái rồi kéo để đi, kéo xa để chạy; nút to bên phải đổi chữ theo việc làm được; chạm ô đồ rồi bấm Dùng; ☰ tạm dừng. Android chạm là vào toàn màn hình. iPhone: mở bằng Safari, bấm Chia sẻ → Thêm vào MH chính rồi mở từ biểu tượng để chơi toàn màn hình (bản lưu tách riêng với Safari, nên cài trước khi chơi).
+<p align="center">
+  <a href="#cot-truyen">Cốt truyện</a> ·
+  <a href="#vong-choi">Vòng chơi</a> ·
+  <a href="#ke-di-san">Những kẻ đi săn</a> ·
+  <a href="#co-gi">Có gì trong game</a> ·
+  <a href="#dieu-khien">Điều khiển</a> ·
+  <a href="#meo">Mẹo sống sót</a> ·
+  <a href="#ky-thuat">Kỹ thuật</a>
+</p>
 
-Giải đố kiểu điều tra: đồ có manh mối thì lấp lánh, giấy tờ đã đọc cất trong Sổ tay → Hồ sơ, manh mối ghép từ nhiều nơi. Giải đố trong đêm có giờ đếm, sai ba lần là nguy hiểm.
+<p align="center"><b>Game trinh thám kinh dị 2D pixel.</b> Ban ngày dò manh mối. Ban đêm trốn thứ đang đi tìm người vắng mặt.</p>
 
-## Về ảnh trong game
+<table>
+  <tr>
+    <td width="50%"><img src="readme/ngay.jpg" alt="Ban ngày ở sân trường"><br><p align="center">☀️ <b>Ban ngày:</b> đi khắp trường, hỏi chuyện, tìm manh mối</p></td>
+    <td width="50%"><img src="readme/dem.jpg" alt="Ban đêm, một bóng cao gầy đứng trong quầng đèn"><br><p align="center">🌙 <b>Ban đêm:</b> chỉ thấy quanh mình, nhìn radar mà tránh</p></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="readme/nin-tho.jpg" alt="Trò nín thở vòng củ hành"><br><p align="center">😶 <b>Nín thở:</b> nó đang đứng ngay ngoài chỗ trốn</p></td>
+    <td width="50%"><img src="readme/dien-thoai.jpg" alt="Chơi trên điện thoại với cần gạt và nút cảm ứng"><br><p align="center">📱 <b>Điện thoại:</b> cần gạt nổi, nút to, kín màn hình</p></td>
+  </tr>
+</table>
+
+> 🎧 Nên đeo tai nghe. Mọi tình tiết đều là hư cấu, không phản ánh con người ngoài đời.
+
+<a id="cot-truyen"></a>
+
+## 📖 Cốt truyện
+
+**Sông Hàn, 14/11.** Huy tỉnh dậy giữa lớp học và nhận ra đây là đêm Nhiên mất tích, đêm mà Huy vẫn mơ lại mãi. Trên bục giảng có một cuốn sổ điểm danh ghi năm **2010**. Dòng cuối còn một cái tên chưa ai đánh dấu.
+
+Đêm nào cũng mưa. Đêm nào cũng có một người vắng mặt. Và **Kẻ Điểm Danh** chưa gọi xong tên.
+
+Bạn có **bảy đêm**.
+
+<a id="vong-choi"></a>
+
+## 🔁 Vòng chơi
+
+```mermaid
+flowchart LR
+  A["☀️ Ban ngày<br/>hỏi chuyện, tìm manh mối"] --> B["🌙 Trời tối<br/>quái thức, người đi trốn"]
+  B --> C["🧩 Giải đố có giờ đếm<br/>vừa giải vừa nghe tiếng chân"]
+  C --> D{"Đủ bảy đêm?"}
+  D -- "Chưa" --> A
+  D -- "Rồi" --> E["🏁 Một trong bốn kết thúc"]
+```
+
+<a id="ke-di-san"></a>
+
+## 👁️ Những kẻ đi săn
+
+<img src="readme/hu.jpg" alt="Gương mặt đeo mặt nạ nứt lao tới" align="right" width="300">
+
+Mắt chúng **không sáng trong bóng tối**. Muốn biết chúng ở đâu, hãy nhìn radar.
+
+| Radar | Kẻ | Nó tìm bạn bằng | Cách thoát |
+| :---: | :--- | :--- | :--- |
+| 🔴 | **Kẻ Điểm Danh** | mắt và tiếng chạy | trốn, rọi đèn |
+| 🟣 | **Tiếng gõ** | tai, vì không có mắt | đừng chạy, đứng im |
+| 🔵 | **Bóng trong gương** | lúc bạn quay lưng | nhìn thẳng, đi lùi |
+| 🟧 | **Người đi tuần** | ánh đèn của ông ta | nghe chìa khóa leng keng thì nấp |
+
+Vòng đỏ lan quanh chấm nghĩa là **nó đã thấy bạn**.
+
+<br clear="right">
+
+<a id="co-gi"></a>
+
+## 🎮 Có gì trong game
+
+| | |
+| :--- | :--- |
+| 🗺️ **Cả trường là một bản đồ** | lớp học, hành lang, thư viện, sân, vườn, nhà xe, phòng y tế |
+| 🫁 **Ba trò nín thở ngẫu nhiên** | thanh lực, vòng củ hành, bấm mũi tên |
+| 🔦 **Sinh tồn** | máu, thể lực, pin đèn, thuốc, lon rỗng để ném dụ quái |
+| 🔍 **Điều tra thật sự** | đồ lấp lánh, sổ tay, hồ sơ, ghép đồ, trình chứng cứ, lòng tin |
+| 👥 **Bạn đồng hành** | mỗi người một kỹ năng, và bạn có thể mất họ |
+| 🔄 **Đổi vai** | có đoạn không đèn, chỉ nhìn bằng tiếng động |
+| 🎬 **Cắt cảnh và cảnh chết** | máy quay lia, sấm chớp; chết theo đúng tình huống |
+| 🏆 **Chơi lại** | 4 kết thúc (1 bí mật), xếp hạng, New Game+, thử thách Ác mộng, phòng ảnh |
+| ⚙️ **Tùy chỉnh** | ba độ khó, âm lượng, tốc độ chữ, nhiễu hạt |
+
+<a id="dieu-khien"></a>
+
+## 🕹️ Điều khiển
+
+### 💻 Máy tính
+
+| Phím | Chức năng |
+| :--- | :--- |
+| <kbd>↑</kbd> <kbd>←</kbd> <kbd>↓</kbd> <kbd>→</kbd> hoặc <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> | Di chuyển (bấm chuột vào ô kề cũng được) |
+| <kbd>Shift</kbd> | Chạy |
+| <kbd>E</kbd> / <kbd>Space</kbd> | Một nút cho mọi việc: xem, nhặt, nói chuyện, trốn |
+| <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd> rồi <kbd>F</kbd> | Chọn đèn, thuốc, lon, bạn đồng hành rồi dùng |
+| <kbd>I</kbd> | Túi đồ, sổ tay, bản đồ |
+| <kbd>C</kbd> (giữ) | Đi lùi |
+| <kbd>Esc</kbd> | Đóng bảng, tạm dừng |
+| <kbd>V</kbd> | Bật / tắt âm thanh |
+
+### 📱 Điện thoại (cầm ngang)
+
+| Thao tác | Chức năng |
+| :--- | :--- |
+| Đặt ngón ở nửa trái rồi kéo | Đi theo hướng kéo, kéo xa hết cỡ là chạy |
+| **Nút to** góc phải dưới | Đổi chữ theo việc làm được: Xem, Nhặt, Trốn, Nói chuyện... |
+| Chạm ô đồ rồi **Dùng** | Đèn, thuốc, lon, kỹ năng bạn |
+| **☰** | Tạm dừng |
+| Thanh trên | Túi đồ, sổ tay, bản đồ, âm thanh |
+
+<details>
+<summary><b>Chơi toàn màn hình trên Android và iPhone</b></summary>
+
+<br>
+
+- **Android:** chạm vào màn hình là vào toàn màn hình và tự khóa chiều ngang.
+- **iPhone:** mở bằng Safari, bấm **Chia sẻ → Thêm vào MH chính**, rồi mở game từ biểu tượng chữ **7** đỏ.
+- Bản lưu trong biểu tượng tách riêng với bản lưu trong Safari, nên cài **trước khi chơi**.
+- Đang ở trong Zalo hay Messenger thì mở bằng trình duyệt trước.
+
+</details>
+
+<a id="meo"></a>
+
+## 🩸 Mẹo sống sót
+
+1. Chạy là gây tiếng động. Chỉ chạy khi thật sự cần.
+2. Nghe chùm chìa leng keng thì nấp ngay.
+3. **Phòng y tế** là chỗ quái không vào được.
+4. Đang giải đố giữa đêm mà nghe tiếng chân thì đóng bảng, trốn trước.
+5. Lưu game ở máy tính trong phòng, và tiết kiệm đĩa lưu.
+6. Đọc kỹ giấy tờ. Lời đồn và lời dặn đều có ích.
+
+<a id="ky-thuat"></a>
+
+## 🛠️ Dành cho người tò mò
+
+> ⚠️ Mã nguồn chứa toàn bộ cốt truyện và đáp án. Muốn chơi cho trọn thì đừng mở `story.js` trước.
+
+<details>
+<summary><b>Điểm nhấn kỹ thuật</b></summary>
+
+<br>
+
+- **Không thư viện, không bước build:** HTML, CSS và JavaScript thuần.
+- **Hình pixel vẽ bằng code:** nhân vật, đồ vật, bản đồ sinh trong `sprites.js`; chỉ ảnh chân dung trong hội thoại là file ảnh.
+- **Âm thanh tổng hợp bằng Web Audio API:** mưa, nhạc, tiếng gõ, tiếng thở, tiếng hét; không có file âm thanh nào.
+- **Bóng đêm có tầm nhìn:** dò tia để tường chắn sáng, phòng bên kia tường vẫn tối.
+- **Quái biết tìm đường** và phản ứng theo tầm nhìn, tiếng động.
+- **Chạy theo thời gian thật:** hiệu ứng giống nhau trên màn 60 Hz và 144 Hz.
+- **Điện thoại:** khung nới theo tỉ lệ từng máy, chừa tai thỏ, cài được lên màn hình chính.
+- **Lưu game** ngay trong trình duyệt, không cần tài khoản.
+- **Deploy:** Vercel, trang tĩnh.
+
+</details>
+
+<details>
+<summary><b>Cấu trúc dự án</b></summary>
+
+```text
+diem-danh-7-ngay-dem/
+├── index.html              # Khung game, giao diện và CSS
+├── engine.js               # Vẽ, di chuyển, hội thoại, quái, âm thanh, cảm ứng
+├── story.js                # Bảy đêm: lời thoại, câu đố, kết thúc
+├── puzzles.js              # Thao tác của từng câu đố
+├── campus.js               # Ghép các khu thành bản đồ trường
+├── sprites.js              # Hình pixel
+├── anh/                    # Ảnh chân dung trong hội thoại
+├── readme/                 # Ảnh cho trang giới thiệu này
+├── manifest.webmanifest    # Cài lên màn hình chính điện thoại
+├── icon-*.png              # Biểu tượng
+├── robots.txt              # Dặn máy tìm kiếm không lập chỉ mục
+└── vercel.json             # Cấu hình deploy
+```
+
+</details>
+
+<details>
+<summary><b>Chạy trên máy</b></summary>
+
+<br>
+
+Tải về rồi mở `index.html`, hoặc chạy một máy chủ tĩnh:
+
+```bash
+python -m http.server 8000
+```
+
+</details>
+
+## 📷 Về ảnh trong game
 
 Ảnh trong thư mục `anh/` chỉ dùng cho game này. Không sao chép hay dùng vào việc khác. Ai có mặt trong game muốn gỡ ảnh hoặc tên, hãy báo chủ repo.
+
+---
+
+<p align="center">
+  Thiết kế và phát triển bởi <a href="https://github.com/Nyanta-dotcom"><b>@Nyanta-dotcom</b></a><br><br>
+  <a href="https://diem-danh-7-ngay-dem.vercel.app"><b>▶ Bắt đầu đêm thứ nhất</b></a>
+</p>
