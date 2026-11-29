@@ -64,7 +64,7 @@ Trạng thái dùng chung (người chơi, bản đồ, phản diện) gom vào 
 ## Phase C3: Phát hành
 
 - Vite thêm mã vào tên file: người chơi luôn nhận bản mới, hết cảnh dính bản cũ.
-- Kiểm thêm Edge, Firefox, Safari (nếu có máy), một điện thoại Android và một iPhone thật.
+- Kiểm thêm trình duyệt: ✅ Edge (33 bài thử qua, `BROWSER=msedge`). Còn Firefox, Safari, một điện thoại Android và một iPhone thật: cần bạn thử tay.
 - Bản chính thức khi phiếu playtest đạt AC11, AC12 trong [GDD](GDD.md).
 
 ## Ước lượng

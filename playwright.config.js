@@ -11,7 +11,8 @@ export default defineConfig({
   fullyParallel: false,
   workers: 1,
   reporter: [['list']],
-  use: { baseURL: 'http://localhost:5179', channel: 'chrome', headless: true },
+  // BROWSER=msedge để thử trên Edge có sẵn trong máy
+  use: { baseURL: 'http://localhost:5179', channel: process.env.BROWSER || 'chrome', headless: true },
   webServer: { command: server, url: 'http://localhost:5179', reuseExistingServer: !BUILD, timeout: 60_000 },
   projects: [
     { name: 'may-tinh', use: { viewport: { width: 1280, height: 760 } } },
