@@ -3,6 +3,8 @@ import { Sprites } from '../world/sprites.js';
 import { Campus } from '../world/campus.js';
 import { Story } from '../story/story.js';
 import { Puzzles } from '../story/puzzles.js';
+import balance from '../data/balance.json' with { type: 'json' };
+import { rankScore, rankOf } from '../logic/rank.js';
 import { rand, seed as seedRun, seedFromUrl, newSeed, currentSeed } from '../logic/rng.js';
 
 (() => {
@@ -82,14 +84,15 @@ import { rand, seed as seedRun, seedFromUrl, newSeed, currentSeed } from '../log
   let hero = 'huy', dark = false;        // đoạn chơi vai Nhiên: đổi nhân vật, tối hơn
   // Nhìn bằng âm thanh: sonar bật thì chỉ thấy chỗ sóng âm lan tới. badge: tên người đang điều khiển
   let sonar = false, waves = [], loud = 0, keyAt = 0, dripAt = 0, knockAt = 0, drips = [], badge = '';
-  const CAN_MAX = 3;
+  const P = balance.player;
+  const CAN_MAX = P.canMax;
   let holding = null, breathAfter = 0;    // nín thở khi bị lục chỗ trốn
   let captive = null;                    // bạn đồng hành đang bị kéo đi, còn cứu được
   let senseUntil = 0, skillAt = 0, beatAt = 0, ignoreBars = false;
   const nightNo = () => (lastSave ? lastSave.chapter + 1 : 1);
   // Đêm càng về sau quái càng nhanh
-  const evolve = () => (nightNo() >= 5 ? .84 : nightNo() >= 3 ? .92 : 1);
-  const weak = () => (state.hp ?? 100) <= 40;
+  const evolve = () => balance.nightSpeed[Math.min(nightNo(), balance.nightSpeed.length) - 1];
+  const weak = () => (state.hp ?? 100) <= P.weakHp;
   // Vòng lặp: đồng hồ 21:30 -> 23:17, tiếng máy đo nhịp tim; bác Vinh đi tuần ở tầng hầm
   let clock = null, beepTimer = null, guard = null, lastFrame = 0, deathText = '';
   let lastStep = 0, cDown = false, huntType = 'ke';
@@ -111,16 +114,12 @@ import { rand, seed as seedRun, seedFromUrl, newSeed, currentSeed } from '../log
   let muted = !settings.sound, menuMode = false;
   // Mỗi bước mất bao nhiêu ms (nhỏ = nhanh). Đi bộ chậm hơn phản diện đang đuổi một chút,
   // chạy thì nhanh hơn nó một chút. Số trong TIERS phải luôn nằm giữa RUN_MS và WALK_MS.
-  const WALK_MS = 150, RUN_MS = 112;
+  const WALK_MS = P.walkMs, RUN_MS = P.runMs;
   // Ba mức phản diện, chọn trong Cài đặt. Thử thách "Ác mộng" ở menu luôn dùng mức Ác mộng.
   // dmg: máu mất mỗi đòn; ke/blind/mirror: ms mỗi bước khi đuổi (nhỏ = nhanh); patrol: khi đi tuần
   // sight: tầm nhìn; memory: đuổi dai bao lâu; snuff: tắt đèn pin bao lâu / bao lâu một lần
   // lunge: hồi chiêu lao tới (0 = không có); guard: nhịp bước bác Vinh; eye: tầm đèn của ông; half: vùng nín thở
-  const TIERS = {
-    easy: { dmg: 25, ke: 140, blind: 140, mirror: 140, patrol: 700, sight: 5, memory: 6000, delay: 7000, snuff: 2500, snuffEvery: 22000, lunge: 0, guard: 500, eye: 4, block: false },
-    normal: { dmg: 34, ke: 135, blind: 135, mirror: 135, patrol: 600, sight: 6, memory: 8000, delay: 5500, snuff: 3500, snuffEvery: 15000, lunge: 9000, guard: 440, eye: 5, block: true },
-    nightmare: { dmg: 50, ke: 128, blind: 128, mirror: 128, patrol: 480, sight: 7, memory: 11000, delay: 3500, snuff: 4500, snuffEvery: 10000, lunge: 5500, guard: 370, eye: 6, block: true },
-  };
+  const TIERS = balance.tiers;
   const tier = () => (state.mode === 'nightmare' ? 'nightmare' : TIERS[settings.difficulty] ? settings.difficulty : 'normal');
   const cfg = () => TIERS[tier()];
   let gloomLevel = 0, roomLight = 1;   // phủ đỏ sẫm (hành lang lặp), độ rộng quầng sáng của cảnh
@@ -2336,17 +2335,13 @@ import { rand, seed as seedRun, seedFromUrl, newSeed, currentSeed } from '../log
   // Chỉnh cho người chơi khoảng 18 tuổi. Cặp số là [lần đầu, lần cuối]: lần sau khó hơn lần trước.
   // need: số lần phải trúng (mức Vừa thêm một từ đêm 5); spare: được sai mấy lần; ready: lúc chuẩn bị (ms); limit: hết giờ (ms)
   // half: nửa vùng xanh (vòng tròn thì tính theo cả vòng); ms: vạch chạy hết thanh, chấm chạy hết một vòng
-  const BREATH = {
-    easy: { need: 3, spare: 2, ready: 900, limit: 30000, bar: { half: [.15, .11], ms: [1500, 1200] }, rings: { half: [.1, .07], ms: [2100, 1600] }, arrows: { len: [3, 4, 5], each: 900 } },
-    normal: { need: 3, spare: 1, ready: 800, limit: 22000, bar: { half: [.13, .09], ms: [1250, 950] }, rings: { half: [.085, .06], ms: [1750, 1350] }, arrows: { len: [4, 5, 6, 7], each: 650 } },
-    nightmare: { need: 4, spare: 1, ready: 700, limit: 20000, bar: { half: [.11, .07], ms: [1000, 800] }, rings: { half: [.07, .05], ms: [1500, 1150] }, arrows: { len: [5, 6, 7, 8], each: 500 } },
-  };
+  const BREATH = balance.breath;
   let lastBreath = '';
   function startBreath(kind) {
     held.clear();
     const left = BREATHS.filter(b => b !== lastBreath);
     lastBreath = BREATHS.includes(kind) ? kind : left[rand() * left.length | 0];
-    const rule = BREATH[tier()], need = rule.need + (tier() === 'normal' && nightNo() >= 5 ? 1 : 0);
+    const rule = BREATH[tier()], need = rule.need + (nightNo() >= (balance.breathHarderFromNight[tier()] ?? 99) ? 1 : 0);
     holding = { kind: lastBreath, rule, t: 0, wait: rule.ready, hits: 0, miss: 0, need, flash: 0, phase: 0, angle: -Math.PI / 2, mid: .5, half: 0 };
     nextStage();
     SOUNDS.knock(2);
@@ -2856,7 +2851,7 @@ import { rand, seed as seedRun, seedFromUrl, newSeed, currentSeed } from '../log
     if (cheat.god) return;
     const now = performance.now(), who = by || stalker;
     if (now < hurtUntil || !who) return;
-    hurtUntil = now + 1500;
+    hurtUntil = now + P.hurtCooldownMs;
     if (stalker) { stalker.memory = 0; stalker.lunge = null; }
     state.hp = Math.max(0, (state.hp ?? 100) - cfg().dmg);
     if (state.hp <= 0 && !(waiting && waiting.reject)) state.hp = 1;
@@ -2891,8 +2886,8 @@ import { rand, seed as seedRun, seedFromUrl, newSeed, currentSeed } from '../log
       return;
     }
     if (performance.now() < snuffUntil) { toast('Đèn pin chưa bật lại được!', 1500); SOUNDS.bad(); return; }
-    if ((state.battery ?? 0) < 25) { toast('Pin yếu! Tìm pin đèn 🔋 để sạc.'); SOUNDS.bad(); return; }
-    state.battery -= 25;
+    if ((state.battery ?? 0) < P.flashCost) { toast('Pin yếu! Tìm pin đèn 🔋 để sạc.'); SOUNDS.bad(); return; }
+    state.battery -= P.flashCost;
     beam = 1;
     tone(1800, .08, 'square', .04);
     for (const e of ents) if (unseen(e) && dist(e) <= 4 && canSee(player, e)) {
@@ -3451,7 +3446,7 @@ import { rand, seed as seedRun, seedFromUrl, newSeed, currentSeed } from '../log
 
   // Đang chạy không, và bước kế tiếp phải cách bước trước bao lâu (máu thấp thì chậm lại)
   const sprinting = () => shiftDown && !exhausted && held.size > 0;
-  const stepWait = () => (sprinting() ? RUN_MS * (weak() ? 1.08 : 1) : WALK_MS * (weak() ? 1.2 : 1)) * (cheat.fast ? .5 : 1);
+  const stepWait = () => (sprinting() ? RUN_MS * (weak() ? P.weakRun : 1) : WALK_MS * (weak() ? P.weakWalk : 1)) * (cheat.fast ? .5 : 1);
   // Đi một bước theo phím (code). Giữ thêm phím vuông góc thì xen kẽ ngang, dọc: đó là đi xéo.
   function stepByKey(code, now) {
     let dir = DIRS[code], face = null;
@@ -3465,7 +3460,7 @@ import { rand, seed as seedRun, seedFromUrl, newSeed, currentSeed } from '../log
     }
     lastMove = now;
     if (sprinting()) {
-      stamina = Math.max(0, stamina - 4);
+      stamina = Math.max(0, stamina - P.staminaRunCost);
       lastRun = now;
       if (!stamina) { exhausted = true; toast('Hết hơi! Đi chậm lại cho tới khi thở đều (thả Shift để nghỉ).', 2800); }
     }
@@ -4246,8 +4241,8 @@ import { rand, seed as seedRun, seedFromUrl, newSeed, currentSeed } from '../log
         queued = null;
         stepByKey(code_, now);
       }
-      if (!running) stamina = Math.min(100, stamina + Math.min(dt, 100) * (held.size ? .005 : .009));   // đang đi: 5/giây, đứng yên: 9/giây
-      if (exhausted && stamina >= 30 && !shiftDown) exhausted = false;
+      if (!running) stamina = Math.min(100, stamina + Math.min(dt, 100) * (held.size ? P.staminaRegenWalk : P.staminaRegenIdle));   // đang đi: 5/giây, đứng yên: 9/giây
+      if (exhausted && stamina >= P.staminaRecover && !shiftDown) exhausted = false;
       if (cheat.fast) { stamina = 100; exhausted = false; }
     }
     // Đang giải đố hay đọc giấy trong cảnh có quái: thời gian không dừng
@@ -4370,9 +4365,8 @@ import { rand, seed as seedRun, seedFromUrl, newSeed, currentSeed } from '../log
     finish: n => {
       const docs = (state.docs || []).length, total = Object.keys(Story.DOCS).length;
       const mins = Math.round((state.playMs || 0) / 60000);
-      let score = (state.flags && state.flags.secret ? 10 : 0) + 100 - 5 * (state.deaths || 0) - 3 * (state.savesUsed || 0) + 4 * docs + (n === 1 ? 10 : 0) - Math.max(0, Math.floor((mins - 60) / 2));
-      if (hard()) score += 15;
-      const rank = score >= 100 ? 'S' : score >= 85 ? 'A' : score >= 70 ? 'B' : 'C';
+      const score = rankScore({ deaths: state.deaths, saves: state.savesUsed, docs, ending: n, secret: !!(state.flags && state.flags.secret), mins, nightmare: hard() });
+      const rank = rankOf(score);
       const clear = loadClear();
       clear.endings = [...new Set([...(clear.endings || []), n])].sort();
       clear.pages = [...new Set([...(clear.pages || []), ...(state.pages || [])])];

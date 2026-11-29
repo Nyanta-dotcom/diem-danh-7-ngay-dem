@@ -24,8 +24,8 @@
 
 | Quy tắc trong quy trình | Hiện trạng |
 |---|---|
-| Tách logic thuần khỏi phần vẽ | Logic (máu, bước đi, nín thở, xếp hạng) nằm lẫn trong `engine.js`, không test riêng được |
-| Không viết cứng chỉ số | Bảng độ khó, nín thở, tốc độ viết thẳng trong code |
+| Tách logic thuần khỏi phần vẽ | Mới tách xếp hạng (`src/logic/rank.js`); máu, bước đi, nín thở còn trong `engine.js` (C2) |
+| Không viết cứng chỉ số | ✅ `src/data/balance.json` (B2), có test ràng buộc |
 | Random có seed | ✅ `src/logic/rng.js` (B1). Mật mã theo seed của lượt; phản diện, nín thở dùng dãy chạy đặt lại mỗi lần vào chơi. Mưa, nhiễu, âm thanh vẫn `Math.random` |
 | Mỗi việc sửa trong một hệ | `engine.js` 4500 dòng, sửa chỗ này dễ đụng chỗ khác |
 | Build và hosting tĩnh | ✅ Vite, Vercel build (C1) |

@@ -1,6 +1,7 @@
 // Cốt truyện "Bảy đêm": bản đồ, 7 đêm, câu đố và 4 kết thúc.
 // Muốn đổi lời thoại hay tên nhân vật thì sửa ở file này.
 import { makeRng, newSeed, rand } from '../logic/rng.js';
+import balance from '../data/balance.json' with { type: 'json' };
 
 export const Story = (() => {
   // Mỗi bản đồ 20 x 13 ô.  . sàn   # tường   D bàn   B kệ/thùng   L tủ   G cây
@@ -319,8 +320,8 @@ export const Story = (() => {
   };
 
   // seed: số quyết định mật mã và các lựa chọn ngẫu nhiên của lượt; thêm ?seed=số vào địa chỉ là chơi lại đúng lượt đó
-  const newState = (seed = newSeed()) => ({ seed: seed >>> 0, codes: rollCodes(makeRng(seed)), trust: 5, evidence: [], inv: [], notes: [], pages: [], docs: [], flags: {}, hp: 100, battery: 50, items: { med: 1, can: 1 },
-    clues: [], files: [], loops: 0, saves: 2, savesUsed: 0, deaths: 0, playMs: 0, mode: 'normal', box: [], lost: [] });
+  const newState = (seed = newSeed()) => ({ seed: seed >>> 0, codes: rollCodes(makeRng(seed)), trust: balance.newRun.trust, evidence: [], inv: [], notes: [], pages: [], docs: [], flags: {}, hp: balance.newRun.hp, battery: balance.newRun.battery, items: { med: balance.newRun.med, can: balance.newRun.can },
+    clues: [], files: [], loops: 0, saves: balance.newRun.saves, savesUsed: 0, deaths: 0, playMs: 0, mode: 'normal', box: [], lost: [] });
 
   const person = (id, name, x, y, line, look) => ({ id, name, x, y, line, look });
   const thing = (id, kind, name, x, y, line) => ({ id, kind, name, x, y, line });
@@ -436,7 +437,7 @@ export const Story = (() => {
   // attempt trả về true (đúng), false (sai), 'late' (hết giờ) hoặc null (tự đóng bảng).
   // Trong đêm: có giờ đếm, mỗi lần sai nó bước gần hơn, lần thứ ba thì chết (mức Dễ chỉ mất máu).
   // Ban ngày: sai thì mọi người bớt tin.
-  const LIMIT = { easy: 120, normal: 75, nightmare: 50 };
+  const LIMIT = balance.puzzleSeconds;
   const CLOSER = ['Có tiếng chân vừa bước thêm một bước. Gần hơn rồi.', 'Hơi lạnh phả ngay sau gáy. Sai thêm một lần nữa là hết.'];
   async function retry([id, task, here], attempt) {
     const level = E.level(), seconds = LIMIT[level] || 75;

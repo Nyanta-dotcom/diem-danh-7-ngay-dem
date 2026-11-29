@@ -1,0 +1,32 @@
+{
+  "_ghi_chu": "Số liệu cân bằng. Sửa ở đây rồi chạy npm test: test sẽ báo nếu vi phạm ràng buộc (xem docs/DATA.md). Thời gian tính bằng ms.",
+  "player": {
+    "walkMs": 150,
+    "runMs": 112,
+    "weakHp": 40,
+    "weakWalk": 1.2,
+    "weakRun": 1.08,
+    "hurtCooldownMs": 1500,
+    "flashCost": 25,
+    "canMax": 3,
+    "staminaRunCost": 4,
+    "staminaRegenWalk": 0.005,
+    "staminaRegenIdle": 0.009,
+    "staminaRecover": 30
+  },
+  "nightSpeed": [1, 1, 0.92, 0.92, 0.84, 0.84, 0.84],
+  "tiers": {
+    "easy": { "dmg": 25, "ke": 140, "blind": 140, "mirror": 140, "patrol": 700, "sight": 5, "memory": 6000, "delay": 7000, "snuff": 2500, "snuffEvery": 22000, "lunge": 0, "guard": 500, "eye": 4, "block": false },
+    "normal": { "dmg": 34, "ke": 135, "blind": 135, "mirror": 135, "patrol": 600, "sight": 6, "memory": 8000, "delay": 5500, "snuff": 3500, "snuffEvery": 15000, "lunge": 9000, "guard": 440, "eye": 5, "block": true },
+    "nightmare": { "dmg": 50, "ke": 128, "blind": 128, "mirror": 128, "patrol": 480, "sight": 7, "memory": 11000, "delay": 3500, "snuff": 4500, "snuffEvery": 10000, "lunge": 5500, "guard": 370, "eye": 6, "block": true }
+  },
+  "breath": {
+    "easy": { "need": 3, "spare": 2, "ready": 900, "limit": 30000, "bar": { "half": [0.15, 0.11], "ms": [1500, 1200] }, "rings": { "half": [0.1, 0.07], "ms": [2100, 1600] }, "arrows": { "len": [3, 4, 5], "each": 900 } },
+    "normal": { "need": 3, "spare": 1, "ready": 800, "limit": 22000, "bar": { "half": [0.13, 0.09], "ms": [1250, 950] }, "rings": { "half": [0.085, 0.06], "ms": [1750, 1350] }, "arrows": { "len": [4, 5, 6, 7], "each": 650 } },
+    "nightmare": { "need": 4, "spare": 1, "ready": 700, "limit": 20000, "bar": { "half": [0.11, 0.07], "ms": [1000, 800] }, "rings": { "half": [0.07, 0.05], "ms": [1500, 1150] }, "arrows": { "len": [5, 6, 7, 8], "each": 500 } }
+  },
+  "breathHarderFromNight": { "normal": 5 },
+  "puzzleSeconds": { "easy": 120, "normal": 75, "nightmare": 50 },
+  "newRun": { "hp": 100, "battery": 50, "med": 1, "can": 1, "saves": 2, "trust": 5 },
+  "rank": { "base": 100, "perDeath": 5, "perSave": 3, "perDoc": 4, "trueEnding": 10, "secretRoom": 10, "freeMinutes": 60, "minutesPerPoint": 2, "nightmareBonus": 15, "S": 100, "A": 85, "B": 70 }
+}

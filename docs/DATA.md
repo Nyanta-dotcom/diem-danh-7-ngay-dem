@@ -1,10 +1,10 @@
 # Dữ liệu game
 
-> Hiện các bảng này còn viết trong code (ghi chỗ ở cột Nguồn). Phase B2 sẽ chuyển chúng ra `src/data/balance.json`.
+> Mọi số dưới đây nằm trong [`src/data/balance.json`](../src/data/balance.json) (từ Phase B2). Sửa ở đó rồi chạy `npm test`: [tests/unit/balance.test.js](../tests/unit/balance.test.js) báo ngay nếu vi phạm ràng buộc. 
 
 ## Độ khó phản diện
 
-Nguồn: `TIERS` trong `src/core/engine.js`. Thời gian tính bằng ms; "bước" là ms mỗi ô (nhỏ = nhanh).
+Khóa: `tiers`. Thời gian tính bằng ms; "bước" là ms mỗi ô (nhỏ = nhanh).
 
 | Khóa | Ý nghĩa | Dễ | Vừa | Ác mộng |
 |---|---|---|---|---|
@@ -20,23 +20,26 @@ Nguồn: `TIERS` trong `src/core/engine.js`. Thời gian tính bằng ms; "bư�
 | eye | Tầm đèn người đi tuần (ô) | 4 | 5 | 6 |
 | block | Có chặn đường | không | có | có |
 
-Hệ số theo đêm (`evolve`): đêm 1–2 ×1, đêm 3–4 ×0,92, đêm 5–7 ×0,84.
+Hệ số theo đêm (`nightSpeed`, chỉ nhân vào bước đi tuần, không nhân lúc đuổi): đêm 1–2 ×1, đêm 3–4 ×0,92, đêm 5–7 ×0,84.
 
 **Ràng buộc:** mọi số bước đuổi phải nằm giữa `RUN_MS` (112) và `WALK_MS` (150): chạy thoát được, đi bộ thì không.
 
 ## Người chơi
 
-| Khóa | Giá trị | Nguồn |
+| Ý nghĩa | Giá trị | Khóa |
 |---|---|---|
-| WALK_MS / RUN_MS | 150 / 112 ms mỗi ô | engine.js |
-| Máu yếu | ≤ 40: đi chậm ×1,2, chạy ×1,08 | `weak()` |
-| Tốn pin mỗi lần rọi | 25 | `flashlight()` |
-| Lon tối đa | 3 | `CAN_MAX` |
-| Bắt đầu lượt | máu 100, pin 50, thuốc 1, lon 1, đĩa lưu 2, lòng tin 5 | `newState()` trong story.js |
+| Đi bộ / chạy | 150 / 112 ms mỗi ô | `player.walkMs`, `player.runMs` |
+| Máu yếu | ≤ 40: đi chậm ×1,2, chạy ×1,08 | `player.weakHp`, `weakWalk`, `weakRun` |
+| Sau một đòn được miễn | 1500 ms | `player.hurtCooldownMs` |
+| Tốn pin mỗi lần rọi | 25 | `player.flashCost` |
+| Lon tối đa | 3 | `player.canMax` |
+| Thể lực | chạy −4 mỗi bước; hồi 5/giây khi đi, 9/giây khi đứng; hết thì chờ tới 30 | `player.stamina*` |
+| Giờ giải đố trong đêm | Dễ 120, Vừa 75, Ác mộng 50 giây | `puzzleSeconds` |
+| Bắt đầu lượt | máu 100, pin 50, thuốc 1, lon 1, đĩa lưu 2, lòng tin 5 | `newRun` |
 
 ## Nín thở
 
-Nguồn: `BREATH` trong engine.js. `half`: nửa bề rộng vùng xanh (vòng tròn tính theo cả vòng), đầu → cuối; `ms`: vạch chạy hết thanh, hoặc chấm chạy hết một vòng.
+Khóa: `breath` (cần trúng thêm 1 từ đêm ghi ở `breathHarderFromNight`). `half`: nửa bề rộng vùng xanh (vòng tròn tính theo cả vòng), đầu → cuối; `ms`: vạch chạy hết thanh, hoặc chấm chạy hết một vòng.
 
 | | Dễ | Vừa | Ác mộng |
 |---|---|---|---|
@@ -48,7 +51,7 @@ Nguồn: `BREATH` trong engine.js. `half`: nửa bề rộng vùng xanh (vòng t
 
 ## Xếp hạng
 
-Nguồn: `finish` trong engine.js.
+Khóa: `rank`, công thức ở `src/logic/rank.js`.
 
 ```
 điểm = 100 − 5 × chết − 3 × lần lưu + 4 × tài liệu + 10 (kết 1) + 10 (phòng bí mật)

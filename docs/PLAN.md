@@ -38,7 +38,7 @@ Game đã chơi hết 7 đêm, đang ở **Phase 4: Polish** của quy trình. K
 3. `?seed=123` trên địa chỉ: chơi lại đúng một lượt. Bảng debug hiện seed đang dùng.
 4. Test: cùng seed thì cùng mật mã; e2e chạy với seed cố định.
 
-## Phase B2: Số liệu ra JSON
+## Phase B2: Số liệu ra JSON ✅ (đã làm)
 
 1. `src/data/balance.json`: độ khó, tốc độ, nín thở, lượt mới, trọng số xếp hạng (bảng ở [DATA.md](DATA.md)).
 2. Test kiểm ràng buộc: số bước đuổi nằm giữa chạy và đi bộ; mức Vừa gục sau đúng 3 đòn; khó hơn thì không dễ hơn ở bất kỳ chỉ số nào.

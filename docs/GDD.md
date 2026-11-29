@@ -88,8 +88,8 @@ Mỗi dòng có bài test tự động ghi ở cột cuối. Dòng ghi "tay" là
 | AC4 | Đủ 4 kết thúc đạt được; mọi nhánh lựa chọn đi tới cuối | story |
 | AC5 | Thua ở bất kỳ đêm nào thì chơi lại từ điểm lưu, không kẹt | story |
 | AC6 | Mật mã mỗi lượt khác nhau và luôn giải được | unit, story |
-| AC7 | Mức Vừa: gục sau 3 đòn (34 máu mỗi đòn) | unit (sau Phase B2) |
-| AC8 | Đi bộ chậm hơn phản diện đang đuổi, chạy thì nhanh hơn, ở cả 3 mức | unit (sau Phase B2) |
+| AC7 | Mức Vừa: gục sau 3 đòn (34 máu mỗi đòn) | unit |
+| AC8 | Đi bộ chậm hơn phản diện đang đuổi, chạy thì nhanh hơn, ở cả 3 mức | unit |
 | AC9 | Trung bình dưới 17 ms mỗi khung (60 fps) trên laptop tầm trung, kể cả đêm 6, 7 | e2e đo, tay xác nhận |
 | AC10 | Điện thoại cầm ngang: khung kín bề ngang, có cần gạt và nút | e2e |
 | AC11 | Người chơi mới không cần hỏi vẫn biết trốn và chạy ở Đêm 1 | tay (playtest) |
