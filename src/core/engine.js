@@ -10,6 +10,7 @@ import { SOUNDS, EVENTS, tone, noise, voice, breath, setMood, applySettings, set
 import { rand, seed as seedRun, seedFromUrl, newSeed, currentSeed } from '../logic/rng.js';
 import { createMenus } from '../ui/menus.js';
 import { createScenes } from '../ui/scenes.js';
+import { createBreath } from '../systems/breath.js';
 
 (() => {
   const T = 48;
@@ -41,6 +42,22 @@ import { createScenes } from '../ui/scenes.js';
     get mk() { return mk; },
     get rnd60() { return rnd60; },
     get tier() { return tier; },
+    get VW() { return VW; },
+    get backOff() { return backOff; },
+    get breathAfter() { return breathAfter; },
+    set breathAfter(v) { breathAfter = v; },
+    get cv() { return cv; },
+    get g() { return g; },
+    get hidden() { return hidden; },
+    set hidden(v) { hidden = v; },
+    get holding() { return holding; },
+    set holding(v) { holding = v; },
+    get hurt() { return hurt; },
+    get hurtUntil() { return hurtUntil; },
+    set hurtUntil(v) { hurtUntil = v; },
+    get nightNo() { return nightNo; },
+    get toast() { return toast; },
+    get tx() { return tx; },
   };
   const $ = id => document.getElementById(id);
   // iOS 15 trở về trước chưa có roundRect: tự vẽ, không thì cả khung hình bị lỗi
@@ -1404,156 +1421,7 @@ import { createScenes } from '../ui/scenes.js';
     toast(`Bạn đưa thuốc cho ${comp.name}: nếu bị tóm, ${comp.name} sẽ thoát được một lần.`, 3500);
   }
 
-  // ---------- Nín thở: bị lục chỗ trốn ----------
-  // Bị lục chỗ trốn: mỗi lần một trò khác. bar = thanh lực, rings = vòng củ hành, arrows = bấm mũi tên.
-  const BREATHS = ['bar', 'rings', 'arrows'];
-  // Chỉnh cho người chơi khoảng 18 tuổi. Cặp số là [lần đầu, lần cuối]: lần sau khó hơn lần trước.
-  // need: số lần phải trúng (mức Vừa thêm một từ đêm 5); spare: được sai mấy lần; ready: lúc chuẩn bị (ms); limit: hết giờ (ms)
-  // half: nửa vùng xanh (vòng tròn thì tính theo cả vòng); ms: vạch chạy hết thanh, chấm chạy hết một vòng
-  const BREATH = balance.breath;
-  let lastBreath = '';
-  function startBreath(kind) {
-    held.clear();
-    const left = BREATHS.filter(b => b !== lastBreath);
-    lastBreath = BREATHS.includes(kind) ? kind : left[rand() * left.length | 0];
-    const rule = BREATH[tier()], need = rule.need + (nightNo() >= (balance.breathHarderFromNight[tier()] ?? 99) ? 1 : 0);
-    holding = { kind: lastBreath, rule, t: 0, wait: rule.ready, hits: 0, miss: 0, need, flash: 0, phase: 0, angle: -Math.PI / 2, mid: .5, half: 0 };
-    nextStage();
-    SOUNDS.knock(2);
-  }
-  // Độ khó tăng dần: k đi từ 0 (lần đầu) tới 1 (lần cuối)
-  const breathK = () => (holding.need > 1 ? holding.hits / (holding.need - 1) : 1);
-  const breathMix = ([first, last]) => first + (last - first) * breathK();
-  function nextStage() {
-    const h = holding;
-    if (h.kind === 'bar') {
-      h.half = breathMix(h.rule.bar.half);   // vùng xanh nhỏ dần, lần cuối bé nhất
-      // Lần đầu ở giữa, sau đó lệch qua trái, phải
-      h.mid = h.hits ? .5 + (h.mid < .5 ? 1 : h.mid > .5 ? -1 : rand() < .5 ? 1 : -1) * (.16 + rand() * (.3 - h.half - .02)) : .5;
-    } else if (h.kind === 'rings') {
-      h.half = breathMix(h.rule.rings.half);
-      h.mid = rand() * Math.PI * 2;
-    } else {
-      const length = h.rule.arrows.len[h.hits];
-      const names = ['ArrowLeft', 'ArrowUp', 'ArrowDown', 'ArrowRight'];
-      h.keys = Array.from({ length }, () => names[rand() * 4 | 0]);
-      h.done = 0;
-      h.limit = h.left = 1000 + length * h.rule.arrows.each;
-    }
-  }
-  // Mỗi khung hình: vạch, chấm chạy (càng về sau càng nhanh) và đồng hồ
-  function breathTick(dt) {
-    const h = holding;
-    h.flash *= .9 ** (dt * .03);   // chữ "Trúng rồi", "Trượt" còn lại đủ lâu để đọc
-    if (h.wait > 0) { h.wait -= dt; return; }   // đang chuẩn bị: chưa chạy, chưa tính giờ
-    h.t += dt;
-    if (h.kind === 'bar') h.phase = (h.phase + dt / breathMix(h.rule.bar.ms)) % 2;
-    else if (h.kind === 'rings') h.angle += (h.hits % 2 ? -1 : 1) * dt * Math.PI * 2 / breathMix(h.rule.rings.ms);
-    else if ((h.left -= dt) <= 0) { breathResult(false); return; }
-    if (h.t > h.rule.limit) endBreath(false);
-  }
-  const breathPos = () => (holding.phase < 1 ? holding.phase : 2 - holding.phase);   // chạy đều qua lại 0..1
-  const breathGap = () => { const d = (holding.angle - holding.mid) % (Math.PI * 2); return Math.abs((d + Math.PI * 3) % (Math.PI * 2) - Math.PI); };
-  function breathResult(good) {
-    const h = holding;
-    h.flash = good ? 1 : -1;
-    if (good) { h.hits++; tone(330 + h.hits * 60, .2, 'sine', .08); } else { h.miss++; SOUNDS.bad(); }
-    if (h.hits >= h.need) endBreath(true);
-    else if (h.miss > h.rule.spare) endBreath(false);
-    else if (good || h.kind === 'arrows') nextStage();
-  }
-  function breathPress() {
-    if (holding.wait > 0) return;
-    if (holding.kind === 'bar') breathResult(Math.abs(breathPos() - holding.mid) <= holding.half);
-    else if (holding.kind === 'rings') breathResult(breathGap() <= holding.half * Math.PI * 2);
-  }
-  function breathArrow(code) {
-    const h = holding, key = { KeyA: 'ArrowLeft', KeyW: 'ArrowUp', KeyS: 'ArrowDown', KeyD: 'ArrowRight' }[code] || code;
-    if (h.kind !== 'arrows' || h.wait > 0) return;
-    if (h.keys[h.done] !== key) { breathResult(false); return; }
-    h.done++;
-    SOUNDS.blip();
-    if (h.done === h.keys.length) breathResult(true);
-  }
-  // Bốn nút mũi tên vẽ trên khung, bấm chuột hay chạm đều được
-  const PAD_KEYS = ['ArrowLeft', 'ArrowUp', 'ArrowDown', 'ArrowRight'];
-  const padBox = i => ({ x: VW / 2 - 202 + i * 104, y: 412, w: 92, h: 82 });
-  function breathPointer(ev) {
-    if (holding.kind !== 'arrows') return breathPress();
-    const r = cv.getBoundingClientRect(), x = (ev.clientX - r.left) / r.width * VW, y = (ev.clientY - r.top) / r.height * 624;
-    const i = PAD_KEYS.findIndex((_, n) => { const b = padBox(n); return x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h; });
-    if (i >= 0) breathArrow(PAD_KEYS[i]);
-  }
-  function endBreath(ok) {
-    holding = null;
-    breathAfter = performance.now() + 7000;
-    if (ok) { backOff(); toast('Tiếng bước chân xa dần... Nó không tìm thấy bạn.', 3000); return; }
-    hidden = false;
-    hurtUntil = 0;
-    toast('Bạn thở hắt ra. Cánh tủ bật mở!', 2500);
-    hurt();
-  }
-  function drawArrow(x, y, size, key, color) {
-    g.save();
-    g.translate(x, y);
-    g.rotate({ ArrowUp: 0, ArrowRight: Math.PI / 2, ArrowDown: Math.PI, ArrowLeft: -Math.PI / 2 }[key]);
-    g.fillStyle = color;
-    g.beginPath();
-    g.moveTo(0, -size); g.lineTo(size, 0); g.lineTo(size * .42, 0); g.lineTo(size * .42, size);
-    g.lineTo(-size * .42, size); g.lineTo(-size * .42, 0); g.lineTo(-size, 0);
-    g.closePath(); g.fill();
-    g.restore();
-  }
-  function drawBreath() {
-    const h = holding, cx = VW / 2, hot = h.flash > .1 ? '#6ada7a' : h.flash < -.1 ? '#c0282d' : '#2f9a5a';
-    g.fillStyle = '#000000c8'; g.fillRect(0, 0, VW, 624);
-    g.textAlign = 'center'; g.font = 'bold 20px "Segoe UI", sans-serif'; g.fillStyle = '#ffe3a0';
-    g.fillText('Nó đang đứng ngay ngoài chỗ trốn. NÍN THỞ!', cx, 92);
-    const how = { bar: 'Bấm E / Space khi vạch trắng nằm trong vùng xanh', rings: 'Bấm E / Space khi chấm trắng đi vào cung xanh',
-      arrows: TOUCH ? 'Chạm các mũi tên theo đúng thứ tự' : 'Bấm các phím mũi tên theo đúng thứ tự' }[h.kind];
-    g.font = '19px "Segoe UI", sans-serif'; g.fillStyle = '#f2e8d8';
-    g.fillText(tx(how), cx, 124);
-    g.font = '15px "Segoe UI", sans-serif'; g.fillStyle = '#b8aca0';
-    g.fillText(`Trúng ${h.hits}/${h.need}  ·  còn được sai ${h.rule.spare - h.miss} lần`, cx, 150);
-    const note = h.wait > 0 ? ['Chuẩn bị...', '#ffe3a0'] : h.flash > .25 ? ['Trúng rồi!', '#8af09a'] : h.flash < -.25 ? ['Trượt. Thử lại!', '#ff7a6a'] : null;
-    if (note) { g.font = 'bold 22px "Segoe UI", sans-serif'; g.fillStyle = note[1]; g.fillText(note[0], cx, 182); }
-    if (h.kind === 'bar') {
-      const y = 330, w = 420, x = cx - w / 2;
-      g.fillStyle = '#2a1e28'; g.fillRect(x, y, w, 30);
-      g.fillStyle = hot; g.fillRect(x + w * (h.mid - h.half), y, w * h.half * 2, 30);
-      g.fillStyle = '#ffffff'; g.fillRect(x + w * breathPos() - 3, y - 7, 6, 44);
-    } else if (h.kind === 'rings') {
-      // Củ hành: mỗi lớp một vòng, trúng thì chui vào lớp trong, nhỏ hơn và nhanh hơn
-      const cy = 362, radius = i => 150 - i * (100 / Math.max(1, h.need - 1));
-      g.lineWidth = 15;
-      for (let i = 0; i < h.need; i++) {
-        g.strokeStyle = i < h.hits ? '#1f4a30' : i === h.hits ? '#4a3648' : '#241a26';
-        g.beginPath(); g.arc(cx, cy, radius(i), 0, Math.PI * 2); g.stroke();
-      }
-      const r = radius(h.hits), arc = h.half * Math.PI * 2;
-      g.strokeStyle = hot; g.beginPath(); g.arc(cx, cy, r, h.mid - arc, h.mid + arc); g.stroke();
-      g.fillStyle = '#ffffff';
-      g.beginPath(); g.arc(cx + Math.cos(h.angle) * r, cy + Math.sin(h.angle) * r, 10, 0, Math.PI * 2); g.fill();
-    } else {
-      const n = h.keys.length, step = 62, start = cx - (n - 1) * step / 2;
-      h.keys.forEach((key, i) => {
-        g.fillStyle = i < h.done ? '#1f5a34' : i === h.done ? '#6a4a1a' : '#241a26';
-        g.beginPath(); g.roundRect(start + i * step - 27, 215, 54, 54, 8); g.fill();
-        drawArrow(start + i * step, 242, 17, key, i < h.done ? '#8af09a' : '#ffe3a0');
-      });
-      const w = 420, share = Math.max(0, h.left / h.limit);
-      g.fillStyle = '#2a1e28'; g.fillRect(cx - w / 2, 300, w, 12);
-      g.fillStyle = share < .3 ? '#ff4a3a' : '#ffb347'; g.fillRect(cx - w / 2, 300, w * share, 12);
-      PAD_KEYS.forEach((key, i) => {
-        const b = padBox(i);
-        g.fillStyle = '#2a1820'; g.strokeStyle = h.flash < -.1 ? '#ff4a3a' : '#ffb347'; g.lineWidth = 2;
-        g.beginPath(); g.roundRect(b.x, b.y, b.w, b.h, 12); g.fill(); g.stroke();
-        drawArrow(b.x + b.w / 2, b.y + b.h / 2, 24, key, '#ffe3a0');
-      });
-    }
-  }
-
-
+  const { breathArrow, breathPointer, breathPress, breathTick, drawBreath, startBreath } = createBreath(api);
   let deadline = null;   // { box: { left }, label, done }
   function waitFor(ids, text, limit) {
     objBase = text;
@@ -3464,7 +3332,7 @@ import { createScenes } from '../ui/scenes.js';
     return location.protocol === 'file:' || ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
   })();
   // Chỉ khi bật debug (máy mình, ?debug): cho bộ thử trình duyệt gọi thẳng vài cảnh khó kích hoạt bằng tay
-  if (DEBUG) window.__dev = { DEATHS, deathScene, jumpscare };
+  if (DEBUG) window.__dev = { DEATHS, deathScene, jumpscare, startBreath, busy: () => !!holding };
   const JUMP = 'songhan-jump';
   const cheat = { god: false, freeze: false, fast: false, bright: false };
   let marked = null, warpAt = 0, dbgBox = null, dbgButton = null;

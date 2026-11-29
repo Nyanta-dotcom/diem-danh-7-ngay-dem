@@ -151,3 +151,25 @@ test('hướng dẫn và cài đặt mở được', async ({ page }) => {
   await expect(page.locator('#screen.menu')).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+// Ba trò nín thở: vẽ được, nhận phím, tự kết thúc khi sai quá số lần
+test('ba trò nín thở chạy được', async ({ page }) => {
+  test.skip(!!process.env.BUILD, 'móc debug chỉ có khi chạy trên máy');
+  const errors = watchErrors(page);
+  await fresh(page);
+  await page.locator('#screen button.mi', { hasText: 'Chơi mới' }).click();
+  await page.locator('#screen button.skip').click();
+  await page.locator('#screen button', { hasText: 'Tiếp tục' }).click();
+  await page.locator('#box').click(); await page.locator('#box').click();
+  for (const kind of ['bar', 'rings', 'arrows']) {
+    await page.evaluate(k => window.__dev.startBreath(k), kind);
+    expect(await page.evaluate(() => window.__dev.busy())).toBe(true);
+    await page.waitForTimeout(1200);   // qua lúc chuẩn bị
+    for (let i = 0; i < 8 && await page.evaluate(() => window.__dev.busy()); i++) {
+      await page.keyboard.press(kind === 'arrows' ? 'ArrowUp' : 'Space');
+      await page.waitForTimeout(kind === 'arrows' ? 50 : 230);
+    }
+    await expect.poll(() => page.evaluate(() => window.__dev.busy()), { timeout: 25_000 }).toBe(false);
+  }
+  expect(errors).toEqual([]);
+});
