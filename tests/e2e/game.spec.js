@@ -173,3 +173,24 @@ test('ba trò nín thở chạy được', async ({ page }) => {
   }
   expect(errors).toEqual([]);
 });
+
+// Kéo cần gạt ở nửa trái thì Huy đi theo hướng kéo
+test('cần gạt cảm ứng đi được', async ({ page, isMobile }) => {
+  test.skip(!isMobile || !!process.env.BUILD, 'chỉ cho khung điện thoại, cần móc debug');
+  await fresh(page);
+  await page.locator('#screen button.mi', { hasText: 'Chơi mới' }).click();
+  await page.locator('#screen button.skip').click();
+  await page.locator('#screen button', { hasText: 'Tiếp tục' }).click();
+  await expect(page.locator('#text')).toContainText('Huy giật mình', { timeout: 10_000 });
+  await page.locator('#box').click(); await page.locator('#box').click();
+  await expect(page.locator('#box')).toBeHidden();
+  const before = await page.evaluate(() => window.__dev.pos());
+  await page.mouse.move(200, 250);
+  await page.mouse.down();
+  await page.mouse.move(150, 250, { steps: 5 });   // kéo sang trái
+  await page.waitForTimeout(700);
+  await page.mouse.up();
+  const after = await page.evaluate(() => window.__dev.pos());
+  expect(after[0]).toBeLessThan(before[0]);
+  expect(after[1]).toBe(before[1]);
+});

@@ -5,12 +5,14 @@ import { Story } from '../story/story.js';
 import { Puzzles } from '../story/puzzles.js';
 import balance from '../data/balance.json' with { type: 'json' };
 import { rankScore, rankOf } from '../logic/rank.js';
+import { readStick } from '../logic/stick.js';
 import { settings, storeSettings } from './settings.js';
 import { SOUNDS, EVENTS, tone, noise, voice, breath, setMood, applySettings, setThreatDistance, soundReady, wantedMood } from '../audio/audio.js';
 import { rand, seed as seedRun, seedFromUrl, newSeed, currentSeed } from '../logic/rng.js';
 import { createMenus } from '../ui/menus.js';
 import { createScenes } from '../ui/scenes.js';
 import { createBreath } from '../systems/breath.js';
+import { createTouch } from '../ui/touch.js';
 
 (() => {
   const T = 48;
@@ -58,6 +60,43 @@ import { createBreath } from '../systems/breath.js';
     get nightNo() { return nightNo; },
     get toast() { return toast; },
     get tx() { return tx; },
+    get $() { return $; },
+    get IOS() { return IOS; },
+    get RADAR() { return RADAR; },
+    get SAFE() { return SAFE; },
+    get actionLabel() { return actionLabel; },
+    get advance() { return advance; },
+    get breathPress() { return breathPress; },
+    get busy() { return busy; },
+    get cDown() { return cDown; },
+    set cDown(v) { cDown = v; },
+    get comp() { return comp; },
+    get cutscene() { return cutscene; },
+    get dbgButton() { return dbgButton; },
+    get dbgOpen() { return dbgOpen; },
+    get giveMed() { return giveMed; },
+    get goFull() { return goFull; },
+    get grid() { return grid; },
+    get hero() { return hero; },
+    get interact() { return interact; },
+    get items() { return items; },
+    get lastMove() { return lastMove; },
+    get pauseMenu() { return pauseMenu; },
+    get player() { return player; },
+    get queued() { return queued; },
+    set queued(v) { queued = v; },
+    get setView() { return setView; },
+    get shiftDown() { return shiftDown; },
+    set shiftDown(v) { shiftDown = v; },
+    get slot() { return slot; },
+    get slotList() { return slotList; },
+    get snapCamera() { return snapCamera; },
+    get stalker() { return stalker; },
+    get stepByKey() { return stepByKey; },
+    get stepWait() { return stepWait; },
+    get tapAt() { return tapAt; },
+    get twin() { return twin; },
+    get useSlot() { return useSlot; },
   };
   const $ = id => document.getElementById(id);
   // iOS 15 trở về trước chưa có roundRect: tự vẽ, không thì cả khung hình bị lỗi
@@ -2211,182 +2250,7 @@ import { createBreath } from '../systems/breath.js';
     else if (performance.now() - lastMove >= stepWait()) { lastMove = performance.now(); move(dir); }
   }
 
-  // ---------- Điều khiển cảm ứng: cần gạt nổi bên trái, nút bên phải ----------
-  const REACH = 50;   // cần gạt đi xa nhất; đẩy quá 1,2 lần là chạy
-  let pads = null, stick = null, padSig = '';
-  function setupTouch() {
-    if (!TOUCH) return;
-    document.body.classList.add('touch');
-    const box = mk('div');
-    box.id = 'touch';
-    const button = (id, text, press) => {
-      const b = mk('button', 'tc', text);
-      b.id = id;
-      b.type = 'button';
-      b.addEventListener('pointerdown', ev => { ev.preventDefault(); ev.stopPropagation(); press(); });
-      box.append(b);
-      return b;
-    };
-    const free = fn => () => { if (!busy() && !menuMode) fn(); };
-    pads = {
-      act: button('tc-act', '', () => { if (holding) breathPress(); else if (advance) advance(); else if (!busy() && !menuMode) interact(); }),
-      use: button('tc-use', 'Dùng', free(useSlot)),
-      back: button('tc-back', 'Đi lùi', () => { cDown = !cDown; }),
-      give: button('tc-give', 'Đưa thuốc', free(giveMed)),
-      menu: button('tc-menu', '☰', free(pauseMenu)),
-      full: button('tc-full', '⛶', () => {}),
-    };
-    // Trình duyệt chỉ cho mở toàn màn hình từ sự kiện click. iPhone không cho: chỉ cách thêm vào màn hình chính.
-    pads.full.onclick = () => {
-      const entering = goFull();
-      if (entering) entering.catch(() => { if (IOS) installHelp(); });
-      else installHelp();
-    };
-    // Máy cho toàn màn hình: đang cầm dọc thì một cái chạm là vào và tự xoay ngang
-    if (document.documentElement.requestFullscreen && !IOS && !APP)
-      $('rotate').lastElementChild.textContent = 'Chạm vào đây để chơi toàn màn hình, hoặc xoay ngang điện thoại';
-    // iPhone không cho trang web tự vào toàn màn hình: chỉ cách cài ngay lần đầu vào
-    if (IOS && !APP && !document.documentElement.requestFullscreen) {
-      let seen = false;
-      try { seen = !!localStorage.getItem(INSTALL_SEEN); } catch (e) { /* bỏ qua */ }
-      if (!seen) installHelp();
-    }
-    pads.full.addEventListener('pointerdown', ev => ev.stopImmediatePropagation(), true);
-    // Chặn phóng to bằng hai ngón và kéo cả trang (Safari bỏ qua lời dặn trong thẻ viewport)
-    document.addEventListener('gesturestart', ev => ev.preventDefault());
-    document.addEventListener('touchmove', ev => {
-      if (!ev.target.closest?.('#panel, #screen, #dbg, #install, input')) ev.preventDefault();
-    }, { passive: false });
-    // Bàn phím điện thoại che nửa dưới: đang gõ thì đẩy khung game lên đầu
-    document.addEventListener('focusin', ev => { if (ev.target.matches?.('#panel input:not([type=range])')) document.body.classList.add('typing'); });
-    document.addEventListener('focusout', () => document.body.classList.remove('typing'));
-    pads.base = mk('div');
-    pads.base.id = 'tc-stick';
-    pads.base.append(pads.knob = mk('i'));
-    box.append(pads.base);
-    document.body.append(box);
-    // Chữ nhắc phím nằm trong bảng, màn hình, thanh trên: đổi ngay khi vừa hiện ra
-    const retext = node => {
-      if (node.nodeType === 3) { const t = tx(node.data); if (t !== node.data) node.data = t; }
-      else for (const child of node.childNodes) retext(child);
-    };
-    new MutationObserver(list => {
-      for (const m of list) if (m.type === 'characterData') retext(m.target); else m.addedNodes.forEach(retext);
-    }).observe($('wrap'), { childList: true, subtree: true, characterData: true });
-
-    addEventListener('pointerdown', ev => {
-      if (stick || menuMode || busy() || ev.clientX > innerWidth / 2 || ev.target.closest('button, input, #panel, #screen, #box, #dbg, #scare')) return;
-      stick = { id: ev.pointerId, x: ev.clientX, y: ev.clientY, at: performance.now(), moved: false, code: null, run: false, from: ev };
-      pads.base.style.left = `${ev.clientX}px`;
-      pads.base.style.top = `${ev.clientY}px`;
-      pads.base.style.display = 'block';
-      pads.knob.style.transform = '';
-    });
-    addEventListener('pointermove', ev => {
-      if (!stick || ev.pointerId !== stick.id) return;
-      const dx = ev.clientX - stick.x, dy = ev.clientY - stick.y, far = Math.hypot(dx, dy);
-      const k = far > REACH ? REACH / far : 1;
-      pads.knob.style.transform = `translate(${dx * k}px, ${dy * k}px)`;
-      const code = far < 14 ? null : Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'ArrowRight' : 'ArrowLeft') : (dy > 0 ? 'ArrowDown' : 'ArrowUp');
-      if (code) stick.moved = true;
-      stick.run = far > REACH * 1.2;
-      shiftDown = stick.run;
-      pads.base.classList.toggle('run', stick.run);
-      if (code === stick.code) return;
-      if (stick.code) held.delete(stick.code);
-      stick.code = code;
-      if (!code) return;
-      held.add(code);
-      const now = performance.now();
-      if (busy()) return;
-      if (now - lastMove >= stepWait()) stepByKey(code, now); else queued = code;
-    });
-    const lift = ev => {
-      if (!stick || ev.pointerId !== stick.id) return;
-      const { moved, at, from } = stick;
-      dropStick();
-      // Chạm nhanh không kéo vào khung game: xem, nói chuyện, đi một ô như trước
-      if (ev.type === 'pointerup' && !moved && performance.now() - at < 300 && from.target === cv) tapAt(from);
-    };
-    addEventListener('pointerup', lift);
-    addEventListener('pointercancel', lift);
-    addEventListener('blur', () => stick && dropStick());
-  }
-  const INSTALL_SEEN = 'songhan-ios-help';
-  function installHelp() {
-    if ($('install')) return;
-    const box = mk('div');
-    box.id = 'install';
-    const card = mk('div');
-    card.append(mk('b', '', 'Chơi toàn màn hình trên iPhone'));
-    for (const line of ['iPhone không cho trang web tự phóng to. Cài một lần, từ đó mở là toàn màn hình.', '1. Mở game bằng Safari (đang ở trong Zalo, Messenger thì bấm ⋯ rồi mở bằng trình duyệt).', '2. Bấm nút Chia sẻ (ô vuông có mũi tên lên).', '3. Chọn "Thêm vào MH chính", rồi "Thêm".', '4. Mở game từ biểu tượng Bảy Đêm và xoay ngang.',
-      'Lưu ý: bản lưu trong biểu tượng tách riêng với bản lưu trong Safari. Nên cài trước khi chơi.']) card.append(mk('p', '', line));
-    const close = mk('button', '', 'Đã hiểu');
-    close.type = 'button';
-    close.onclick = () => {
-      box.remove();
-      try { localStorage.setItem(INSTALL_SEEN, '1'); } catch (e) { /* bỏ qua */ }
-    };
-    card.append(close);
-    box.append(card);
-    document.body.append(box);
-  }
-  // Điện thoại cầm ngang: cao đúng màn hình, bề ngang khung nới theo tỉ lệ máy (hình không méo, chỉ thấy rộng hơn)
-  function fitTouch() {
-    if (!TOUCH || innerWidth <= innerHeight) return;   // cầm dọc đã có màn nhắc xoay
-    const css = getComputedStyle(document.documentElement), inset = name => parseFloat(css.getPropertyValue(name)) || 0;
-    const width = Math.min(1700, Math.max(960, Math.ceil(624 * innerWidth / innerHeight)));   // 1700: iPhone lớn còn thanh Safari rất dẹt
-    const scale = Math.min(innerWidth / width, innerHeight / 624);
-    setView(width);
-    const wrap = $('wrap'), edge = Math.max(8, inset('--sar') - 12);   // khoảng cách nút tới mép phải, khớp CSS
-    wrap.style.width = `${width}px`;
-    document.documentElement.style.setProperty('--scale', scale);
-    SAFE.l = inset('--sal') / scale;
-    SAFE.r = inset('--sar') / scale;
-    SAFE.b = inset('--sab') / scale;
-    SAFE.act = (edge + 86 + 8) / scale;
-    for (const [name, value] of [['--il', SAFE.l], ['--ir', SAFE.r], ['--ib', SAFE.b], ['--act', SAFE.act], ['--tr', (edge + 104) / scale]])
-      wrap.style.setProperty(name, `${Math.round(value)}px`);
-    RADAR.r = 60;   // màn nhỏ: radar to hơn để còn nhận ra các chấm
-    RADAR.x = width - SAFE.act - 70;
-    RADAR.y = 548 - SAFE.b;
-    if (grid && player) snapCamera();
-  }
-  function dropStick() {
-    if (stick.code) held.delete(stick.code);
-    stick = null;
-    shiftDown = false;
-    pads.base.style.display = 'none';
-  }
-  // Mỗi khung hình: nút nào hiện, chữ gì. Chỉ đụng vào trang khi có thay đổi.
-  function updateTouch() {
-    if (!pads) return;
-    if (stick && menuMode) dropStick();
-    if (dbgButton) dbgButton.style.display = holding ? 'none' : '';   // màn nhỏ: nút debug đè lên chữ nín thở
-    if (stick && stick.code && !busy()) { held.add(stick.code); shiftDown = stick.run; }   // sang cảnh mới vẫn đi tiếp
-    const shown = id => $(id).style.display !== 'none' && $(id).style.display !== '';
-    const play = !menuMode && !shown('screen') && !shown('scare') && !dbgOpen();
-    const free = play && !busy();
-    const mirror = free && [stalker, twin].some(w => w && w.type === 'mirror');
-    if (!mirror && cDown && play) cDown = false;
-    const label = holding ? 'Nín thở' : advance ? 'Tiếp' : !free ? '' : hidden ? 'Ra' : actionLabel();
-    const item = free ? slotList()[slot] || slotList()[0] : null;
-    const view = {
-      act: play && !shown('panel') && (!!advance || (!!holding && holding.kind !== 'arrows') || (free && !cutscene)),
-      use: free && !hidden, back: mirror, menu: free,
-      give: free && hero === 'huy' && !!comp && !comp.shield && (items().med || 0) > 0,
-      full: !APP && !document.fullscreenElement && (IOS || !!document.documentElement.requestFullscreen) && (menuMode || free) && !(shown('screen') && $('screen').dismiss),
-    };
-    const sig = JSON.stringify([view, label, item && item.icon, cDown]);
-    if (sig === padSig) return;
-    padSig = sig;
-    for (const [key, on] of Object.entries(view)) pads[key].style.display = on ? 'flex' : 'none';
-    pads.act.textContent = label || '✋';
-    pads.act.classList.toggle('idle', !label);
-    pads.use.textContent = item ? `${item.icon} Dùng` : 'Dùng';
-    pads.back.classList.toggle('on', cDown);
-  }
-
+  const { fitTouch, setupTouch, updateTouch } = createTouch(api);
   // Đang chạy không, và bước kế tiếp phải cách bước trước bao lâu (máu thấp thì chậm lại)
   const sprinting = () => shiftDown && !exhausted && held.size > 0;
   const stepWait = () => (sprinting() ? RUN_MS * (weak() ? P.weakRun : 1) : WALK_MS * (weak() ? P.weakWalk : 1)) * (cheat.fast ? .5 : 1);
@@ -3332,7 +3196,7 @@ import { createBreath } from '../systems/breath.js';
     return location.protocol === 'file:' || ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
   })();
   // Chỉ khi bật debug (máy mình, ?debug): cho bộ thử trình duyệt gọi thẳng vài cảnh khó kích hoạt bằng tay
-  if (DEBUG) window.__dev = { DEATHS, deathScene, jumpscare, startBreath, busy: () => !!holding };
+  if (DEBUG) window.__dev = { DEATHS, deathScene, jumpscare, startBreath, busy: () => !!holding, pos: () => [player.x, player.y] };
   const JUMP = 'songhan-jump';
   const cheat = { god: false, freeze: false, fast: false, bright: false };
   let marked = null, warpAt = 0, dbgBox = null, dbgButton = null;
