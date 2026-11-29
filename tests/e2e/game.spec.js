@@ -117,3 +117,37 @@ test('cùng seed thì cùng đáp án', async ({ page }) => {
   expect(first.length).toBeGreaterThan(50);
   expect(second).toBe(first);
 });
+
+// Cảnh chết: mỗi tình huống chiếu được, không lỗi (gọi thẳng qua móc debug, khỏi phải chơi tới lúc chết)
+test('mọi cảnh chết chiếu được', async ({ page }) => {
+  test.skip(!!process.env.BUILD, 'móc debug chỉ có khi chạy trên máy');
+  const errors = watchErrors(page);
+  await fresh(page);
+  const kinds = await page.evaluate(() => Object.keys(window.__dev.DEATHS));
+  expect(kinds.length).toBeGreaterThan(5);
+  for (const kind of kinds) {
+    await page.evaluate(k => window.__dev.deathScene(k, 'thử', 300), kind);
+    await expect(page.locator('#scare')).toBeHidden();
+  }
+  await page.evaluate(() => window.__dev.jumpscare(300));
+  expect(errors).toEqual([]);
+});
+
+test('hướng dẫn và cài đặt mở được', async ({ page }) => {
+  const errors = watchErrors(page);
+  await fresh(page);
+  await page.locator('#screen button.mi', { hasText: 'Hướng dẫn' }).click();
+  await expect(page.locator('#screen h2')).toHaveText('HƯỚNG DẪN CHƠI');
+  const tabs = page.locator('#screen .gtabs button');
+  const n = await tabs.count();
+  expect(n).toBe(6);
+  for (let i = 0; i < n; i++) await tabs.nth(i).click();
+  await page.keyboard.press('Escape');
+  await page.locator('#screen button.mi', { hasText: 'Cài đặt' }).click();
+  await expect(page.locator('#screen')).toContainText('CÀI ĐẶT');
+  await page.locator('#screen button', { hasText: 'Ác mộng' }).click();
+  await page.locator('#screen button', { hasText: 'Vừa' }).first().click();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#screen.menu')).toBeVisible();
+  expect(errors).toEqual([]);
+});
