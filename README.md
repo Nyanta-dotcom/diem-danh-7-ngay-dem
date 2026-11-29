@@ -150,7 +150,7 @@ Vòng đỏ lan quanh chấm nghĩa là **nó đã thấy bạn**.
 
 ## 🛠️ Dành cho người tò mò
 
-> ⚠️ Mã nguồn chứa toàn bộ cốt truyện và đáp án. Muốn chơi cho trọn thì đừng mở `story.js` trước.
+> ⚠️ Mã nguồn chứa toàn bộ cốt truyện và đáp án. Muốn chơi cho trọn thì đừng mở `src/story/story.js` trước.
 
 <details>
 <summary><b>Điểm nhấn kỹ thuật</b></summary>
@@ -158,7 +158,7 @@ Vòng đỏ lan quanh chấm nghĩa là **nó đã thấy bạn**.
 <br>
 
 - **Không thư viện, không bước build:** HTML, CSS và JavaScript thuần.
-- **Hình pixel vẽ bằng code:** nhân vật, đồ vật, bản đồ sinh trong `sprites.js`; chỉ ảnh chân dung trong hội thoại là file ảnh.
+- **Hình pixel vẽ bằng code:** nhân vật, đồ vật, bản đồ sinh trong `src/world/sprites.js`; chỉ ảnh chân dung trong hội thoại là file ảnh.
 - **Âm thanh tổng hợp bằng Web Audio API:** mưa, nhạc, tiếng gõ, tiếng thở, tiếng hét; không có file âm thanh nào.
 - **Bóng đêm có tầm nhìn:** dò tia để tường chắn sáng, phòng bên kia tường vẫn tối.
 - **Quái biết tìm đường** và phản ứng theo tầm nhìn, tiếng động.
@@ -169,26 +169,30 @@ Vòng đỏ lan quanh chấm nghĩa là **nó đã thấy bạn**.
 
 </details>
 
-<details>
-<summary><b>Cấu trúc dự án</b></summary>
+### 📂 Cấu trúc dự án
 
 ```text
 diem-danh-7-ngay-dem/
-├── index.html              # Khung game, giao diện và CSS
-├── engine.js               # Vẽ, di chuyển, hội thoại, quái, âm thanh, cảm ứng
-├── story.js                # Bảy đêm: lời thoại, câu đố, kết thúc
-├── puzzles.js              # Thao tác của từng câu đố
-├── campus.js               # Ghép các khu thành bản đồ trường
-├── sprites.js              # Hình pixel
-├── anh/                    # Ảnh chân dung trong hội thoại
-├── readme/                 # Ảnh cho trang giới thiệu này
-├── manifest.webmanifest    # Cài lên màn hình chính điện thoại
-├── icon-*.png              # Biểu tượng
-├── robots.txt              # Dặn máy tìm kiếm không lập chỉ mục
-└── vercel.json             # Cấu hình deploy
+├── index.html                # Khung trang: canvas game, thanh trên, hộp thoại
+├── css/
+│   └── style.css             # Toàn bộ giao diện: menu, bảng, nút cảm ứng
+├── src/
+│   ├── core/
+│   │   └── engine.js         # Bộ máy: vẽ, bóng đêm, quái, âm thanh, cảm ứng
+│   ├── story/
+│   │   ├── story.js          # Bảy đêm: lời thoại, câu đố, kết thúc
+│   │   └── puzzles.js        # Thao tác từng câu đố: ổ khóa, bàn phím, đồng hồ
+│   └── world/
+│       ├── campus.js         # Ghép các khu thành bản đồ trường
+│       └── sprites.js        # Hình pixel vẽ bằng code
+├── assets/
+│   ├── anh/                  # Ảnh chân dung trong hội thoại
+│   └── icons/                # Biểu tượng cài lên màn hình chính
+├── readme/                   # Ảnh cho trang giới thiệu này
+├── manifest.webmanifest      # Cài game lên màn hình chính điện thoại
+├── robots.txt                # Dặn máy tìm kiếm không lập chỉ mục
+└── vercel.json               # Cấu hình deploy trên Vercel
 ```
-
-</details>
 
 <details>
 <summary><b>Chạy trên máy</b></summary>
@@ -205,7 +209,7 @@ python -m http.server 8000
 
 ## 📷 Về ảnh trong game
 
-Ảnh trong thư mục `anh/` chỉ dùng cho game này. Không sao chép hay dùng vào việc khác. Ai có mặt trong game muốn gỡ ảnh hoặc tên, hãy báo chủ repo.
+Ảnh trong thư mục `assets/anh/` chỉ dùng cho game này. Không sao chép hay dùng vào việc khác. Ai có mặt trong game muốn gỡ ảnh hoặc tên, hãy báo chủ repo.
 
 ---
 

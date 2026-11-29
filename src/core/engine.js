@@ -486,7 +486,7 @@
     const pic = look && PHOTOS[look];
     photo.style.display = pic ? 'block' : 'none';
     if (pic) {
-      photo.style.backgroundImage = `url("anh/${pic[0]}.png")`;
+      photo.style.backgroundImage = `url("assets/anh/${pic[0]}.png")`;
       photo.style.backgroundSize = pic[1] || 'cover';
       photo.style.backgroundPosition = pic[2] || 'center';
       photo.style.filter = pic[3] || '';
@@ -876,7 +876,7 @@
     const pic = PHOTOS[look];
     if (pic) {
       const d = mk('div', 'pz-pic');
-      d.style.backgroundImage = `url("anh/${pic[0]}.png")`;
+      d.style.backgroundImage = `url("assets/anh/${pic[0]}.png")`;
       d.style.backgroundSize = pic[1] || 'cover';
       d.style.backgroundPosition = pic[2] || 'center';
       return d;
@@ -1419,7 +1419,7 @@
         let art;
         if (pic) {
           art = mk('div', 'portrait');
-          art.style.backgroundImage = `url("anh/${pic[0]}.png")`;
+          art.style.backgroundImage = `url("assets/anh/${pic[0]}.png")`;
           art.style.backgroundSize = pic[1] || 'cover';
           art.style.backgroundPosition = pic[2] || 'center';
         } else {
