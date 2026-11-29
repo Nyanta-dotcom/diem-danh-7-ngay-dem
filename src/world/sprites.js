@@ -1,6 +1,8 @@
 // Hình pixel: nhân vật, đồ vật và nền bản đồ.
 // Mỗi ô rộng 16 x 16 điểm, khi vẽ ra màn hình được phóng to 3 lần.
-const Sprites = (() => {
+import { Campus } from './campus.js';
+
+export const Sprites = (() => {
   const SKIN = '#ecc4a0';
   const NAVY = '#1f2d5a', RED = '#b8262c', DARK = '#202530';
 

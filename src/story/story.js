@@ -1,6 +1,6 @@
 // Cốt truyện "Bảy đêm": bản đồ, 7 đêm, câu đố và 4 kết thúc.
 // Muốn đổi lời thoại hay tên nhân vật thì sửa ở file này.
-const Story = (() => {
+export const Story = (() => {
   // Mỗi bản đồ 20 x 13 ô.  . sàn   # tường   D bàn   B kệ/thùng   L tủ   G cây
   const MAPS = {
     // Phòng y tế. H giường bệnh   C tủ thuốc   D bàn y tá   Q ghế chờ

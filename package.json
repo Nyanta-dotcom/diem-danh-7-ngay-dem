@@ -1,0 +1,21 @@
+{
+  "name": "song-han-bay-dem",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Sông Hàn: Bảy Đêm - game trinh thám kinh dị chạy trên trình duyệt",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 5179",
+    "build": "vite build",
+    "preview": "vite preview --port 5180",
+    "test": "npm run test:unit && npm run test:story",
+    "test:unit": "vitest run",
+    "test:story": "node tests/story/run.mjs",
+    "test:e2e": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.1",
+    "vite": "^8.4.0",
+    "vitest": "^5.1.2"
+  }
+}

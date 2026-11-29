@@ -1,7 +1,7 @@
 // Mỗi câu đố một kiểu thao tác: ổ khóa, bàn phím, đồng hồ, thẻ xếp chỗ, soi cận cảnh...
 // Chỉ đổi cách bấm; câu hỏi và đáp án vẫn do story.js quyết định.
 // build(host, ui, { submit, sound, portrait, items, options }) trả về hàm nhận phím (hoặc null).
-const Puzzles = (() => {
+export const Puzzles = (() => {
   const el = (tag, cls, text) => {
     const x = document.createElement(tag);
     if (cls) x.className = cls;

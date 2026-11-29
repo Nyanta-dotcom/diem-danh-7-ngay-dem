@@ -1,4 +1,9 @@
 // Bộ máy game: vẽ bản đồ, di chuyển, hội thoại, câu đố, rượt đuổi.
+import { Sprites } from '../world/sprites.js';
+import { Campus } from '../world/campus.js';
+import { Story } from '../story/story.js';
+import { Puzzles } from '../story/puzzles.js';
+
 (() => {
   const T = 48;
   const $ = id => document.getElementById(id);

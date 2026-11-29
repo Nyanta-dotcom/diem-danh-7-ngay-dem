@@ -177,6 +177,7 @@ diem-danh-7-ngay-dem/
 ├── css/
 │   └── style.css             # Toàn bộ giao diện: menu, bảng, nút cảm ứng
 ├── src/
+│   ├── main.js               # Điểm vào, Vite đóng gói từ đây
 │   ├── core/
 │   │   └── engine.js         # Bộ máy: vẽ, bóng đêm, quái, âm thanh, cảm ứng
 │   ├── story/
@@ -185,12 +186,15 @@ diem-danh-7-ngay-dem/
 │   └── world/
 │       ├── campus.js         # Ghép các khu thành bản đồ trường
 │       └── sprites.js        # Hình pixel vẽ bằng code
-├── assets/
-│   ├── anh/                  # Ảnh chân dung trong hội thoại
-│   └── icons/                # Biểu tượng cài lên màn hình chính
+├── public/                   # Chép nguyên lên web
+│   ├── assets/anh/           # Ảnh chân dung trong hội thoại
+│   ├── assets/icons/         # Biểu tượng cài lên màn hình chính
+│   ├── manifest.webmanifest  # Cài game lên màn hình chính điện thoại
+│   └── robots.txt            # Dặn máy tìm kiếm không lập chỉ mục
+├── tests/                    # unit (Vitest), story (chơi thử bằng máy), e2e (Playwright)
+├── docs/                     # GDD, kiến trúc, dữ liệu, asset, kế hoạch, phiếu playtest
 ├── readme/                   # Ảnh cho trang giới thiệu này
-├── manifest.webmanifest      # Cài game lên màn hình chính điện thoại
-├── robots.txt                # Dặn máy tìm kiếm không lập chỉ mục
+├── vite.config.js            # Đóng gói và chạy thử
 └── vercel.json               # Cấu hình deploy trên Vercel
 ```
 
@@ -199,17 +203,23 @@ diem-danh-7-ngay-dem/
 
 <br>
 
-Tải về rồi mở `index.html`, hoặc chạy một máy chủ tĩnh:
+Cần Node 20 trở lên.
 
 ```bash
-python -m http.server 8000
+npm install
+npm run dev        # chơi ở http://localhost:5179
+npm test           # thử logic và cả 7 đêm
+npm run test:e2e   # thử trên Chrome: máy tính và điện thoại
+npm run build      # đóng gói ra dist/
 ```
+
+Chi tiết trong [docs/](docs/README.md).
 
 </details>
 
 ## 📷 Về ảnh trong game
 
-Ảnh trong thư mục `assets/anh/` chỉ dùng cho game này. Không sao chép hay dùng vào việc khác. Ai có mặt trong game muốn gỡ ảnh hoặc tên, hãy báo chủ repo.
+Ảnh trong thư mục `public/assets/anh/` chỉ dùng cho game này. Không sao chép hay dùng vào việc khác. Ai có mặt trong game muốn gỡ ảnh hoặc tên, hãy báo chủ repo.
 
 ---
 
