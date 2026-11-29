@@ -1,6 +1,6 @@
 // Bản đồ trường lớn: ghép các khu lại thành một, nối với nhau bằng lối đi.
 // Mỗi khu rộng 20 x 13 ô, cả trường 60 x 39 ô.
-const Campus = (() => {
+export const Campus = (() => {
   const ZONES = {
     vuon:      { map: 'garden',    ox: 0,  oy: 0,  title: 'Vườn trường',    short: 'Vườn', color: '#2f5a2c', outdoor: true },
     yard:      { map: 'yard',      ox: 20, oy: 0,  title: 'Sân trước cổng', short: 'Sân trước', color: '#7a6a58', outdoor: true },

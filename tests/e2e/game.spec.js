@@ -1,0 +1,97 @@
+import { test, expect } from '@playwright/test';
+
+// Lỗi trình duyệt chặn rung khi chưa chạm màn hình: không phải lỗi game
+const IGNORE = [/navigator\.vibrate/];
+
+function watchErrors(page) {
+  const errors = [];
+  page.on('pageerror', e => errors.push(String(e)));
+  page.on('console', m => { if (m.type() === 'error' && !IGNORE.some(r => r.test(m.text()))) errors.push(m.text()); });
+  page.on('requestfailed', r => errors.push('tải hỏng: ' + r.url()));
+  return errors;
+}
+
+async function fresh(page) {
+  await page.goto('/');
+  await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); localStorage.setItem('songhan-ios-help', '1'); });
+  await page.goto('/');
+}
+
+// Đo thời gian mỗi khung hình trong ms giây
+const measureFrames = (page, ms = 3000) => page.evaluate(ms => new Promise(done => {
+  const gaps = []; let last = performance.now();
+  const end = last + ms;
+  const tick = now => { gaps.push(now - last); last = now; if (now < end) requestAnimationFrame(tick); else done(gaps); };
+  requestAnimationFrame(tick);
+}), ms);
+
+test('trang chủ mở được, không lỗi', async ({ page }) => {
+  const errors = watchErrors(page);
+  await fresh(page);
+  await expect(page.locator('#screen.menu')).toBeVisible();
+  await expect(page.locator('#screen .logo')).toHaveText('BẢY ĐÊM');
+  await expect(page.locator('#screen button.mi', { hasText: 'Chơi mới' })).toBeVisible();
+  await page.waitForTimeout(800);
+  expect(errors).toEqual([]);
+});
+
+test('chơi mới: cuộc gọi mở đầu, bỏ qua, vào đêm 1, tạm dừng', async ({ page }) => {
+  const errors = watchErrors(page);
+  await fresh(page);
+  await page.locator('#screen button.mi', { hasText: 'Chơi mới' }).click();
+  await expect(page.locator('#screen.call')).toBeVisible();
+  await expect(page.locator('#screen.call h2')).toHaveText('NHIÊN');
+  await page.locator('#screen button.skip').click();
+  await expect(page.locator('#screen h1')).toHaveText('ĐÊM 1');
+  await page.locator('#screen button', { hasText: 'Tiếp tục' }).click();
+  await expect(page.locator('#box')).toBeVisible();
+  await expect(page.locator('#text')).toContainText('Huy giật mình', { timeout: 10_000 });
+  await page.locator('#box').click(); await page.locator('#box').click();
+  await expect(page.locator('#box')).toBeHidden();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#screen h2')).toHaveText('TẠM DỪNG');
+  expect(errors).toEqual([]);
+});
+
+test('điện thoại có cần gạt và nút', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'chỉ cho khung điện thoại');
+  await fresh(page);
+  await expect(page.locator('body.touch')).toHaveCount(1);
+  await page.locator('#screen button.mi', { hasText: 'Chơi mới' }).click();
+  await page.locator('#screen button.skip').click();
+  await page.locator('#screen button', { hasText: 'Tiếp tục' }).click();
+  await expect(page.locator('#tc-act')).toBeVisible();
+  // Hết hội thoại thì hiện nút tạm dừng
+  await expect(page.locator('#text')).toContainText('Huy giật mình', { timeout: 10_000 });
+  await page.locator('#box').click(); await page.locator('#box').click();
+  await expect(page.locator('#tc-menu')).toBeVisible();
+  // Khung game kín bề ngang, không có viền
+  const box = await page.locator('#cv').boundingBox();
+  expect(Math.round(box.width)).toBe(844);
+});
+
+// Nhảy thẳng vào từng đêm bằng cách của nút debug, chơi vài giây, đo khung hình
+for (let night = 1; night <= 7; night++) {
+  test(`đêm ${night} vào được, khung hình ổn`, async ({ page }) => {
+    test.skip(!!process.env.BUILD, 'bản đóng gói không có file nguồn để nhảy đêm');
+    const errors = watchErrors(page);
+    await fresh(page);
+    await page.evaluate(async n => {
+      const { Story } = await import('/src/story/story.js');
+      const state = Story.debugState(n - 1);
+      localStorage.setItem('songhan-bay-dem', JSON.stringify({ chapter: n - 1, stage: 0, state }));
+      sessionStorage.setItem('songhan-jump', '{}');
+    }, night);
+    await page.goto('/');
+    if (night === 1) await page.locator('#screen button.skip').click();
+    // Đêm 6 mở bằng đoạn chơi vai Nhiên
+    await expect(page.locator('#screen h1')).toHaveText(night === 6 ? 'GÓC NHÌN KHÁC' : `ĐÊM ${night}`, { timeout: 15_000 });
+    await page.locator('#screen button', { hasText: 'Tiếp tục' }).click();
+    await page.waitForTimeout(1500);
+    const gaps = (await measureFrames(page)).sort((a, b) => a - b);
+    const avg = gaps.reduce((s, g) => s + g, 0) / gaps.length, p95 = gaps[Math.floor(gaps.length * .95)];
+    console.log(`đêm ${night}: trung bình ${avg.toFixed(1)} ms/khung (${(1000 / avg).toFixed(0)} fps), 5% chậm nhất ${p95.toFixed(1)} ms`);
+    expect(avg).toBeLessThan(34);   // máy thử không có card đồ họa: chỉ chặn lỗi tụt khung nặng
+    expect(errors).toEqual([]);
+  });
+}
