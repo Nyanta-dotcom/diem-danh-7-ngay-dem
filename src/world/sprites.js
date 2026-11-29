@@ -451,8 +451,9 @@ export const Sprites = (() => {
 
   // Nền bản đồ, vẽ một lần rồi dùng lại
   const BOOKS = ['#8a2b2b', '#2b5a8a', '#2b6a3a', '#a8843a', '#5a3a7a', '#c8c0a8', '#3a3a3a'];
-  function map(name, grid, night) {
-    const key = `map|${name}|${night}`;
+  // tag: phân biệt bản đã sửa lưới (trên bản đồ trường) với bản vẽ riêng của phòng đó
+  function map(name, grid, night, tag = '') {
+    const key = `map|${name}|${night}|${tag}`;
     if (cache.has(key)) return cache.get(key);
     const c = canvas(320, 208), g = c.getContext('2d'), p = pen(g);
     let seed = 1234 + name.length * 977;
@@ -717,10 +718,18 @@ export const Sprites = (() => {
     const key = 'campus|' + names.map(n => (nightOf(n) ? 1 : 0)).join('');
     if (cache.has(key)) return cache.get(key);
     const c = canvas(Campus.W * 16, Campus.H * 16), g = c.getContext('2d'), p = pen(g);
+    // Bụi cây đứng lẻ giữa khu mà lối đi chạy qua thì bỏ đi, không thì bị lát đá đè lên nham nhở.
+    // Hàng cây ở rìa khu giữ nguyên: lối đi mở một cửa qua đó.
+    const lane = new Set();
+    for (const [x1, y1, x2, y2] of Campus.PATHS) for (let y = y1; y <= y2; y++) for (let x = x1; x <= x2; x++) lane.add(x + ',' + y);
+    const ground = {};
     for (const n of names) {
       const z = Campus.ZONES[n];
       const src = z.map === 'garden' ? Campus.GARDEN : maps[z.map];
-      g.drawImage(map(z.map, src, nightOf(n)), z.ox * 16, z.oy * 16);
+      ground[n] = src.map((row, y) => [...row].map((c, x) =>
+        (c === 'G' && x > 0 && x < 19 && y > 0 && y < 12 && lane.has((z.ox + x) + ',' + (z.oy + y)) ? '.' : c)).join(''));
+      const changed = ground[n].some((row, y) => row !== src[y]);
+      g.drawImage(map(z.map, ground[n], nightOf(n), changed ? 'campus' : ''), z.ox * 16, z.oy * 16);
     }
     const G = Campus.grid(maps);
     let seed = 99;
@@ -749,8 +758,8 @@ export const Sprites = (() => {
     const carved = (x, y) => {
       const n = Campus.zoneAt(x, y);
       if (!n) return true;
-      const z = Campus.ZONES[n], src = z.map === 'garden' ? Campus.GARDEN : maps[z.map];
-      return src[y - z.oy][x - z.ox] !== '.';
+      const z = Campus.ZONES[n];
+      return ground[n][y - z.oy][x - z.ox] !== '.';
     };
     // Hành lang trong nhà được tường bao quanh, không để trống ra vườn
     for (const k of indoor) {
