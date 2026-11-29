@@ -111,9 +111,9 @@
   // sight: tầm nhìn; memory: đuổi dai bao lâu; snuff: tắt đèn pin bao lâu / bao lâu một lần
   // lunge: hồi chiêu lao tới (0 = không có); guard: nhịp bước bác Vinh; eye: tầm đèn của ông; half: vùng nín thở
   const TIERS = {
-    easy: { dmg: 25, ke: 140, blind: 140, mirror: 140, patrol: 700, sight: 5, memory: 6000, delay: 7000, snuff: 2500, snuffEvery: 22000, lunge: 0, guard: 500, eye: 4, block: false, half: .17 },
-    normal: { dmg: 34, ke: 135, blind: 135, mirror: 135, patrol: 600, sight: 6, memory: 8000, delay: 5500, snuff: 3500, snuffEvery: 15000, lunge: 9000, guard: 440, eye: 5, block: true, half: .14 },
-    nightmare: { dmg: 50, ke: 128, blind: 128, mirror: 128, patrol: 480, sight: 7, memory: 11000, delay: 3500, snuff: 4500, snuffEvery: 10000, lunge: 5500, guard: 370, eye: 6, block: true, half: .11 },
+    easy: { dmg: 25, ke: 140, blind: 140, mirror: 140, patrol: 700, sight: 5, memory: 6000, delay: 7000, snuff: 2500, snuffEvery: 22000, lunge: 0, guard: 500, eye: 4, block: false },
+    normal: { dmg: 34, ke: 135, blind: 135, mirror: 135, patrol: 600, sight: 6, memory: 8000, delay: 5500, snuff: 3500, snuffEvery: 15000, lunge: 9000, guard: 440, eye: 5, block: true },
+    nightmare: { dmg: 50, ke: 128, blind: 128, mirror: 128, patrol: 480, sight: 7, memory: 11000, delay: 3500, snuff: 4500, snuffEvery: 10000, lunge: 5500, guard: 370, eye: 6, block: true },
   };
   const tier = () => (state.mode === 'nightmare' ? 'nightmare' : TIERS[settings.difficulty] ? settings.difficulty : 'normal');
   const cfg = () => TIERS[tier()];
@@ -1249,7 +1249,7 @@
     ]],
     ['⌨ Phím bấm', 'KEYS'],
     ['🏃 Sinh tồn', [
-      ['🚪', 'Trốn', ['Đứng cạnh tủ, bàn, bụi cây rồi bấm E.', 'Nó tới lục thì bấm đúng lúc để nín thở.']],
+      ['🚪', 'Trốn', ['Đứng cạnh tủ, bàn, bụi cây rồi bấm E.', 'Nó tới lục: qua một trò nín thở, mỗi lần một khác.']],
       ['🔦', 'Đèn pin', ['Làm quái choáng, tốn 25 pin.', 'Chỉ có tác dụng khi bạn nhìn thấy nó.']],
       ['🥫', 'Ném lon', ['Tiếng keng dụ quái đi chỗ khác.', 'Bóng trong gương không nghe.']],
       ['👟', 'Chạy', ['Giữ Shift, nhưng hết hơi thì đi chậm.', 'Chạy gây tiếng động.']],
@@ -1270,6 +1270,7 @@
       ['🪞', 'Bóng trong gương', ['Nhìn thẳng thì đứng im, quay lưng là tới.', 'Giữ C để đi lùi.']],
       ['🔑', 'Bác Vinh', ['Cầm đèn đi tuần, bị chiếu trúng là thua.', 'Nghe chùm chìa leng keng thì nấp.']],
       ['👂', 'Chơi bằng Nhiên', ['Không đèn: nhìn bằng tiếng động. F để gõ.', 'Chạy, giẫm kính là ồn.']],
+      ['📡', 'Dò trên radar', ['Đỏ: Điểm Danh. Tím: Tiếng gõ.', 'Xanh: Gương. Ô cam: bác Vinh.']],
     ]],
     ['🏁 Kết thúc', [
       ['4️⃣', 'Bốn kết', ['Có một kết bí mật.', 'Lựa chọn của bạn đổi đoạn kết.']],
@@ -2097,13 +2098,40 @@
       const size = 6 + Math.round(Math.sin(now / 180));
       g.fillStyle = '#ffd24a'; g.fillRect(x + Math.cos(ang) * d - size / 2, y + Math.sin(ang) * d - size / 2, size, size);
     }
-    g.fillStyle = '#ff3a3a'; g.fillRect(x - 4, y - 4, 8, 8);
+    drawRadarFoes(now, a);
+    g.fillStyle = '#ffffff'; g.fillRect(x - 3, y - 3, 6, 6);   // người chơi
     // Nhãn phím (màn cảm ứng thì không có)
     if (TOUCH) { g.restore(); return; }
     g.fillStyle = '#171019'; g.strokeStyle = '#8a7a6a'; g.lineWidth = 1.5;
     g.beginPath(); g.roundRect(x + r - 16, y + r - 15, 24, 22, 5); g.fill(); g.stroke();
     g.font = 'bold 13px Consolas, monospace'; g.textAlign = 'center'; g.fillStyle = '#ffe3a0'; g.fillText('M', x + r - 4, y + r + 1);
     g.restore();
+  }
+  // Kẻ đang săn trong vòng 14 ô. Mỗi loại một dấu: đỏ Kẻ Điểm Danh, tím Tiếng gõ, xanh lơ Bóng trong gương, ô cam bác Vinh.
+  const FOE_DOT = { ke: '#ff3a3a', blind: '#c77dff', mirror: '#5fe8ff', guard: '#ff9a1f' };
+  function drawRadarFoes(now, sweep) {
+    const { x, y, r } = RADAR, reach = 14, k = (r - 7) / reach, turn = Math.PI * 2;
+    const foes = [stalker, twin, monster, guard].filter(Boolean).map(w => ({ w, x: w.x, y: w.y,
+      kind: w === guard ? 'guard' : w.look === 'blind' || w.look === 'mirror' ? w.look : 'ke' }));
+    // Ảo ảnh của Bóng trong gương cũng lên radar, để nó vẫn lừa được người chơi
+    if (stalker && stalker.type === 'mirror' && stalker.hunting && tier() !== 'easy' && beam <= 0)
+      foes.push({ w: stalker, x: 2 * player.x - stalker.x, y: 2 * player.y - stalker.y, kind: 'mirror' });
+    for (const foe of foes) {
+      const dx = foe.x - player.x, dy = foe.y - player.y;
+      if (Math.hypot(dx, dy) > reach) continue;
+      const px = x + dx * k, py = y + dy * k, angry = foe.w.hunting || foe.w === monster;
+      const since = ((sweep - Math.atan2(dy, dx)) % turn + turn) % turn;   // tia quét qua bao lâu rồi
+      g.globalAlpha = angry ? 1 : Math.max(.45, 1 - since / 5);
+      g.fillStyle = FOE_DOT[foe.kind];
+      if (foe.kind === 'guard') g.fillRect(px - 4.5, py - 4.5, 9, 9);
+      else { g.beginPath(); g.arc(px, py, 5, 0, 7); g.fill(); }
+      if (angry) {   // đã phát hiện bạn: vòng đỏ lan ra
+        const pulse = (now % 600) / 600;
+        g.strokeStyle = `rgba(255,60,60,${1 - pulse})`; g.lineWidth = 2;
+        g.beginPath(); g.arc(px, py, 5 + pulse * 9, 0, 7); g.stroke();
+      }
+      g.globalAlpha = 1;
+    }
   }
   function drawMiniMarks(x, left, top, scale, now) {
     x.fillStyle = '#ffd24a';
@@ -2239,19 +2267,88 @@
   }
 
   // ---------- Nín thở: bị lục chỗ trốn ----------
-  function startBreath() {
+  // Bị lục chỗ trốn: mỗi lần một trò khác. bar = thanh lực, rings = vòng củ hành, arrows = bấm mũi tên.
+  const BREATHS = ['bar', 'rings', 'arrows'];
+  // Chỉnh cho người chơi khoảng 18 tuổi. Cặp số là [lần đầu, lần cuối]: lần sau khó hơn lần trước.
+  // need: số lần phải trúng (mức Vừa thêm một từ đêm 5); spare: được sai mấy lần; ready: lúc chuẩn bị (ms); limit: hết giờ (ms)
+  // half: nửa vùng xanh (vòng tròn thì tính theo cả vòng); ms: vạch chạy hết thanh, chấm chạy hết một vòng
+  const BREATH = {
+    easy: { need: 3, spare: 2, ready: 900, limit: 30000, bar: { half: [.15, .11], ms: [1500, 1200] }, rings: { half: [.1, .07], ms: [2100, 1600] }, arrows: { len: [3, 4, 5], each: 900 } },
+    normal: { need: 3, spare: 1, ready: 800, limit: 22000, bar: { half: [.13, .09], ms: [1250, 950] }, rings: { half: [.085, .06], ms: [1750, 1350] }, arrows: { len: [4, 5, 6, 7], each: 650 } },
+    nightmare: { need: 4, spare: 1, ready: 700, limit: 20000, bar: { half: [.11, .07], ms: [1000, 800] }, rings: { half: [.07, .05], ms: [1500, 1150] }, arrows: { len: [5, 6, 7, 8], each: 500 } },
+  };
+  let lastBreath = '';
+  function startBreath(kind) {
     held.clear();
-    holding = { t: 0, hits: 0, miss: 0, need: (nightNo() >= 5 ? 4 : 3) + (tier() === 'nightmare' ? 1 : 0), flash: 0 };
+    const left = BREATHS.filter(b => b !== lastBreath);
+    lastBreath = BREATHS.includes(kind) ? kind : left[Math.random() * left.length | 0];
+    const rule = BREATH[tier()], need = rule.need + (tier() === 'normal' && nightNo() >= 5 ? 1 : 0);
+    holding = { kind: lastBreath, rule, t: 0, wait: rule.ready, hits: 0, miss: 0, need, flash: 0, phase: 0, angle: -Math.PI / 2, mid: .5, half: 0 };
+    nextStage();
     SOUNDS.knock(2);
   }
-  const breathPos = () => .5 + .5 * Math.sin(holding.t / (nightNo() >= 5 || tier() === 'nightmare' ? 260 : 330));
-  const BREATH_HALF = () => cfg().half;
+  // Độ khó tăng dần: k đi từ 0 (lần đầu) tới 1 (lần cuối)
+  const breathK = () => (holding.need > 1 ? holding.hits / (holding.need - 1) : 1);
+  const breathMix = ([first, last]) => first + (last - first) * breathK();
+  function nextStage() {
+    const h = holding;
+    if (h.kind === 'bar') {
+      h.half = breathMix(h.rule.bar.half);   // vùng xanh nhỏ dần, lần cuối bé nhất
+      // Lần đầu ở giữa, sau đó lệch qua trái, phải
+      h.mid = h.hits ? .5 + (h.mid < .5 ? 1 : h.mid > .5 ? -1 : Math.random() < .5 ? 1 : -1) * (.16 + Math.random() * (.3 - h.half - .02)) : .5;
+    } else if (h.kind === 'rings') {
+      h.half = breathMix(h.rule.rings.half);
+      h.mid = Math.random() * Math.PI * 2;
+    } else {
+      const length = h.rule.arrows.len[h.hits];
+      const names = ['ArrowLeft', 'ArrowUp', 'ArrowDown', 'ArrowRight'];
+      h.keys = Array.from({ length }, () => names[Math.random() * 4 | 0]);
+      h.done = 0;
+      h.limit = h.left = 1000 + length * h.rule.arrows.each;
+    }
+  }
+  // Mỗi khung hình: vạch, chấm chạy (càng về sau càng nhanh) và đồng hồ
+  function breathTick(dt) {
+    const h = holding;
+    h.flash *= .9 ** (dt * .03);   // chữ "Trúng rồi", "Trượt" còn lại đủ lâu để đọc
+    if (h.wait > 0) { h.wait -= dt; return; }   // đang chuẩn bị: chưa chạy, chưa tính giờ
+    h.t += dt;
+    if (h.kind === 'bar') h.phase = (h.phase + dt / breathMix(h.rule.bar.ms)) % 2;
+    else if (h.kind === 'rings') h.angle += (h.hits % 2 ? -1 : 1) * dt * Math.PI * 2 / breathMix(h.rule.rings.ms);
+    else if ((h.left -= dt) <= 0) { breathResult(false); return; }
+    if (h.t > h.rule.limit) endBreath(false);
+  }
+  const breathPos = () => (holding.phase < 1 ? holding.phase : 2 - holding.phase);   // chạy đều qua lại 0..1
+  const breathGap = () => { const d = (holding.angle - holding.mid) % (Math.PI * 2); return Math.abs((d + Math.PI * 3) % (Math.PI * 2) - Math.PI); };
+  function breathResult(good) {
+    const h = holding;
+    h.flash = good ? 1 : -1;
+    if (good) { h.hits++; tone(330 + h.hits * 60, .2, 'sine', .08); } else { h.miss++; SOUNDS.bad(); }
+    if (h.hits >= h.need) endBreath(true);
+    else if (h.miss > h.rule.spare) endBreath(false);
+    else if (good || h.kind === 'arrows') nextStage();
+  }
   function breathPress() {
-    const good = Math.abs(breathPos() - .5) <= BREATH_HALF();
-    holding.flash = good ? 1 : -1;
-    if (good) { holding.hits++; tone(330, .2, 'sine', .08); } else { holding.miss++; SOUNDS.bad(); }
-    if (holding.hits >= holding.need) endBreath(true);
-    else if (holding.miss >= 2) endBreath(false);
+    if (holding.wait > 0) return;
+    if (holding.kind === 'bar') breathResult(Math.abs(breathPos() - holding.mid) <= holding.half);
+    else if (holding.kind === 'rings') breathResult(breathGap() <= holding.half * Math.PI * 2);
+  }
+  function breathArrow(code) {
+    const h = holding, key = { KeyA: 'ArrowLeft', KeyW: 'ArrowUp', KeyS: 'ArrowDown', KeyD: 'ArrowRight' }[code] || code;
+    if (h.kind !== 'arrows' || h.wait > 0) return;
+    if (h.keys[h.done] !== key) { breathResult(false); return; }
+    h.done++;
+    SOUNDS.blip();
+    if (h.done === h.keys.length) breathResult(true);
+  }
+  // Bốn nút mũi tên vẽ trên khung, bấm chuột hay chạm đều được
+  const PAD_KEYS = ['ArrowLeft', 'ArrowUp', 'ArrowDown', 'ArrowRight'];
+  const padBox = i => ({ x: VW / 2 - 202 + i * 104, y: 412, w: 92, h: 82 });
+  function breathPointer(ev) {
+    if (holding.kind !== 'arrows') return breathPress();
+    const r = cv.getBoundingClientRect(), x = (ev.clientX - r.left) / r.width * VW, y = (ev.clientY - r.top) / r.height * 624;
+    const i = PAD_KEYS.findIndex((_, n) => { const b = padBox(n); return x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h; });
+    if (i >= 0) breathArrow(PAD_KEYS[i]);
   }
   function endBreath(ok) {
     holding = null;
@@ -2262,18 +2359,64 @@
     toast('Bạn thở hắt ra. Cánh tủ bật mở!', 2500);
     hurt();
   }
+  function drawArrow(x, y, size, key, color) {
+    g.save();
+    g.translate(x, y);
+    g.rotate({ ArrowUp: 0, ArrowRight: Math.PI / 2, ArrowDown: Math.PI, ArrowLeft: -Math.PI / 2 }[key]);
+    g.fillStyle = color;
+    g.beginPath();
+    g.moveTo(0, -size); g.lineTo(size, 0); g.lineTo(size * .42, 0); g.lineTo(size * .42, size);
+    g.lineTo(-size * .42, size); g.lineTo(-size * .42, 0); g.lineTo(-size, 0);
+    g.closePath(); g.fill();
+    g.restore();
+  }
   function drawBreath() {
-    const y = 440, w = 400, x = (VW - w) / 2;
-    g.fillStyle = '#000000b0'; g.fillRect(0, 0, VW, 624);
+    const h = holding, cx = VW / 2, hot = h.flash > .1 ? '#6ada7a' : h.flash < -.1 ? '#c0282d' : '#2f9a5a';
+    g.fillStyle = '#000000c8'; g.fillRect(0, 0, VW, 624);
     g.textAlign = 'center'; g.font = 'bold 20px "Segoe UI", sans-serif'; g.fillStyle = '#ffe3a0';
-    g.fillText('Nó đang đứng ngay ngoài chỗ trốn. NÍN THỞ!', VW / 2, y - 46);
-    g.font = '14px "Segoe UI", sans-serif'; g.fillStyle = '#d8cfc2';
-    g.fillText(tx(`Bấm E / Space khi vạch trắng nằm trong vùng xanh  ·  ${holding.hits}/${holding.need}  ·  lỡ ${holding.miss}/2`), VW / 2, y - 20);
-    g.fillStyle = '#2a1e28'; g.fillRect(x, y, w, 26);
-    const half = BREATH_HALF();
-    g.fillStyle = holding.flash > 0 ? '#6ada7a' : holding.flash < 0 ? '#c0282d' : '#2f7a4a';
-    g.fillRect(x + w * (.5 - half), y, w * half * 2, 26);
-    g.fillStyle = '#ffffff'; g.fillRect(x + w * breathPos() - 3, y - 6, 6, 38);
+    g.fillText('Nó đang đứng ngay ngoài chỗ trốn. NÍN THỞ!', cx, 92);
+    const how = { bar: 'Bấm E / Space khi vạch trắng nằm trong vùng xanh', rings: 'Bấm E / Space khi chấm trắng đi vào cung xanh',
+      arrows: TOUCH ? 'Chạm các mũi tên theo đúng thứ tự' : 'Bấm các phím mũi tên theo đúng thứ tự' }[h.kind];
+    g.font = '19px "Segoe UI", sans-serif'; g.fillStyle = '#f2e8d8';
+    g.fillText(tx(how), cx, 124);
+    g.font = '15px "Segoe UI", sans-serif'; g.fillStyle = '#b8aca0';
+    g.fillText(`Trúng ${h.hits}/${h.need}  ·  còn được sai ${h.rule.spare - h.miss} lần`, cx, 150);
+    const note = h.wait > 0 ? ['Chuẩn bị...', '#ffe3a0'] : h.flash > .25 ? ['Trúng rồi!', '#8af09a'] : h.flash < -.25 ? ['Trượt. Thử lại!', '#ff7a6a'] : null;
+    if (note) { g.font = 'bold 22px "Segoe UI", sans-serif'; g.fillStyle = note[1]; g.fillText(note[0], cx, 182); }
+    if (h.kind === 'bar') {
+      const y = 330, w = 420, x = cx - w / 2;
+      g.fillStyle = '#2a1e28'; g.fillRect(x, y, w, 30);
+      g.fillStyle = hot; g.fillRect(x + w * (h.mid - h.half), y, w * h.half * 2, 30);
+      g.fillStyle = '#ffffff'; g.fillRect(x + w * breathPos() - 3, y - 7, 6, 44);
+    } else if (h.kind === 'rings') {
+      // Củ hành: mỗi lớp một vòng, trúng thì chui vào lớp trong, nhỏ hơn và nhanh hơn
+      const cy = 362, radius = i => 150 - i * (100 / Math.max(1, h.need - 1));
+      g.lineWidth = 15;
+      for (let i = 0; i < h.need; i++) {
+        g.strokeStyle = i < h.hits ? '#1f4a30' : i === h.hits ? '#4a3648' : '#241a26';
+        g.beginPath(); g.arc(cx, cy, radius(i), 0, Math.PI * 2); g.stroke();
+      }
+      const r = radius(h.hits), arc = h.half * Math.PI * 2;
+      g.strokeStyle = hot; g.beginPath(); g.arc(cx, cy, r, h.mid - arc, h.mid + arc); g.stroke();
+      g.fillStyle = '#ffffff';
+      g.beginPath(); g.arc(cx + Math.cos(h.angle) * r, cy + Math.sin(h.angle) * r, 10, 0, Math.PI * 2); g.fill();
+    } else {
+      const n = h.keys.length, step = 62, start = cx - (n - 1) * step / 2;
+      h.keys.forEach((key, i) => {
+        g.fillStyle = i < h.done ? '#1f5a34' : i === h.done ? '#6a4a1a' : '#241a26';
+        g.beginPath(); g.roundRect(start + i * step - 27, 215, 54, 54, 8); g.fill();
+        drawArrow(start + i * step, 242, 17, key, i < h.done ? '#8af09a' : '#ffe3a0');
+      });
+      const w = 420, share = Math.max(0, h.left / h.limit);
+      g.fillStyle = '#2a1e28'; g.fillRect(cx - w / 2, 300, w, 12);
+      g.fillStyle = share < .3 ? '#ff4a3a' : '#ffb347'; g.fillRect(cx - w / 2, 300, w * share, 12);
+      PAD_KEYS.forEach((key, i) => {
+        const b = padBox(i);
+        g.fillStyle = '#2a1820'; g.strokeStyle = h.flash < -.1 ? '#ff4a3a' : '#ffb347'; g.lineWidth = 2;
+        g.beginPath(); g.roundRect(b.x, b.y, b.w, b.h, 12); g.fill(); g.stroke();
+        drawArrow(b.x + b.w / 2, b.y + b.h / 2, 24, key, '#ffe3a0');
+      });
+    }
   }
 
 
@@ -2910,7 +3053,7 @@
       barBox.id = 'hotbar';
       $('wrap').append(barBox);
     }
-    const show = !menuMode && !cutscene && !advance && $('panel').style.display !== 'block' && $('screen').style.display !== 'flex';
+    const show = !menuMode && !cutscene && !advance && !holding && $('panel').style.display !== 'block' && $('screen').style.display !== 'flex';
     const list = show ? slotList() : [], on = Math.min(slot, list.length - 1);
     const sig = JSON.stringify([show, on, list.map(s => [s.icon, s.name, s.info, !!s.empty])]);
     if (sig === barSig) return;
@@ -2998,7 +3141,7 @@
     const pad = $('panel').style.display === 'block' && $('panel').typeKey;
     if (pad && e.key !== 'Escape' && !e.ctrlKey && !e.altKey && !e.metaKey && pad(e)) { e.preventDefault(); return; }
     if (e.code === 'KeyV') { toggleMute(); return; }
-    if (holding) { if (['Space', 'Enter', 'KeyE'].includes(e.code) && !e.repeat) breathPress(); e.preventDefault(); return; }
+    if (holding) { if (!e.repeat) { if (['Space', 'Enter', 'KeyE'].includes(e.code)) breathPress(); else if (DIRS[e.code]) breathArrow(e.code); } e.preventDefault(); return; }
     // Bảng đang mở bằng phím nào thì bấm lại phím đó (hoặc Esc) để đóng
     if (e.code === 'KeyI' && $('panel').style.display === 'block' && $('panel').classList.contains('hub')) { e.preventDefault(); if (!e.repeat) ($('panel').dismiss || closePanel)(); return; }
     const open = $('panel').style.display === 'block' && $('panel').dataset.toggle;
@@ -3046,8 +3189,9 @@
   addEventListener('blur', () => { held.clear(); shiftDown = false; cDown = false; });
   // Chuột / cảm ứng: bấm ô kề để đi, bấm vào người hoặc vật kề bên để xem
   cv.addEventListener('pointerdown', ev => {
-    if (holding) return breathPress();
-    if (advance) return advance();
+    // Cú chạm đã dùng cho nín thở hay hội thoại thì dừng ở đây, kẻo cần gạt bắt tiếp rồi tự đi một bước
+    if (holding) { ev.stopPropagation(); return breathPointer(ev); }
+    if (advance) { ev.stopPropagation(); return advance(); }
     if (TOUCH && ev.clientX <= innerWidth / 2) return;   // nửa trái là cần gạt, chạm nhanh thì cần gạt gọi lại
     tapAt(ev);
   });
@@ -3201,8 +3345,9 @@
     SAFE.act = (edge + 86 + 8) / scale;
     for (const [name, value] of [['--il', SAFE.l], ['--ir', SAFE.r], ['--ib', SAFE.b], ['--act', SAFE.act], ['--tr', (edge + 104) / scale]])
       wrap.style.setProperty(name, `${Math.round(value)}px`);
-    RADAR.x = width - SAFE.act - 56;
-    RADAR.y = 564 - SAFE.b;
+    RADAR.r = 60;   // màn nhỏ: radar to hơn để còn nhận ra các chấm
+    RADAR.x = width - SAFE.act - 70;
+    RADAR.y = 548 - SAFE.b;
     if (grid && player) snapCamera();
   }
   function dropStick() {
@@ -3215,6 +3360,7 @@
   function updateTouch() {
     if (!pads) return;
     if (stick && menuMode) dropStick();
+    if (dbgButton) dbgButton.style.display = holding ? 'none' : '';   // màn nhỏ: nút debug đè lên chữ nín thở
     if (stick && stick.code && !busy()) { held.add(stick.code); shiftDown = stick.run; }   // sang cảnh mới vẫn đi tiếp
     const shown = id => $(id).style.display !== 'none' && $(id).style.display !== '';
     const play = !menuMode && !shown('screen') && !shown('scare') && !dbgOpen();
@@ -3224,7 +3370,7 @@
     const label = holding ? 'Nín thở' : advance ? 'Tiếp' : !free ? '' : hidden ? 'Ra' : actionLabel();
     const item = free ? slotList()[slot] || slotList()[0] : null;
     const view = {
-      act: play && !shown('panel') && (!!advance || !!holding || (free && !cutscene)),
+      act: play && !shown('panel') && (!!advance || (!!holding && holding.kind !== 'arrows') || (free && !cutscene)),
       use: free && !hidden, back: mirror, menu: free,
       give: free && hero === 'huy' && !!comp && !comp.shield && (items().med || 0) > 0,
       full: !APP && !document.fullscreenElement && (IOS || !!document.documentElement.requestFullscreen) && (menuMode || free) && !(shown('screen') && $('screen').dismiss),
@@ -3782,11 +3928,13 @@
       g.fillStyle = `rgba(235,30,30,${.28 + .18 * Math.sin(now / 60)})`;
       for (let k = 1; k <= left; k++) g.fillRect((stalker.x + dir[0] * k) * T + 6 - ox, (stalker.y + dir[1] * k) * T + 6 - oy, T - 12, T - 12);
     }
-    // Mắt phản diện sáng xuyên bóng tối
-    g.save();
-    g.shadowBlur = 14;
-    for (const [x, y, w, color] of glow) { g.shadowColor = color; g.fillStyle = color; g.fillRect(x, y, w, 3); }
-    g.restore();
+    // Mắt sáng xuyên bóng tối chỉ còn ở trang chủ và cắt cảnh. Lúc chơi thì dò chúng bằng radar.
+    if (menuMode || cutscene > 0) {
+      g.save();
+      g.shadowBlur = 14;
+      for (const [x, y, w, color] of glow) { g.shadowColor = color; g.fillStyle = color; g.fillRect(x, y, w, 3); }
+      g.restore();
+    }
     // Đồng hồ vòng lặp
     if (clock && !menuMode) {
       const late = clock.min >= 23 * 60, blink = late && clock.min >= 23 * 60 + 10 && Math.sin(now / 150) > 0;
@@ -3850,7 +3998,7 @@
       g.beginPath(); g.roundRect(VW / 2 - w / 2, ty, w, 32, 16); g.fill(); g.stroke();
       g.fillStyle = '#ffe3a0'; g.fillText(toastText, VW / 2, ty + 21);
     }
-    if (!menuMode && hero === 'huy' && !cutscene) drawRadar(now);
+    if (!menuMode && hero === 'huy' && !cutscene && !holding) drawRadar(now);
     if (badge && !menuMode && !cutscene) { g.save(); g.translate(SAFE.l, -SAFE.b); drawBadge(); g.restore(); }
     // Mục tiêu ngoài màn hình: mũi tên ở mép chỉ hướng
     for (const e of ents) if (targets.includes(e.id) && !e.quiet && !cutscene) {
@@ -4012,9 +4160,7 @@
     if (!menuMode && $('screen').style.display !== 'flex') state.playMs = (state.playMs || 0) + Math.min(dt, 100);
     if (!busy() && !menuMode) clockTick(dt);
     if (holding && !menuMode) {
-      holding.t += Math.min(dt, 50);
-      holding.flash *= .9 ** (Math.min(dt, 50) * .06);
-      if (holding.t > 11000) endBreath(false);
+      breathTick(Math.min(dt, 50));
     }
     if (!busy()) {
       if (weak() && !menuMode && now > beatAt) { beatAt = now + 950; tone(52, .16, 'sine', .22); tone(46, .14, 'sine', .16, .18); }
