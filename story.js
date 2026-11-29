@@ -510,10 +510,12 @@ const Story = (() => {
     await eureka(question);
   };
   // Câu hỏi bắt buộc phải trả lời: đóng bảng thì quay lại chỗ cũ bấm E
-  async function ask(at, question, options, hint) {
+  // right: câu được coi là đáp án khi nút debug "giải hộ" (câu không có đúng sai thì lấy câu đầu)
+  async function ask(at, question, options, hint, right = 0) {
     for (;;) {
       const pick = await E.choose(question, options, hint);
-      if (pick !== null && pick !== SKIP) return pick;
+      if (pick === SKIP) return right;
+      if (pick !== null) return pick;
       await E.waitFor([at[0]], at[1]);
     }
   }
@@ -1768,12 +1770,12 @@ const Story = (() => {
     E.focus(['Áo khoác', 'L.Q.V', 'Video', 'Huy đang hôn mê', 'Trang 6/7']);
     await note('Thầy Nghĩa mở sổ, gọi lần lượt. Hãy trả lời bằng những gì bạn đã biết.');
     const a1 = await ask(['sodiemdanh', 'Bấm E ở sổ điểm danh để trả lời tiếp'], 'ĐIỂM DANH: "Trương Đình Nhiên?"', ['"Đã mất rồi ạ."', '"Đang nằm viện, cạnh em."', '"Còn sống. Ở kho cũ dãy C."'],
-      'Thứ bạn tìm thấy trong kho còn cho biết điều gì?');
+      'Thứ bạn tìm thấy trong kho còn cho biết điều gì?', 2);
     const a2 = await ask(['sodiemdanh', 'Bấm E ở sổ điểm danh để trả lời tiếp'], 'ĐIỂM DANH: "Lâm Quốc Vinh... em biết nó là ai không?"', ['"Người giữ chìa mọi cửa."', '"Người đã xô thầy rồi khóa cửa."', '"Người cả trường vẫn tin."'],
-      'Gom những gì cùng chỉ về một người.');
+      'Gom những gì cùng chỉ về một người.', 1);
     st().flags.broke = a2 === 1 ? await confront() : false;
     const a3 = await ask(['sodiemdanh', 'Bấm E ở sổ điểm danh để trả lời tiếp'], 'ĐIỂM DANH: Thầy gập sổ. "Còn ai chưa được điểm danh không em?"',
-      ['"Không còn ai ạ."', '"Còn thầy. Thầy Phạm Trọng Nghĩa, có mặt."'], 'Thầy từng nhờ một điều trong những trang sổ.');
+      ['"Không còn ai ạ."', '"Còn thầy. Thầy Phạm Trọng Nghĩa, có mặt."'], 'Thầy từng nhờ một điều trong những trang sổ.', 1);
     let freed = false;
     if (a3 === 1 && st().pages.length >= 7) {
       freed = true;
