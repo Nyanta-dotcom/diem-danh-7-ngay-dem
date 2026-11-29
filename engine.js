@@ -15,6 +15,10 @@
   };
   const cv = $('cv'), g = cv.getContext('2d');
   const state = Story.newState();
+  // Bề ngang khung vẽ. Máy tính luôn 960 (20 ô); điện thoại nới ra cho kín màn hình, chiều cao giữ 624.
+  let VW = 960;
+  // Chỗ trên khung bị tai thỏ, vạch Home, cột nút cảm ứng chiếm (tính theo điểm của khung). Máy tính đều là 0.
+  const SAFE = { l: 0, r: 0, b: 0, act: 0 };
 
   // Màn hình cảm ứng: điện thoại, máy tính bảng. Thêm ?touch vào địa chỉ để thử trên máy tính.
   const TOUCH = matchMedia('(pointer: coarse)').matches || /[?&]touch\b/.test(location.search);
@@ -1596,8 +1600,10 @@
   const nightOf = z => (z in zoneNight ? zoneNight[z] : sceneNight);
   const huntDelay = () => cfg().delay;
 
+  // Mép trái khung nhìn (tính theo ô). Phòng hẹp hơn khung thì đặt phòng vào giữa, hai bên tối.
+  const viewX = fx => { const spare = W() - VW / T; return spare >= 0 ? Math.max(0, Math.min(spare, fx + .5 - VW / T / 2)) : spare / 2; };
   function snapCamera() {
-    camX = Math.max(0, Math.min(W() - 20, player.x - 9.5));
+    camX = viewX(player.x);
     camY = Math.max(0, Math.min(H() - 13, player.y - 6));
   }
   // ---------- Cắt cảnh: rung màn hình, nhân vật tự đi ----------
@@ -1662,7 +1668,7 @@
       if (m.bubble) {
         const shown = m.text.slice(0, Math.ceil(age / 28));
         g.font = 'bold 12px "Segoe UI", sans-serif';
-        const w = g.measureText(m.text).width + 18, x = Math.max(4, Math.min(956 - w, cx - w / 2)), y = top - 42;
+        const w = g.measureText(m.text).width + 18, x = Math.max(4, Math.min(VW - 4 - w, cx - w / 2)), y = top - 42;
         g.fillStyle = '#f6efe0'; g.beginPath(); g.roundRect(x, y, w, 24, 8); g.fill();
         g.beginPath(); g.moveTo(cx - 6, y + 23); g.lineTo(cx + 6, y + 23); g.lineTo(cx, y + 32); g.fill();
         g.fillStyle = '#1a0a0a'; g.fillText(shown, x + w / 2, y + 16);
@@ -1765,7 +1771,7 @@
       p.e.hiding = true;
       p.e.nook = p.style;
     };
-    const seen = animate ? plans.filter(p => Math.abs(p.e.x - player.x) <= 11 && Math.abs(p.e.y - player.y) <= 7) : [];
+    const seen = animate ? plans.filter(p => Math.abs(p.e.x - player.x) <= Math.ceil(VW / T / 2) + 1 && Math.abs(p.e.y - player.y) <= 7) : [];
     for (const p of plans) if (!seen.includes(p)) settle(p);
     if (!seen.length) return;
     await cut(async () => {
@@ -2062,7 +2068,7 @@
     return c;
   }
   // Nút radar nhỏ ở góc dưới phải: chấm vàng chỉ hướng mục tiêu, bấm Tab để mở bản đồ
-  const RADAR = { x: 902, y: 564, r: 46 };
+  const RADAR = { x: 902, y: 564, r: 46 };   // điện thoại: fitTouch() dời sang trái cột nút
   function drawRadar(now) {
     const { x, y, r } = RADAR;
     const circle = (rr, fill, stroke, width = 1) => {
@@ -2257,12 +2263,12 @@
     hurt();
   }
   function drawBreath() {
-    const x = 280, y = 440, w = 400;
-    g.fillStyle = '#000000b0'; g.fillRect(0, 0, 960, 624);
+    const y = 440, w = 400, x = (VW - w) / 2;
+    g.fillStyle = '#000000b0'; g.fillRect(0, 0, VW, 624);
     g.textAlign = 'center'; g.font = 'bold 20px "Segoe UI", sans-serif'; g.fillStyle = '#ffe3a0';
-    g.fillText('Nó đang đứng ngay ngoài chỗ trốn. NÍN THỞ!', 480, y - 46);
+    g.fillText('Nó đang đứng ngay ngoài chỗ trốn. NÍN THỞ!', VW / 2, y - 46);
     g.font = '14px "Segoe UI", sans-serif'; g.fillStyle = '#d8cfc2';
-    g.fillText(tx(`Bấm E / Space khi vạch trắng nằm trong vùng xanh  ·  ${holding.hits}/${holding.need}  ·  lỡ ${holding.miss}/2`), 480, y - 20);
+    g.fillText(tx(`Bấm E / Space khi vạch trắng nằm trong vùng xanh  ·  ${holding.hits}/${holding.need}  ·  lỡ ${holding.miss}/2`), VW / 2, y - 20);
     g.fillStyle = '#2a1e28'; g.fillRect(x, y, w, 26);
     const half = BREATH_HALF();
     g.fillStyle = holding.flash > 0 ? '#6ada7a' : holding.flash < 0 ? '#c0282d' : '#2f7a4a';
@@ -3048,9 +3054,9 @@
   function tapAt(ev) {
     if (busy()) return;
     const r = cv.getBoundingClientRect();
-    const sx = (ev.clientX - r.left) / r.width * 960, sy = (ev.clientY - r.top) / r.height * 624;
+    const sx = (ev.clientX - r.left) / r.width * VW, sy = (ev.clientY - r.top) / r.height * 624;
     if (Math.hypot(sx - RADAR.x, sy - RADAR.y) < RADAR.r + 14 && !monster && hero === 'huy') return showSchoolMap();
-    const x = Math.floor((ev.clientX - r.left) / r.width * 20 + camX), y = Math.floor((ev.clientY - r.top) / r.height * 13 + camY);
+    const x = Math.floor((ev.clientX - r.left) / r.width * (VW / T) + camX), y = Math.floor((ev.clientY - r.top) / r.height * 13 + camY);
     const dx = x - player.x, dy = y - player.y;
     if (!dx && !dy) return interact();
     const dir = Math.abs(dx) > Math.abs(dy) ? [Math.sign(dx), 0] : [0, Math.sign(dy)];
@@ -3179,6 +3185,26 @@
     box.append(card);
     document.body.append(box);
   }
+  // Điện thoại cầm ngang: cao đúng màn hình, bề ngang khung nới theo tỉ lệ máy (hình không méo, chỉ thấy rộng hơn)
+  function fitTouch() {
+    if (!TOUCH || innerWidth <= innerHeight) return;   // cầm dọc đã có màn nhắc xoay
+    const css = getComputedStyle(document.documentElement), inset = name => parseFloat(css.getPropertyValue(name)) || 0;
+    const width = Math.min(1700, Math.max(960, Math.ceil(624 * innerWidth / innerHeight)));   // 1700: iPhone lớn còn thanh Safari rất dẹt
+    const scale = Math.min(innerWidth / width, innerHeight / 624);
+    setView(width);
+    const wrap = $('wrap'), edge = Math.max(8, inset('--sar') - 12);   // khoảng cách nút tới mép phải, khớp CSS
+    wrap.style.width = `${width}px`;
+    document.documentElement.style.setProperty('--scale', scale);
+    SAFE.l = inset('--sal') / scale;
+    SAFE.r = inset('--sar') / scale;
+    SAFE.b = inset('--sab') / scale;
+    SAFE.act = (edge + 86 + 8) / scale;
+    for (const [name, value] of [['--il', SAFE.l], ['--ir', SAFE.r], ['--ib', SAFE.b], ['--act', SAFE.act], ['--tr', (edge + 104) / scale]])
+      wrap.style.setProperty(name, `${Math.round(value)}px`);
+    RADAR.x = width - SAFE.act - 56;
+    RADAR.y = 564 - SAFE.b;
+    if (grid && player) snapCamera();
+  }
   function dropStick() {
     if (stick.code) held.delete(stick.code);
     stick = null;
@@ -3201,7 +3227,7 @@
       act: play && !shown('panel') && (!!advance || !!holding || (free && !cutscene)),
       use: free && !hidden, back: mirror, menu: free,
       give: free && hero === 'huy' && !!comp && !comp.shield && (items().med || 0) > 0,
-      full: !APP && !document.fullscreenElement && (IOS || !!document.documentElement.requestFullscreen) && (menuMode || free),
+      full: !APP && !document.fullscreenElement && (IOS || !!document.documentElement.requestFullscreen) && (menuMode || free) && !(shown('screen') && $('screen').dismiss),
     };
     const sig = JSON.stringify([view, label, item && item.icon, cDown]);
     if (sig === padSig) return;
@@ -3288,8 +3314,12 @@
     gg.putImageData(img, 0, 0);
   }
   const drops = Array.from({ length: 90 }, () => ({ x: Math.random() * 1100, y: Math.random() * 624, v: 9 + Math.random() * 6 }));
-  const vignette = g.createRadialGradient(480, 312, 230, 480, 312, 620);
-  vignette.addColorStop(0, '#00000000'); vignette.addColorStop(1, '#000000b0');
+  const makeVignette = () => {
+    const v = g.createRadialGradient(VW / 2, 312, 230, VW / 2, 312, 620 * VW / 960);
+    v.addColorStop(0, '#00000000'); v.addColorStop(1, '#000000b0');
+    return v;
+  };
+  let vignette = makeVignette();
 
   // Số ngẫu nhiên 0..1 chỉ đổi 60 lần mỗi giây: rung, nhấp nháy giống nhau trên màn 60 Hz lẫn 144 Hz
   const rnd60 = (now, salt) => { const s = Math.sin(Math.floor(now * .06) * 12.9898 + salt * 78.233) * 43758.5453; return s - Math.floor(s); };
@@ -3372,7 +3402,18 @@
   gloom.width = 320; gloom.height = 208;
   const gl = gloom.getContext('2d');
   gl.scale(1 / 3, 1 / 3);   // mã vẽ bên dưới vẫn tính theo khung 960 x 624
-  const layGloom = () => { g.imageSmoothingEnabled = true; g.drawImage(gloom, 0, 0, 960, 624); g.imageSmoothingEnabled = false; };
+  const layGloom = () => { g.imageSmoothingEnabled = true; g.drawImage(gloom, 0, 0, gloom.width * 3, 624); g.imageSmoothingEnabled = false; };
+  // Đổi bề ngang khung: đặt lại cỡ canvas (làm mất mọi thiết lập của nó nên phải đặt lại)
+  function setView(width) {
+    if (width === VW) return;
+    VW = width;
+    cv.width = VW;
+    g.imageSmoothingEnabled = false;
+    gloom.width = Math.ceil(VW / 3);
+    gl.setTransform(1 / 3, 0, 0, 1 / 3, 0, 0);
+    vignette = makeVignette();
+    for (const d of drops) d.x = Math.random() * (VW + 140);
+  }
   // ---------- Tầm nhìn: tường, tủ, kệ và hàng cây chắn ánh sáng ----------
   const OPAQUE = '#LBSGW';
   const opaque = (x, y) => { const row = grid[y]; return !row || x < 0 || x >= row.length || OPAQUE.includes(row[x]); };
@@ -3455,17 +3496,17 @@
     if (snuffed || flicker) r *= .55;
     const ox = snap(camX), oy = snap(camY);
     gl.globalCompositeOperation = 'source-over';
-    gl.clearRect(0, 0, 960, 624);
-    gl.fillStyle = '#010104fd'; gl.fillRect(0, 0, 960, 624);
+    gl.clearRect(0, 0, VW, 624);
+    gl.fillStyle = '#010104fd'; gl.fillRect(0, 0, VW, 624);
     gl.globalCompositeOperation = 'destination-out';
     const light = gl.createRadialGradient(cx, cy, 30, cx, cy, r);
     light.addColorStop(0, '#000000ff'); light.addColorStop(.62, '#000000cc'); light.addColorStop(.85, '#00000055'); light.addColorStop(1, '#00000000');
-    gl.fillStyle = light; gl.fillRect(0, 0, 960, 624);
+    gl.fillStyle = light; gl.fillRect(0, 0, VW, 624);
     if (shot && shot.last) {   // đang quay ai thì người đó cũng được soi
       const sx = shot.last[0] * T + T / 2 - ox, sy = shot.last[1] * T + T / 2 - oy;
       const spot = gl.createRadialGradient(sx, sy, 20, sx, sy, 170);
       spot.addColorStop(0, '#000000ee'); spot.addColorStop(.7, '#00000099'); spot.addColorStop(1, '#00000000');
-      gl.fillStyle = spot; gl.fillRect(0, 0, 960, 624);
+      gl.fillStyle = spot; gl.fillRect(0, 0, VW, 624);
     }
     gl.globalCompositeOperation = 'source-over';
     if (!menuMode && !shot) shadeUnseen(cx, cy, ox, oy, r);
@@ -3480,8 +3521,8 @@
   function drawSonar(now, cx, cy, ox, oy) {
     waves = waves.filter(w => now - w.born < 2300);
     gl.globalCompositeOperation = 'source-over';
-    gl.clearRect(0, 0, 960, 624);
-    gl.fillStyle = 'rgba(2,3,9,.985)'; gl.fillRect(0, 0, 960, 624);
+    gl.clearRect(0, 0, VW, 624);
+    gl.fillStyle = 'rgba(2,3,9,.985)'; gl.fillRect(0, 0, VW, 624);
     gl.globalCompositeOperation = 'destination-out';
     const hole = (x, y, r, a) => {
       const gr = gl.createRadialGradient(x, y, 0, x, y, r);
@@ -3561,10 +3602,10 @@
   }
   // Mức Ác mộng: đêm xuống là trường đầy vết cào
   function drawCurse() {
-    const x0 = Math.floor(camX), y0 = Math.floor(camY);
+    const x0 = Math.max(0, Math.floor(camX)), y0 = Math.floor(camY);
     g.strokeStyle = 'rgba(110,8,18,.75)'; g.lineWidth = 3;
     g.beginPath();
-    for (let y = y0; y <= y0 + 13 && y < H(); y++) for (let x = x0; x <= x0 + 20 && x < W(); x++) {
+    for (let y = y0; y <= y0 + 13 && y < H(); y++) for (let x = x0; x <= x0 + Math.ceil(VW / T) && x < W(); x++) {
       const n = ((x * 73856093) ^ (y * 19349663)) >>> 0;
       if (n % 23) continue;
       for (let i = 0; i < 3; i++) { const sx = x * T + 8 + i * 11 + (n % 7), sy = y * T + 8 + (n % 11); g.moveTo(sx, sy); g.lineTo(sx + 9, sy + 27); }
@@ -3588,13 +3629,15 @@
       if (who) { const m = who === player ? mine : motion(who, now); shot.last = [m.x, m.y]; }
       if (shot.last) { fx += (shot.last[0] - fx) * ease(shot.k); fy += (shot.last[1] - fy) * ease(shot.k); }
     }
-    camX = Math.max(0, Math.min(W() - 20, fx - 9.5));
+    camX = viewX(fx);
     camY = Math.max(0, Math.min(H() - 13, fy - 6));
     const ox = snap(camX), oy = snap(camY);
-    if (shot) shot.at = [Math.max(0, Math.min(100, (fx * T + T / 2 - ox) / 9.6)), Math.max(0, Math.min(100, (fy * T + T / 2 - oy) / 6.24))];
+    if (shot) shot.at = [Math.max(0, Math.min(100, (fx * T + T / 2 - ox) / (VW / 100))), Math.max(0, Math.min(100, (fy * T + T / 2 - oy) / 6.24))];
     const bx0 = Math.floor(ox / 3), by0 = Math.floor(oy / 3);   // nền cắt theo điểm ảnh gốc rồi xê nốt 1, 2 điểm lẻ
-    const sw = Math.min(321, bg.width - bx0), sh = Math.min(209, bg.height - by0);   // không cắt lấn ra ngoài ảnh (Safari cũ)
-    g.drawImage(bg, bx0, by0, sw, sh, bx0 * 3 - ox, by0 * 3 - oy, sw * 3, sh * 3);
+    const sx0 = Math.max(0, bx0);
+    const sw = Math.min(bx0 + Math.ceil(VW / 3) + 1, bg.width) - sx0, sh = Math.min(209, bg.height - by0);   // không cắt lấn ra ngoài ảnh (Safari cũ)
+    if (ox < 0 || bg.width * 3 < VW) { g.fillStyle = '#05030a'; g.fillRect(0, 0, VW, 624); }
+    g.drawImage(bg, sx0, by0, sw, sh, sx0 * 3 - ox, by0 * 3 - oy, sw * 3, sh * 3);
     g.save();
     g.translate(-ox, -oy);
 
@@ -3680,7 +3723,7 @@
       g.beginPath();
       for (const d of drops) {
         d.y += d.v * pace; d.x -= d.v * .25 * pace;
-        if (d.y > 640) { d.y = -20; d.x = Math.random() * 1100; }
+        if (d.y > 640) { d.y = -20; d.x = Math.random() * (VW + 140); }
         g.moveTo(d.x, d.y); g.lineTo(d.x + 3, d.y - 12);
       }
       g.stroke();
@@ -3691,13 +3734,13 @@
       drawNight(now, psx, psy);
       if (flash <= 0 && !busy() && Math.random() < pace / 1500) { flash = 1; SOUNDS.thunder(); }
     } else {
-      g.fillStyle = vignette; g.fillRect(0, 0, 960, 624);
+      g.fillStyle = vignette; g.fillRect(0, 0, VW, 624);
     }
-    if (cursed) { g.fillStyle = 'rgba(130,8,24,.17)'; g.fillRect(0, 0, 960, 624); }
-    if (gloomLevel) { g.fillStyle = `rgba(60,0,12,${gloomLevel * .065})`; g.fillRect(0, 0, 960, 624); }
+    if (cursed) { g.fillStyle = 'rgba(130,8,24,.17)'; g.fillRect(0, 0, VW, 624); }
+    if (gloomLevel) { g.fillStyle = `rgba(60,0,12,${gloomLevel * .065})`; g.fillRect(0, 0, VW, 624); }
     // Hoàng hôn tắt dần lúc trời vừa tối
     const dusk = (now - duskAt) / 2600;
-    if (duskAt && dusk < 1) { g.fillStyle = `rgba(235,95,30,${.55 * (1 - dusk)})`; g.fillRect(0, 0, 960, 624); }
+    if (duskAt && dusk < 1) { g.fillStyle = `rgba(235,95,30,${.55 * (1 - dusk)})`; g.fillRect(0, 0, VW, 624); }
     // Đèn pin chiếu, bị thương, bị phát hiện
     if (beam > 0) {
       const bx = psx + player.dir[0] * 2 * T, by = psy + player.dir[1] * 2 * T;
@@ -3705,17 +3748,17 @@
       b.addColorStop(0, `rgba(255,250,220,${beam * .8})`); b.addColorStop(1, 'rgba(255,250,220,0)');
       g.save();
       sightPath(g, psx, psy, ox, oy); g.clip();
-      g.fillStyle = b; g.fillRect(0, 0, 960, 624);
+      g.fillStyle = b; g.fillRect(0, 0, VW, 624);
       g.restore();
       beam -= .04 * pace;
     }
     if (stalker && stalker.hunting) {
       g.strokeStyle = `rgba(200,0,0,${.35 + .25 * Math.sin(now / 110)})`;
-      g.lineWidth = 18; g.strokeRect(0, 0, 960, 624);
+      g.lineWidth = 18; g.strokeRect(0, 0, VW, 624);
     }
-    if (redFlash > 0) { g.fillStyle = `rgba(160,0,0,${redFlash * .55})`; g.fillRect(0, 0, 960, 624); redFlash -= .025 * pace; }
-    if (flash > 0) { g.fillStyle = `rgba(200,210,255,${flash * .45})`; g.fillRect(0, 0, 960, 624); flash -= .05 * pace; }
-    if (settings.grain) g.drawImage(grain, -rnd60(now, 7) * 160, -rnd60(now, 8) * 104, 1120, 728);
+    if (redFlash > 0) { g.fillStyle = `rgba(160,0,0,${redFlash * .55})`; g.fillRect(0, 0, VW, 624); redFlash -= .025 * pace; }
+    if (flash > 0) { g.fillStyle = `rgba(200,210,255,${flash * .45})`; g.fillRect(0, 0, VW, 624); flash -= .05 * pace; }
+    if (settings.grain) g.drawImage(grain, -rnd60(now, 7) * 160, -rnd60(now, 8) * 104, VW + 160, 728);
 
     // Đèn pin của bác Vinh
     g.save();
@@ -3748,70 +3791,74 @@
     if (clock && !menuMode) {
       const late = clock.min >= 23 * 60, blink = late && clock.min >= 23 * 60 + 10 && Math.sin(now / 150) > 0;
       g.textAlign = 'center'; g.font = 'bold 22px Consolas, monospace';
-      g.fillStyle = '#000000b8'; g.fillRect(430, 34, 100, 30);
+      g.fillStyle = '#000000b8'; g.fillRect(VW / 2 - 50, 34, 100, 30);
       g.fillStyle = blink ? '#ff6060' : late ? '#ff3a3a' : '#e8e2d8';
-      g.fillText(hhmm(clock.min), 480, 57);
+      g.fillText(hhmm(clock.min), VW / 2, 57);
     }
     $('objective').style.opacity = psx < 420 && psy < 100 ? .25 : 1;
-    $('stats').style.opacity = psx > 420 && psy < 80 ? .3 : 1;
+    $('stats').style.opacity = psx > VW - 540 && psy < 80 ? .3 : 1;
     if ((night || state.hp < 100) && !menuMode && hero === 'huy' && !cutscene) {
-      g.globalAlpha = psx < 240 && psy < 225 ? .22 : 1;
+      // Điện thoại chữ to hơn: khung nhiệm vụ cao thì đẩy thanh máu xuống dưới nó
+      const drop = TOUCH ? Math.max(0, $('objective').offsetHeight + 16 - 80) : 0;
+      g.globalAlpha = psx < 240 + SAFE.l && psy < 225 + drop ? .22 : 1;
+      g.save(); g.translate(SAFE.l, drop);
       drawBars();
+      g.restore();
       g.globalAlpha = 1;
     }
     // Máu thấp: viền đỏ đập theo nhịp tim
     if (weak() && !menuMode) {
       const k = .22 + .2 * Math.max(0, Math.sin(now / 150));
-      const edge = g.createRadialGradient(480, 312, 200, 480, 312, 560);
+      const edge = g.createRadialGradient(VW / 2, 312, 200, VW / 2, 312, 560 * VW / 960);
       edge.addColorStop(0, 'rgba(120,0,0,0)'); edge.addColorStop(1, `rgba(150,0,0,${k + .25})`);
-      g.fillStyle = edge; g.fillRect(0, 0, 960, 624);
+      g.fillStyle = edge; g.fillRect(0, 0, VW, 624);
     }
     // Phú nghe ngóng: thấy kẻ đang săn dù trong bóng tối
     if (now < senseUntil) for (const who of [stalker, guard]) if (who) {
-      const sx = Math.max(24, Math.min(936, who.x * T + T / 2 - ox)), sy = Math.max(80, Math.min(600, who.y * T + T / 2 - oy));
+      const sx = Math.max(24, Math.min(VW - 24, who.x * T + T / 2 - ox)), sy = Math.max(80, Math.min(600, who.y * T + T / 2 - oy));
       g.strokeStyle = '#ff4040'; g.lineWidth = 3;
       g.beginPath(); g.arc(sx, sy, 16 + 4 * Math.sin(now / 120), 0, 7); g.stroke();
     }
     if (captive) {
-      g.textAlign = 'center'; g.font = 'bold 20px "Segoe UI", sans-serif'; g.fillStyle = '#000000b8'; g.fillRect(330, 66, 300, 30);
-      g.fillStyle = '#ff7060'; g.fillText(`CỨU ${captive.name.toUpperCase()}!  ${Math.ceil(captive.left / 1000)}s`, 480, 87);
+      g.textAlign = 'center'; g.font = 'bold 20px "Segoe UI", sans-serif'; g.fillStyle = '#000000b8'; g.fillRect(VW / 2 - 150, 66, 300, 30);
+      g.fillStyle = '#ff7060'; g.fillText(`CỨU ${captive.name.toUpperCase()}!  ${Math.ceil(captive.left / 1000)}s`, VW / 2, 87);
     }
     if (deadline) {
-      g.textAlign = 'center'; g.font = 'bold 18px "Segoe UI", sans-serif'; g.fillStyle = '#000000b8'; g.fillRect(360, captive ? 100 : 66, 240, 28);
-      g.fillStyle = '#ffd24a'; g.fillText(`${deadline.label}  ${Math.ceil(deadline.box.left)}s`, 480, captive ? 120 : 86);
+      g.textAlign = 'center'; g.font = 'bold 18px "Segoe UI", sans-serif'; g.fillStyle = '#000000b8'; g.fillRect(VW / 2 - 120, captive ? 100 : 66, 240, 28);
+      g.fillStyle = '#ffd24a'; g.fillText(`${deadline.label}  ${Math.ceil(deadline.box.left)}s`, VW / 2, captive ? 120 : 86);
     }
     if (comp && SKILLS[comp.look] && !menuMode) {
       const wait = Math.ceil((skillAt - now) / 1000);
       const label = `👥 ${comp.name}${comp.shield ? ' 💊' : ''}  ·  ${TOUCH ? '' : 'T '}${SKILLS[comp.look][0]}${wait > 0 ? ` (${wait}s)` : ''}${TOUCH ? '' : '  ·  G đưa thuốc'}`;
       g.font = 'bold 13px "Segoe UI", sans-serif'; g.textAlign = 'left';
       const w = g.measureText(label).width + 20;
-      g.fillStyle = '#120d17e0'; g.beginPath(); g.roundRect(8, 590, w, 26, 13); g.fill();
-      g.fillStyle = '#ffe3a0'; g.fillText(label, 18, 608);
+      g.fillStyle = '#120d17e0'; g.beginPath(); g.roundRect(8 + SAFE.l, 590 - SAFE.b, w, 26, 13); g.fill();
+      g.fillStyle = '#ffe3a0'; g.fillText(label, 18 + SAFE.l, 608 - SAFE.b);
     }
-    if (now < blackUntil) { g.fillStyle = '#000000f5'; g.fillRect(0, 0, 960, 624); }
+    if (now < blackUntil) { g.fillStyle = '#000000f5'; g.fillRect(0, 0, VW, 624); }
     drawEmotes(now, ox, oy);
     if (holding) drawBreath();
     if (hidden && !holding && !cutscene) {
       g.textAlign = 'center'; g.font = 'bold 20px "Segoe UI", sans-serif'; g.fillStyle = '#9ad0ff';
-      g.fillText('ĐANG TRỐN', 480, 150);
+      g.fillText('ĐANG TRỐN', VW / 2, 150);
     }
     if (now < toastUntil) {
       g.textAlign = 'center'; g.font = 'bold 16px "Segoe UI", sans-serif';
       const w = g.measureText(toastText).width + 30;
       g.fillStyle = '#120d17ee'; g.strokeStyle = '#6a4a2a'; g.lineWidth = 1.5;
       const ty = advance ? 420 : 520;   // đang có hộp thoại thì đưa thông báo lên trên
-      g.beginPath(); g.roundRect(480 - w / 2, ty, w, 32, 16); g.fill(); g.stroke();
-      g.fillStyle = '#ffe3a0'; g.fillText(toastText, 480, ty + 21);
+      g.beginPath(); g.roundRect(VW / 2 - w / 2, ty, w, 32, 16); g.fill(); g.stroke();
+      g.fillStyle = '#ffe3a0'; g.fillText(toastText, VW / 2, ty + 21);
     }
     if (!menuMode && hero === 'huy' && !cutscene) drawRadar(now);
-    if (badge && !menuMode && !cutscene) drawBadge();
+    if (badge && !menuMode && !cutscene) { g.save(); g.translate(SAFE.l, -SAFE.b); drawBadge(); g.restore(); }
     // Mục tiêu ngoài màn hình: mũi tên ở mép chỉ hướng
     for (const e of ents) if (targets.includes(e.id) && !e.quiet && !cutscene) {
       const sx = e.x * T + T / 2 - ox, sy = e.y * T + T / 2 - oy;
-      if (sx > 0 && sx < 960 && sy > 0 && sy < 624) continue;
-      let ax = Math.max(30, Math.min(930, sx)), ay = Math.max(70, Math.min(594, sy));
+      if (sx > 0 && sx < VW && sy > 0 && sy < 624) continue;
+      let ax = Math.max(30 + SAFE.l, Math.min(VW - 30 - SAFE.r, sx)), ay = Math.max(70, Math.min(594, sy));
       if (ax < 230 && ay < 180) ay = 180;
-      if (ax > 820 && ay > 480) ay = 480;
+      if (ax > RADAR.x - 82 && ay > RADAR.y - 84) ay = RADAR.y - 84;
       const ang = Math.atan2(sy - ay, sx - ax);
       g.save(); g.translate(ax, ay); g.rotate(ang);
       g.fillStyle = '#ffd24a'; g.strokeStyle = '#1a0a00'; g.lineWidth = 2;
@@ -4285,7 +4332,11 @@
   async function main() {
     setupDebug();
     setupTouch();
-    if (TOUCH) dispatchEvent(new Event('resize'));   // chừa chỗ hai bên cho nút
+    if (TOUCH) {
+      fitTouch();
+      addEventListener('resize', fitTouch);
+      addEventListener('orientationchange', () => setTimeout(fitTouch, 300));   // iPhone báo cỡ cũ ngay lúc vừa xoay
+    }
     let jumping = takeJump();
     if (dbgButton) dbgButton.classList.toggle('on', Object.values(cheat).some(Boolean));
     requestAnimationFrame(loop);

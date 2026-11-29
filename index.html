@@ -283,10 +283,21 @@
   #scare { position: absolute; inset: 0; width: 100%; height: 100%; display: none; image-rendering: pixelated; z-index: 10; }
   @keyframes blink { 50% { opacity: 0; } }
   /* ---------- Điện thoại, máy tính bảng ---------- */
-  html { overflow: hidden; }
+  html { overflow: hidden; background: #050307; }
+  ::backdrop { background: #050307; }
   /* Chỗ bị tai thỏ, đảo tương tác, vạch Home chiếm (0 trên máy thường) */
   :root { --sal: env(safe-area-inset-left, 0px); --sar: env(safe-area-inset-right, 0px); --sat: env(safe-area-inset-top, 0px); --sab: env(safe-area-inset-bottom, 0px); }
-  body.touch { padding-bottom: var(--sab); -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; }
+  body.touch { background: #050307; }
+  body.touch #wrap { height: 624px; border: 0; box-shadow: none; }
+  body.touch #hud { padding-left: calc(10px + var(--il, 0px)); padding-right: calc(10px + var(--tr, 0px)); }
+  body.touch #box { left: calc(12px + var(--il, 0px)); right: calc(12px + var(--act, 0px)); bottom: calc(12px + var(--ib, 0px)); }
+  body.touch #hotbar { bottom: calc(6px + var(--ib, 0px)); }
+  body.touch #screen { padding-left: calc(24px + var(--il, 0px)); padding-right: calc(24px + var(--ir, 0px)); }
+  body.touch #screen.menu { padding-left: calc(60px + var(--il, 0px)); /* khung rộng hơn: dời chỗ hửng sáng sang đúng chỗ Kẻ Điểm Danh đứng */
+    background: radial-gradient(ellipse at 62% 40%, #00000000 0%, #04020544 45%, #040205e6 100%), linear-gradient(90deg, #040205fa 0%, #040205d0 28%, #04020526 52%, #04020599 100%); }
+  body.touch #screen.menu .roll { right: calc(46px + var(--ir, 0px)); }
+  #scare { object-fit: contain; background: #000; }
+  body.touch { -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; }
   body.touch input { -webkit-user-select: text; user-select: text; }
   body.touch.typing { align-items: flex-start; }
   body.touch.typing #wrap { transform-origin: top center; }
@@ -305,13 +316,14 @@
   #tc-act.idle { opacity: .45; font-size: 28px; }
   #tc-use { right: max(20px, var(--sar)); bottom: calc(max(12px, var(--sab)) + 96px); width: 64px; height: 64px; }
   #tc-back { right: max(20px, var(--sar)); bottom: calc(max(12px, var(--sab)) + 170px); width: 64px; height: 64px; }
-  #tc-give { right: max(20px, var(--sar)); bottom: calc(max(12px, var(--sab)) + 244px); width: 64px; height: 64px; font-size: 12px; }
+  #tc-give { right: calc(max(20px, var(--sar)) + 72px); bottom: calc(max(12px, var(--sab)) + 96px); width: 64px; height: 64px; font-size: 12px; }
   #tc-menu { right: max(8px, calc(var(--sar) - 12px)); top: max(8px, var(--sat)); width: 46px; height: 46px; font-size: 22px; }
-  #tc-full { left: max(8px, calc(var(--sal) - 12px)); top: max(8px, var(--sat)); width: 46px; height: 46px; font-size: 20px; }
+  #tc-full { right: calc(max(8px, calc(var(--sar) - 12px)) + 52px); top: max(8px, var(--sat)); width: 46px; height: 46px; font-size: 20px; }
   #tc-stick { display: none; position: fixed; z-index: 29; width: 116px; height: 116px; margin: -58px 0 0 -58px; border-radius: 50%; border: 2px solid #ffffff66; background: #00000055; pointer-events: none; }
   #tc-stick i { position: absolute; left: 34px; top: 34px; width: 44px; height: 44px; border-radius: 50%; background: #e8d8c0cc; }
   #tc-stick.run { border-color: #ff5a4a; }
-  body.touch #dbgbtn { top: 80px; }
+  body.touch #dbgbtn { top: 72px; right: auto; left: calc(50% - 50px); }
+  body.touch #objective { max-width: 34%; }
   body.touch #hud { font-size: 19px; }
   body.touch #stats .chip { padding: .4em .7em; min-width: 2.8em; justify-content: center; }
   body.touch #stats kbd, body.touch #hotbar b, body.touch #hotbar .use { display: none; }
@@ -319,7 +331,7 @@
   body.touch #hotbar button i { font-size: 26px; }
   body.touch #text { font-size: 21px; }
   body.touch #who { font-size: 18px; }
-  body.touch #panel { max-height: 97%; font-size: 20px; }
+  body.touch #panel { max-width: 900px; max-height: 97%; font-size: 20px; }
   body.touch #panel button { padding-top: 11px; padding-bottom: 11px; }
   body.touch #panel .xclose, body.touch #screen .xclose { width: 52px; height: 52px; font-size: 24px; line-height: 48px; padding: 0; }
   #rotate { display: none; position: fixed; inset: 0; z-index: 50; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px; text-align: center; background: #07040a; color: #ece4d6; }
@@ -340,16 +352,11 @@
 <div id="rotate"><b>⟳</b><div>Xoay ngang điện thoại để chơi</div></div>
 <script>
   // Phóng khung game cho đầy cửa sổ (giữ đúng tỉ lệ, không méo hình)
-  // Màn cảm ứng chừa mỗi bên ít nhất 96 điểm cho các nút (nhiều hơn nếu có tai thỏ), chừa vạch Home phía dưới
+  // Điện thoại, máy tính bảng thì engine.js tự tính (khung nới ra cho kín màn hình)
   const fit = () => {
-    const touch = document.body.classList.contains('touch'), css = getComputedStyle(document.documentElement);
-    const inset = name => (touch && parseFloat(css.getPropertyValue(name))) || 0;
-    const side = touch ? Math.max(96, Math.max(inset('--sal'), inset('--sar')) + 76) : 0;
-    document.documentElement.style.setProperty('--scale', Math.min((innerWidth - side * 2) / 964, (innerHeight - inset('--sab')) / 628));
+    if (!document.body.classList.contains('touch')) document.documentElement.style.setProperty('--scale', Math.min(innerWidth / 964, innerHeight / 628));
   };
   addEventListener('resize', fit);
-  // iPhone báo kích thước cũ ngay lúc vừa xoay: tính lại sau một chút
-  addEventListener('orientationchange', () => setTimeout(fit, 300));
   fit();
 </script>
 <script src="sprites.js"></script>
