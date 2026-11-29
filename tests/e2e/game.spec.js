@@ -210,3 +210,30 @@ test('bản lưu hiện ở menu và chơi tiếp được', async ({ page }) =>
   await expect(page.locator('#screen h1')).toHaveText('ĐÊM 3', { timeout: 15_000 });
   expect(errors).toEqual([]);
 });
+
+// Trời tối: bóng đêm, che phòng bên kia tường, phản diện xuất hiện và đi tuần; đo khung hình lúc đó
+test('trời tối: phản diện ra, khung hình ổn', async ({ page }) => {
+  test.skip(!!process.env.BUILD, 'móc debug chỉ có khi chạy trên máy');
+  const errors = watchErrors(page);
+  await fresh(page);
+  await page.evaluate(async () => {
+    const { Story } = await import('/src/story/story.js');
+    localStorage.setItem('songhan-bay-dem', JSON.stringify({ chapter: 2, stage: 0, state: Story.debugState(2) }));
+    sessionStorage.setItem('songhan-jump', '{}');
+  });
+  await page.goto('/');
+  await page.locator('#screen button', { hasText: 'Tiếp tục' }).click();
+  await expect(page.locator('#text')).not.toBeEmpty({ timeout: 10_000 });
+  for (let i = 0; i < 6 && await page.locator('#box').isVisible(); i++) { await page.locator('#box').click(); await page.waitForTimeout(250); }
+  await page.evaluate(() => window.__dev.dark());
+  await expect.poll(() => page.evaluate(() => window.__dev.foe()), { timeout: 20_000 }).not.toBeNull();
+  const start = await page.evaluate(() => window.__dev.foe());
+  await page.waitForTimeout(3000);
+  const later = await page.evaluate(() => window.__dev.foe());
+  expect(later).not.toEqual(start);   // nó có đi
+  const gaps = (await measureFrames(page, 2000)).sort((a, b) => a - b);
+  const avg = gaps.reduce((s, g) => s + g, 0) / gaps.length;
+  console.log(`trời tối: trung bình ${avg.toFixed(1)} ms/khung`);
+  expect(avg).toBeLessThan(34);
+  expect(errors).toEqual([]);
+});

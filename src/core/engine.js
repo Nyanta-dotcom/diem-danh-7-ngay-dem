@@ -6,6 +6,7 @@ import { Puzzles } from '../story/puzzles.js';
 import balance from '../data/balance.json' with { type: 'json' };
 import { rankScore, rankOf } from '../logic/rank.js';
 import { readStick } from '../logic/stick.js';
+import * as Vision from '../logic/vision.js';
 import { load, save, loadClear, loadNights, keepNight as keepNightState, recordClear } from './save.js';
 import { settings, storeSettings } from './settings.js';
 import { SOUNDS, EVENTS, tone, noise, voice, breath, setMood, applySettings, setThreatDistance, soundReady, wantedMood } from '../audio/audio.js';
@@ -14,6 +15,7 @@ import { createMenus } from '../ui/menus.js';
 import { createScenes } from '../ui/scenes.js';
 import { createBreath } from '../systems/breath.js';
 import { createTouch } from '../ui/touch.js';
+import { createVision } from '../systems/vision.js';
 
 (() => {
   const T = 48;
@@ -98,6 +100,32 @@ import { createTouch } from '../ui/touch.js';
     get tapAt() { return tapAt; },
     get twin() { return twin; },
     get useSlot() { return useSlot; },
+    get H() { return H; },
+    get T() { return T; },
+    get W() { return W; },
+    get badge() { return badge; },
+    get camX() { return camX; },
+    get camY() { return camY; },
+    get castRay() { return castRay; },
+    get dark() { return dark; },
+    get dirName() { return dirName; },
+    get dist() { return dist; },
+    get gl() { return gl; },
+    get glow() { return glow; },
+    get layGloom() { return layGloom; },
+    get loud() { return loud; },
+    get monster() { return monster; },
+    get nearThreat() { return nearThreat; },
+    get opaque() { return opaque; },
+    get poseOf() { return poseOf; },
+    get roomLight() { return roomLight; },
+    get shot() { return shot; },
+    get snap() { return snap; },
+    get snuffUntil() { return snuffUntil; },
+    get sonar() { return sonar; },
+    get state() { return state; },
+    get waves() { return waves; },
+    set waves(v) { waves = v; },
   };
   const $ = id => document.getElementById(id);
   // iOS 15 trở về trước chưa có roundRect: tự vẽ, không thì cả khung hình bị lỗi
@@ -2428,204 +2456,9 @@ import { createTouch } from '../ui/touch.js';
     for (const d of drops) d.x = Math.random() * (VW + 140);
   }
   // ---------- Tầm nhìn: tường, tủ, kệ và hàng cây chắn ánh sáng ----------
-  const OPAQUE = '#LBSGW';
-  const opaque = (x, y) => { const row = grid[y]; return !row || x < 0 || x >= row.length || OPAQUE.includes(row[x]); };
-  // Tia sáng từ (x, y) tính bằng ô, theo góc a: đi được bao nhiêu ô trước khi đụng vật chắn
-  function castRay(x, y, a, max) {
-    const dx = Math.cos(a) || 1e-9, dy = Math.sin(a) || 1e-9;
-    let tx = Math.floor(x), ty = Math.floor(y);
-    const sx = dx > 0 ? 1 : -1, sy = dy > 0 ? 1 : -1, ddx = Math.abs(1 / dx), ddy = Math.abs(1 / dy);
-    let mx = (dx > 0 ? tx + 1 - x : x - tx) * ddx, my = (dy > 0 ? ty + 1 - y : y - ty) * ddy;
-    for (;;) {
-      let d;
-      if (mx < my) { d = mx; mx += ddx; tx += sx; } else { d = my; my += ddy; ty += sy; }
-      if (d > max) return max;
-      if (opaque(tx, ty)) return Math.min(max, d + .7);   // lấn vào mặt tường một chút để vẫn thấy tường
-    }
-  }
-  // Vẽ đường viền vùng nhìn thấy quanh điểm (cx, cy) của khung vẽ; ox, oy là độ lệch camera
-  function sightPath(ctx, cx, cy, ox, oy, max = 14) {
-    const wx = (cx + ox) / T, wy = (cy + oy) / T, rays = 540;
-    ctx.beginPath();
-    for (let i = 0; i < rays; i++) {
-      const a = i / rays * Math.PI * 2, d = castRay(wx, wy, a, max) * T;
-      ctx[i ? 'lineTo' : 'moveTo'](cx + Math.cos(a) * d, cy + Math.sin(a) * d);
-    }
-    ctx.closePath();
-  }
-  // Có đường nhìn thẳng từ ô a tới ô b không
-  function canSee(a, b) {
-    const x = a.x + .5, y = a.y + .5, dx = b.x + .5 - x, dy = b.y + .5 - y, steps = Math.ceil(Math.hypot(dx, dy) * 8);
-    for (let i = 1; i < steps; i++) {
-      const px = Math.floor(x + dx * i / steps), py = Math.floor(y + dy * i / steps);
-      if (px === Math.floor(b.x + .5) && py === Math.floor(b.y + .5)) return true;
-      if (opaque(px, py) && !(px === Math.floor(a.x + .5) && py === Math.floor(a.y + .5))) return false;
-    }
-    return true;
-  }
-
-  // Che những ô trong vòng sáng mà mắt không nhìn tới được (phòng bên kia tường).
-  // Mặt tường, tủ, kệ sát chỗ nhìn thấy vẫn hiện, nên vòng sáng không bị cắt méo.
-  const LOOKS = [[0, 0], [-.4, -.4], [.4, -.4], [-.4, .4], [.4, .4]];
-  // Mặt nạ bóng: mỗi ô chỉ 3 x 3 điểm, phóng to lên thì mép tự mềm.
-  // Đừng dùng filter blur ở đây: trình duyệt làm mờ lại cả khung cho từng ô một, giật hẳn.
-  const MASK = 3, mask = document.createElement('canvas');
-  mask.width = mask.height = 48 * MASK;
-  const mx = mask.getContext('2d');
-  function shadeUnseen(cx, cy, ox, oy, r) {
-    const me = { x: (cx + ox) / T - .5, y: (cy + oy) / T - .5 };
-    const x0 = Math.floor((cx + ox - r) / T), x1 = Math.floor((cx + ox + r) / T);
-    const y0 = Math.floor((cy + oy - r) / T), y1 = Math.floor((cy + oy + r) / T);
-    const seen = new Map();
-    const floorSeen = (x, y) => {
-      const k = x + ',' + y;
-      if (!seen.has(k)) seen.set(k, !opaque(x, y) && LOOKS.some(([dx, dy]) => canSee(me, { x: x + dx, y: y + dy })));
-      return seen.get(k);
-    };
-    const around = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]];
-    mx.clearRect(0, 0, mask.width, mask.height);
-    mx.fillStyle = '#010104fd';
-    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
-      let show = floorSeen(x, y);
-      if (!show && opaque(x, y)) {
-        const open = around.filter(([dx, dy]) => !opaque(x + dx, y + dy));
-        // khối tường đặc (không giáp sàn) thì cứ để, còn lại phải giáp một ô sàn đang nhìn thấy
-        show = !open.length || open.some(([dx, dy]) => floorSeen(x + dx, y + dy));
-      }
-      if (!show) mx.fillRect((x - x0) * MASK, (y - y0) * MASK, MASK, MASK);
-    }
-    const w = x1 - x0 + 1, h = y1 - y0 + 1;
-    gl.drawImage(mask, 0, 0, w * MASK, h * MASK, x0 * T - ox, y0 * T - oy, w * T, h * T);
-  }
-
-  // Ban đêm chỉ thấy một vòng sáng chập chờn quanh người, ngoài vòng đen hẳn. Phòng bên kia tường vẫn tối.
-  function drawNight(now, cx, cy) {
-    const snuffed = now < snuffUntil, flicker = !menuMode && nearThreat() <= 5 && rnd60(now, 1) < .13;
-    const drained = !menuMode && hero === 'huy' && (state.battery ?? 0) <= 0;   // hết pin: vòng sáng co lại
-    // roomLight > 1: cảnh cần nhìn rộng (hành lang lặp)
-    let r = roomLight > 1 || menuMode ? 270 * roomLight : dark ? 125 : drained ? 150 : 215;
-    r += Math.sin(now / 130) * 5 + Math.sin(now / 47) * 3 - (rnd60(now, 2) < .04 ? 28 : 0);
-    if (tier() === 'nightmare') r *= .86 + .1 * Math.sin(now / 1700);   // đèn đóm thoi thóp
-    if (snuffed || flicker) r *= .55;
-    const ox = snap(camX), oy = snap(camY);
-    gl.globalCompositeOperation = 'source-over';
-    gl.clearRect(0, 0, VW, 624);
-    gl.fillStyle = '#010104fd'; gl.fillRect(0, 0, VW, 624);
-    gl.globalCompositeOperation = 'destination-out';
-    const light = gl.createRadialGradient(cx, cy, 30, cx, cy, r);
-    light.addColorStop(0, '#000000ff'); light.addColorStop(.62, '#000000cc'); light.addColorStop(.85, '#00000055'); light.addColorStop(1, '#00000000');
-    gl.fillStyle = light; gl.fillRect(0, 0, VW, 624);
-    if (shot && shot.last) {   // đang quay ai thì người đó cũng được soi
-      const sx = shot.last[0] * T + T / 2 - ox, sy = shot.last[1] * T + T / 2 - oy;
-      const spot = gl.createRadialGradient(sx, sy, 20, sx, sy, 170);
-      spot.addColorStop(0, '#000000ee'); spot.addColorStop(.7, '#00000099'); spot.addColorStop(1, '#00000000');
-      gl.fillStyle = spot; gl.fillRect(0, 0, VW, 624);
-    }
-    gl.globalCompositeOperation = 'source-over';
-    if (!menuMode && !shot) shadeUnseen(cx, cy, ox, oy, r);
-    layGloom();
-    if (menuMode || snuffed) return;
-    const warm = g.createRadialGradient(cx, cy, 10, cx, cy, r);
-    warm.addColorStop(0, 'rgba(255,214,150,.13)'); warm.addColorStop(1, 'rgba(255,214,150,0)');
-    g.fillStyle = warm; g.fillRect(cx - r, cy - r, r * 2, r * 2);
-  }
-
-  // Tối đặc: chỉ hở ra quanh người và chỗ sóng âm vừa lan qua. Sóng đỏ là tiếng chìa khóa của bác Vinh.
-  function drawSonar(now, cx, cy, ox, oy) {
-    waves = waves.filter(w => now - w.born < 2300);
-    gl.globalCompositeOperation = 'source-over';
-    gl.clearRect(0, 0, VW, 624);
-    gl.fillStyle = 'rgba(2,3,9,.985)'; gl.fillRect(0, 0, VW, 624);
-    gl.globalCompositeOperation = 'destination-out';
-    const hole = (x, y, r, a) => {
-      const gr = gl.createRadialGradient(x, y, 0, x, y, r);
-      gr.addColorStop(0, `rgba(0,0,0,${a})`); gr.addColorStop(.72, `rgba(0,0,0,${a * .85})`); gr.addColorStop(1, 'rgba(0,0,0,0)');
-      gl.fillStyle = gr; gl.fillRect(x - r, y - r, r * 2, r * 2);
-    };
-    hole(cx, cy, 80, .92);   // chỗ tay chân chạm tới
-    for (const w of waves) {
-      if (w.red) continue;
-      const age = Math.max(0, now - w.born), front = Math.max(1, w.r * Math.min(1, age / 600));
-      hole(w.x - ox, w.y - oy, front, .85 * (age < 600 ? 1 : 1 - (age - 600) / 1700));
-    }
-    layGloom();
-    g.lineWidth = 2;
-    for (const w of waves) {
-      const age = Math.max(0, now - w.born), x = w.x - ox, y = w.y - oy;   // khung hình có thể mang giờ sớm hơn lúc sóng ra đời
-      if (w.red) {
-        const a = Math.max(0, 1 - age / 1400), front = w.r * Math.min(1, age / 1000);
-        g.strokeStyle = `rgba(235,70,60,${a * .9})`;
-        for (const k of [1, .62]) { g.beginPath(); g.arc(x, y, front * k + 4, 0, 7); g.stroke(); }
-        if (a) {   // bóng ông ta ở đúng chỗ vừa phát ra tiếng
-          g.globalAlpha = a * .75;
-          g.drawImage(Sprites.actor('thinh', dirName(w.dir), { step: 0 }), x - 30, y - 33, 60, 60);
-          g.globalAlpha = 1;
-        }
-      } else if (age < 600) {
-        g.strokeStyle = `rgba(140,185,250,${.5 * (1 - age / 600)})`;
-        g.beginPath(); g.arc(x, y, w.r * (age / 600), 0, 7); g.stroke();
-      }
-    }
-  }
-  // Góc dưới trái: đang điều khiển ai; Nhiên có thêm thanh tiếng ồn
-  function drawBadge() {
-    const h = sonar ? 62 : 28, y = 582 - h;
-    g.textAlign = 'left';
-    g.fillStyle = '#120d17e8'; g.strokeStyle = '#6a4a2a'; g.lineWidth = 1.5;
-    g.beginPath(); g.roundRect(8, y, 220, h, 8); g.fill(); g.stroke();
-    g.font = 'bold 13px "Segoe UI", sans-serif'; g.fillStyle = '#ffe3a0'; g.fillText(`👤 Đang điều khiển: ${badge}`, 18, y + 19);
-    if (!sonar) return;
-    g.font = 'bold 11px "Segoe UI", sans-serif'; g.fillStyle = '#d8cfc2'; g.fillText('Tiếng ồn', 18, y + 37);
-    g.fillStyle = '#2a1e28'; g.beginPath(); g.roundRect(74, y + 28, 140, 10, 5); g.fill();
-    if (loud > 3) { g.fillStyle = loud > 55 ? '#ff6a5a' : '#7fc08a'; g.beginPath(); g.roundRect(74, y + 28, 140 * loud / 100, 10, 5); g.fill(); }
-    g.fillStyle = '#9ab4e0'; g.fillText(tx('F  Gõ để nhìn xa · Shift chạy là rất ồn'), 18, y + 54);
-  }
-
-  // Khói đen quanh chân phản diện
-  function smoke(x, y, now, w) {
-    for (let i = 0; i < 12; i++) {
-      const p = (now / 1400 + i / 12) % 1;
-      g.fillStyle = `rgba(6,3,10,${.55 * (1 - p)})`;
-      g.fillRect(Math.round((x + Math.sin(i * 2.4) * w * (.3 + p * .45)) / 3) * 3 - 6, Math.round((y - p * 24 + (i % 3) * 3) / 3) * 3, 12, 6);
-    }
-  }
-  // Một phản diện: chân đặt đáy ô, mắt được ghi lại để vẽ sáng lên sau bóng tối
-  function drawMonster(e, px, py, now, ox, oy, ghost) {
-    const type = e.look === 'blind' || e.look === 'mirror' ? e.look : 'ke';
-    const wind = e.lunge && !e.lunge.dashing, fast = e.hunting || e === monster;
-    const frame = e.frozen ? 0 : Math.floor(now / (fast ? 110 : 300)) % 4;
-    const m = Sprites.monster(type, tier(), frame);
-    const stunned = e.stunned && now < e.stunned;
-    const salt = ghost ? 40 : e === twin ? 50 : 0;
-    const jitter = wind ? rnd60(now, salt + 3) * 10 - 5 : rnd60(now, salt + 4) < .1 ? rnd60(now, salt + 5) * 6 - 3 : 0;
-    const w = m.w * 3, h = m.h * 3 * (wind ? .8 : 1), left = px + 24 - w / 2 + jitter, top = py + 46 - h;
-    if (!ghost) smoke(px + 24, py + 44, now, w);
-    g.globalAlpha = ghost ? .4 : stunned ? .25 + rnd60(now, salt + 6) * .3 : .9 + rnd60(now, salt + 6) * .1;
-    g.drawImage(m.c, left, top, w, h);
-    g.globalAlpha = 1;
-    if (!stunned && m.eyeColor && canSee(player, e)) for (const [x, y, n] of m.eyes) glow.push([left + x * 3 - ox, top + y * h / m.h - oy, n * 3, m.eyeColor]);
-  }
-  // Bác Vinh: càng khó càng to, mắt đỏ lên
-  function drawGuardBody(a, now, ox, oy) {
-    const k = { easy: 1, normal: 1.18, nightmare: 1.32 }[tier()], dir = dirName(guard.dir);
-    const size = 60 * k, left = snap(a.x) + 24 - size / 2, top = snap(a.y) + 51 - size;
-    g.drawImage(Sprites.actor('thinh', dir, poseOf(guard, a, now)), left, top, size, size);
-    if (tier() !== 'easy' && dir !== 'up' && dist(guard) <= 7 && canSee(player, guard))
-      for (const x of dir === 'down' ? [8, 11] : [dir === 'right' ? 12 : 7]) glow.push([left + x * 3 * k - ox, top + 7 * 3 * k - oy, 3, '#ff3a3a']);
-  }
-  // Mức Ác mộng: đêm xuống là trường đầy vết cào
-  function drawCurse() {
-    const x0 = Math.max(0, Math.floor(camX)), y0 = Math.floor(camY);
-    g.strokeStyle = 'rgba(110,8,18,.75)'; g.lineWidth = 3;
-    g.beginPath();
-    for (let y = y0; y <= y0 + 13 && y < H(); y++) for (let x = x0; x <= x0 + Math.ceil(VW / T) && x < W(); x++) {
-      const n = ((x * 73856093) ^ (y * 19349663)) >>> 0;
-      if (n % 23) continue;
-      for (let i = 0; i < 3; i++) { const sx = x * T + 8 + i * 11 + (n % 7), sy = y * T + 8 + (n % 11); g.moveTo(sx, sy); g.lineTo(sx + 9, sy + 27); }
-    }
-    g.stroke();
-  }
-
+  const opaque = (x, y) => Vision.opaque(grid, x, y);
+  const castRay = (x, y, a, max) => Vision.castRay(grid, x, y, a, max);
+  const { canSee, drawBadge, drawCurse, drawGuardBody, drawMonster, drawNight, drawSonar, sightPath } = createVision(api);
   function draw(now) {
     if (!bg) bg = Sprites.map(mapName, grid, night);
     if (animGrid !== grid) { resetMotion(); animGrid = grid; }
@@ -3185,7 +3018,7 @@ import { createTouch } from '../ui/touch.js';
     return location.protocol === 'file:' || ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
   })();
   // Chỉ khi bật debug (máy mình, ?debug): cho bộ thử trình duyệt gọi thẳng vài cảnh khó kích hoạt bằng tay
-  if (DEBUG) window.__dev = { DEATHS, deathScene, jumpscare, startBreath, busy: () => !!holding, pos: () => [player.x, player.y] };
+  if (DEBUG) window.__dev = { DEATHS, deathScene, jumpscare, startBreath, busy: () => !!holding, pos: () => [player.x, player.y], dark: () => setSky(true), foe: () => (stalker ? [stalker.x, stalker.y, stalker.type] : null) };
   const JUMP = 'songhan-jump';
   const cheat = { god: false, freeze: false, fast: false, bright: false };
   let marked = null, warpAt = 0, dbgBox = null, dbgButton = null;
