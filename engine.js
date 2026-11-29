@@ -1175,43 +1175,105 @@
   }
   const closeScreen = () => { $('screen').style.display = 'none'; $('screen').className = ''; $('screen').dismiss = null; };
 
+  // Hướng dẫn chia thẻ, mỗi thẻ vừa một màn hình. Mỗi ô: [biểu tượng, tên, các ý ngắn]
   const GUIDE = [
-    ['MỤC TIÊU', 'Bạn là Huy, lớp trưởng. Đêm nào Huy cũng mơ thấy mình quay lại trường, đúng đêm Nhiên mất tích. Hãy đi hết 7 đêm, tìm 7 trang sổ của thầy Phạm Trọng Nghĩa và tìm ra sự thật.'],
-    ['NGÀY VÀ ĐÊM', '• Mỗi đêm mơ bắt đầu bằng BAN NGÀY: không có phản diện, cứ đi tìm manh mối và hỏi chuyện. Ngủ dậy là máu đầy lại.\n• Đủ manh mối thì TRỜI TỐI, game tự lưu. Ban đêm dùng manh mối để đi tiếp trong khi phản diện đi săn.\n• Riêng đoạn chơi bằng Nhiên và đêm 7 chỉ có ban đêm.'],
-    ['ĐỘ KHÓ (chọn trong Cài đặt)', '• Dễ: bóng đen loang. Bị đánh 4 lần là gục.\n• Vừa: kẻ cao gầy đeo mặt nạ. 3 lần là gục. Kẻ Điểm Danh biết lao tới (có vệt đỏ báo trước, bước sang ngang để né), Tiếng gõ nghe được hơi thở, Bóng trong gương tách ảo ảnh, bác Vinh biết đi chặn đường.\n• Ác mộng: 2 lần là gục. Trường biến dạng, từ đêm 4 có hai đứa cùng săn.\n• Mức nào phản diện cũng có thể làm đèn pin phụt tắt.'],
-    ['CÁC ĐÊM', '• Câu chuyện đi lần lượt qua 7 đêm. Không giới hạn thời gian, cứ thong thả khám phá.\n• Bị bắt, bị phát hiện hay chọn sai là GAME OVER: tải lại điểm lưu gần nhất. Mọi thứ nhặt được sau lần lưu đó sẽ mất, nên hãy lưu thường xuyên.\n• Mỗi đêm có một đồ vật trong lớp nằm sai chỗ. Hãy xem nó trước tiên.\n• Các trang sổ 2 đến 6 nằm đâu đó trong các màn, không có dấu chỉ đường. Hãy đi khắp nơi.'],
-    ['ĐIỀU KHIỂN', [['Mũi tên / W A S D', 'Di chuyển (hoặc bấm chuột vào ô bên cạnh)'], ['Giữ Shift', 'Chạy nhanh (tốn thể lực, gây tiếng động)'],
-      ['E / Space', 'Một nút cho mọi việc: xem, nhặt, nói chuyện, trốn, soi mực; khi nguy hiểm thì rọi đèn, uống thuốc hay ném lon. Nhãn dưới chân cho biết sẽ làm gì'], ['1  2  3  4', 'Chọn đồ trên thanh nhanh: đèn, thuốc, lon, bạn đồng hành'], ['F', 'Dùng món đang chọn (khi là Nhiên: gõ để nhìn)'], ['I', 'Mở bảng chung: túi đồ, sổ tay, bản đồ'], ['R / Q', 'Phím tắt cũ: ném lon, dùng thuốc'],
-      ['N', 'Mở thẳng sổ tay'], ['Giữ C', 'Khóa hướng nhìn để đi lùi'], ['M / Tab', 'Mở / đóng bản đồ trường'], ['V', 'Bật / tắt âm thanh'], ['Esc', 'Đóng bảng đang mở (như bấm ✕) / tạm dừng, cài đặt'], ['1 – 9', 'Chọn nhanh đáp án']]],
-    ['TÚI ĐỒ, LÒNG TIN, LƯU GAME', '• Một số manh mối là vật phẩm, được cho vào túi đồ (phím I): bản tin thời tiết, tròng kính, sổ giao dịch, chìa khóa...\n• Khi đối chất, bạn phải TRÌNH đúng vật phẩm. Đúng ngay lần đầu: lòng tin +1. Đưa sai: lòng tin -1.\n• Có vật phẩm dùng để mở khu vực mới, ví dụ chìa khóa hầm.\n• Lòng tin là tài nguyên quan trọng: đủ lòng tin thì nhân chứng mới chịu đưa bằng chứng.\n• Máy tính đặt trong các phòng là điểm lưu (bấm E). Bị bắt hay hết giờ sẽ chơi lại từ điểm lưu gần nhất.'],
-    ['LƯU GAME, BẪY, XẾP HẠNG', '• Mỗi lần lưu ở máy tính tốn 1 đĩa lưu 💾. Đầu mỗi đêm game tự lưu miễn phí. Tìm thêm đĩa rơi quanh trường.\n• Có những lựa chọn chết người. Hãy đọc kỹ sổ tay và các lời đồn trước khi quyết định.\n• Có 8 tài liệu sưu tầm rải rác, kể thêm về vụ việc năm 2010.\n• Hết game được xếp hạng S, A, B, C theo số lần chết, số lần lưu, tài liệu tìm được và thời gian chơi.\n• Phá đảo một lần sẽ mở New Game+ (giữ trang sổ và tài liệu) và thử thách không máy tính lưu.'],
-    ['BẢN ĐỒ TRƯỜNG, BẠN ĐỒNG HÀNH', '• Cả trường là một bản đồ lớn: sân trước, vườn, sân sau, hành lang, lớp học, thư viện, nhà vệ sinh, nhà xe, phòng y tế. Cứ đi khắp nơi để tìm manh mối.\n• Radar ở góc dưới phải chỉ hướng mục tiêu. Bấm M hoặc Tab (hoặc bấm vào radar) để mở toàn bộ bản đồ: chấm trắng là bạn, ô vàng là mục tiêu, ô đỏ là cửa khóa.\n• Mũi tên vàng ở mép màn hình chỉ hướng tới mục tiêu.\n• Cửa khóa cần đúng vật phẩm trong túi (bấm E cạnh cửa).\n• Đã tối thì phản diện đi khắp trường, không đứng yên ở một khu. Cắt đuôi bằng cách trốn, ném lon hoặc chạy thật xa.\n• Bạn đồng hành đi theo sau và cảnh báo khi quái tới gần. Nếu quái chạm vào họ, họ bị kéo đi mất, và bạn sẽ không đạt được kết thật.'],
-    ['NÉM LON, THỂ LỰC', '• Nhặt lon rỗng 🥫 (cầm tối đa 3), quay mặt về hướng muốn ném rồi bấm R. Tiếng keng dụ Kẻ Điểm Danh, Tiếng gõ và bác Vinh đi chỗ khác vài giây.\n• Bóng trong gương không nghe tiếng động.\n• Hết thể lực là tự ngừng chạy. Thả Shift, đợi thanh ⚡ hồi lại.\n• Phá đảo một lần sẽ mở Chọn đêm, Phòng ảnh và danh sách kết thúc.'],
-    ['TRỐN VÀ RƯỢT ĐUỔI', '• Khu nào cũng có vài chỗ trốn: tủ, rèm, bụi cây, đống thùng (ô xanh lá trên bản đồ). Đứng cạnh rồi bấm E. Nó chỉ lục chỗ đó khi thấy bạn chui vào hoặc đi sát qua. Nép tạm cạnh bàn ghế vẫn được nhưng dễ bị lục hơn.\n• Quái đã thấy bạn thì còn đuổi một lúc, kể cả sang khu khác. Cắt đuôi bằng cách trốn, ném lon hoặc chạy thật xa.\n• Trốn ngay trước mặt nó, hoặc để nó tới quá gần, nó sẽ lục chỗ trốn: bấm E/Space đúng lúc vạch nằm trong vùng xanh để nín thở.\n• Thùng chắn gần cửa: đi vào để đẩy ra chắn lối. Nó phải đập 3 lần mới qua. Bấm E để dẹp.\n• Máu từ 40 trở xuống: đi chậm lại, tim đập dồn. Đêm càng về sau quái càng nhanh.'],
-    ['BẠN ĐỒNG HÀNH', '• T: nhờ kỹ năng. Phú nghe ngóng vị trí quái, Phúc cạy tủ lấy đồ, Lộc ném đá dụ đi.\n• G: đưa một hộp thuốc để bạn thoát được một lần bị tóm.\n• Bạn bị kéo đi: có 25 giây chạy tới bấm E để kéo lại.'],
-    ['KHÁM PHÁ', '• Trong túi đồ (I), nút 🔄 Lật cho xem mặt sau của đồ vật.\n• Có chữ ẩn trên tường, chỉ hiện khi chiếu đèn pin (F) lại gần.\n• Cửa cài then chỉ mở được từ một phía, mở rồi thành đường tắt.\n• Mã tủ hồ sơ và thứ tự cầu dao đổi theo mỗi lượt chơi.\n• Lúc được hỏi, bạn có thể nói thật hoặc giấu. Giấu có thể bị lộ về sau.'],
-    ['QUÁI VẬT', '• Kẻ Điểm Danh (đêm 1, 4, 5, 6): thấy bạn trong 5 ô, nghe tiếng chạy trong 9 ô. Trốn hoặc chiếu đèn pin.\n• Tiếng gõ (đêm 2): không có mắt, chỉ săn theo tiếng. Đừng chạy; khi nó ở gần thì đứng im.\n• Bóng trong gương (đêm 3): ở gần mà bị bạn nhìn thẳng thì đứng im, quay lưng là tiến lại. Giữ C rồi đi để luôn nhìn về phía nó.\n• Bác Vinh (tầng hầm): đi tuần với đèn pin, bị chiếu trúng là thua.'],
-    ['TÚI ĐỒ, RƯƠNG, GHÉP ĐỒ', '• Túi chỉ đựng đồ vật cầm được, dùng được, ghép được (chìa khóa, thẻ, điện thoại...), tối đa 6 món. Khi đầy, món mới được gửi vào rương.\n• Giấy tờ, ảnh chụp, lời khai là manh mối, nằm trong HỒ SƠ CHỨNG CỨ, không chiếm chỗ trong túi.\n• Đồ dùng xong (như thẻ thư viện) tự bỏ đi.\n• Máy tính vừa là điểm lưu vừa là chỗ mở rương: cất bớt đồ, lấy đồ cần dùng.\n• Trong túi đồ (I), bấm "Ghép" ở hai món để ghép, ví dụ hai nửa tấm ảnh, điện thoại với sạc dự phòng.'],
-    ['CÂU ĐỐ MÔI TRƯỜNG, PHÒNG BÍ MẬT', '• Cầu dao (đêm 3): ba cầu dao nằm ở nhà vệ sinh, hành lang, nhà xe. Đọc tờ giấy ở hành lang rồi chạy tới gạt đúng thứ tự. Phải đủ cả ba thì cả trường mới sáng và phản diện biến mất; gạt sai phải làm lại.\n• Thùng gỗ: đi vào thùng để đẩy nó lên tấm sàn lõm. Kẹt thì dùng "cần đặt lại thùng".\n• Tìm đủ 7 manh mối phụ rồi tới kệ sách lạ trong thư viện sẽ mở được phòng bí mật: có quà, cộng điểm xếp hạng và thêm đoạn kết.'],
-    ['CHƠI BẰNG NHIÊN', '• Nhiên không có đèn. Chỉ thấy quanh người và chỗ tiếng động vừa lan tới.\n• F: gõ để nhìn xa, nhưng bác Vinh cũng nghe. Đi bộ khá êm; chạy, đẩy thùng hay giẫm mảnh kính thì rất ồn.\n• Vòng đỏ là tiếng chùm chìa khóa: chỗ đó là bác Vinh. Thấy ông ta tới gần thì trốn.\n• Đêm 6 đổi qua lại giữa Nhiên và Huy. Một người bị bắt là cả hai làm lại từ lúc đổi vai.'],
-    ['SỔ TAY', '• Bấm N: thẻ 🎯 Nhiệm vụ cho biết việc phải làm ngay lúc này và đúng những manh mối cần dùng.\n• Ở các thẻ khác, manh mối đang cần có nhãn 🎯 và đứng đầu, manh mối cũ được làm mờ.'],
-    ['ĐIỀU TRA', '• Đồ vật đáng xem có đốm lấp lánh; người cần nói chuyện có dấu ! màu vàng.\n• Đầu mỗi đêm có một thứ trong lớp nằm sai chỗ, không có dấu gì: hãy nhìn kỹ.\n• Giấy tờ đã đọc được cất trong Sổ tay → Hồ sơ. Mật mã thường phải ghép từ hai nơi.\n• Đèn soi mực (ghép trong túi đồ) làm hiện chữ ẩn trên tường: đứng gần rồi bấm E.\n• Đang giải đố hay đọc giấy mà trong cảnh có quái thì nó VẪN đi. Nghe tiếng chân thì bấm Esc.\n• Câu đố chỉ mở khi bạn đứng đúng chỗ (theo dấu ! và radar) rồi bấm E. Đóng bảng bằng dấu ✕ để đi tìm thêm manh mối, quay lại bấm E để mở lại.\n• Giải đố trong đêm có giờ đếm: sai hoặc hết giờ thì nó bước gần hơn, ba lần là chết (mức Dễ chỉ mất máu).\n• Mỗi câu đố một kiểu thao tác: vặn ổ khóa, bấm phím, chỉnh đồng hồ, xếp thẻ, soi đồ vật... Gõ phím cũng được với các ổ khóa.\n• Bảng câu đố có nút 📓 Sổ tay và 💡 Gợi ý. Trả lời sai được thử lại.'],
-    ['SINH TỒN', '• Ở các màn đêm, Kẻ Điểm Danh đi tuần. Lại gần hoặc chạy gây tiếng động, nó sẽ lao tới.\n• Bị chạm vào mất máu (tùy độ khó). Hết máu thì chơi lại từ điểm lưu gần nhất.\n• Trốn: đứng cạnh tủ, bàn hoặc kệ sách rồi bấm E.\n• Đèn pin (F) làm nó choáng, tốn 25 pin. Nhặt 🔋 để sạc pin, nhặt 💊 để có thuốc.'],
-    ['KẾT THÚC', 'Có 4 kết thúc, trong đó có một kết bí mật. Lựa chọn khi nói chuyện làm tăng hoặc giảm Lòng tin. Kết thật cần đủ 7 trang sổ, đủ bằng chứng và trả lời đúng buổi điểm danh cuối cùng.'],
+    ['🎯 Bắt đầu', [
+      ['🧑', 'Bạn là Huy', ['Đêm nào cũng mơ về đêm Nhiên mất tích.', 'Đi hết 7 đêm, tìm sự thật.']],
+      ['☀', 'Ban ngày', ['Không có quái. Hỏi chuyện, tìm manh mối.', 'Ngủ dậy máu đầy lại.']],
+      ['🌙', 'Trời tối', ['Đủ manh mối thì tối, game tự lưu.', 'Quái thức, người ta đi nấp.']],
+      ['💾', 'Lưu game', ['Máy tính trong phòng (tốn 1 đĩa lưu).', 'Phòng y tế là chỗ an toàn.']],
+    ]],
+    ['⌨ Phím bấm', 'KEYS'],
+    ['🏃 Sinh tồn', [
+      ['🚪', 'Trốn', ['Đứng cạnh tủ, bàn, bụi cây rồi bấm E.', 'Nó tới lục thì bấm đúng lúc để nín thở.']],
+      ['🔦', 'Đèn pin', ['Làm quái choáng, tốn 25 pin.', 'Chỉ có tác dụng khi bạn nhìn thấy nó.']],
+      ['🥫', 'Ném lon', ['Tiếng keng dụ quái đi chỗ khác.', 'Bóng trong gương không nghe.']],
+      ['👟', 'Chạy', ['Giữ Shift, nhưng hết hơi thì đi chậm.', 'Chạy gây tiếng động.']],
+      ['👥', 'Bạn đồng hành', ['T: nhờ kỹ năng. G: đưa thuốc.', 'Bị kéo đi thì chạy tới bấm E.']],
+      ['⚙', 'Độ khó', ['Dễ: gục sau 4 đòn. Vừa: 3. Ác mộng: 2.', 'Đổi trong Cài đặt.']],
+    ]],
+    ['🔎 Điều tra', [
+      ['✨', 'Manh mối', ['Đồ lấp lánh để xem, người có dấu ! để hỏi.', 'Đầu đêm: tìm thứ nằm sai chỗ trong lớp.']],
+      ['📓', 'Sổ tay (I)', ['Việc cần làm, manh mối, hồ sơ giấy tờ.', 'Mật mã thường ghép từ hai nơi.']],
+      ['🎒', 'Túi đồ', ['Tối đa 6 món, thừa thì vào rương.', 'Bấm Ghép ở hai món để ghép.']],
+      ['⏳', 'Giải đố trong đêm', ['Có giờ đếm. Sai ba lần là chết.', 'Quái vẫn đi: nghe tiếng chân thì bấm Esc.']],
+      ['🤝', 'Lòng tin', ['Trình đúng chứng cứ, nói thật thì tăng.', 'Đủ cao nhân chứng mới đưa bằng chứng.']],
+      ['⚠', 'Bẫy', ['Có lựa chọn chết người.', 'Nhớ kỹ lời đồn và lời người ta dặn.']],
+    ]],
+    ['👁 Quái vật', [
+      ['👤', 'Kẻ Điểm Danh', ['Thấy trong 5 ô, nghe chạy trong 9 ô.', 'Trốn hoặc chiếu đèn.']],
+      ['🔔', 'Tiếng gõ', ['Mù, săn theo tiếng.', 'Đừng chạy. Nó gần thì đứng im.']],
+      ['🪞', 'Bóng trong gương', ['Nhìn thẳng thì đứng im, quay lưng là tới.', 'Giữ C để đi lùi.']],
+      ['🔑', 'Bác Vinh', ['Cầm đèn đi tuần, bị chiếu trúng là thua.', 'Nghe chùm chìa leng keng thì nấp.']],
+      ['👂', 'Chơi bằng Nhiên', ['Không đèn: nhìn bằng tiếng động. F để gõ.', 'Chạy, giẫm kính là ồn.']],
+    ]],
+    ['🏁 Kết thúc', [
+      ['4️⃣', 'Bốn kết', ['Có một kết bí mật.', 'Lựa chọn của bạn đổi đoạn kết.']],
+      ['⭐', 'Kết thật', ['Đủ 7 trang sổ, đủ bằng chứng.', 'Đối chất bác Vinh, không mất ai.']],
+      ['🏆', 'Xếp hạng', ['Số lần chết, lần lưu, tài liệu, thời gian.', 'Phá đảo mở New Game+, Ác mộng, Chọn đêm.']],
+      ['📚', 'Bí mật', ['8 tài liệu rải rác.', 'Đủ 7 manh mối phụ mở phòng bí mật.']],
+    ]],
   ];
+  // [phím, việc làm]: nhóm chính hiện to, nhóm phụ hiện nhỏ
+  const KEYS_MAIN = [
+    [['↑', '←', '↓', '→'], 'Di chuyển (W A S D hoặc bấm chuột)'], [['Shift'], 'Chạy'],
+    [['E'], 'Một nút cho mọi việc: xem, nhặt, nói, trốn'], [['1', '2', '3', '4'], 'Chọn đèn, thuốc, lon, bạn đồng hành'],
+    [['F'], 'Dùng món đang chọn'], [['I'], 'Túi đồ, sổ tay, bản đồ'], [['Esc'], 'Đóng bảng, tạm dừng'],
+  ];
+  const KEYS_MORE = [['N', 'Sổ tay'], ['M', 'Bản đồ'], ['R', 'Ném lon'], ['Q', 'Uống thuốc'], ['T', 'Kỹ năng bạn'], ['G', 'Đưa thuốc'], ['C', 'Đi lùi'], ['V', 'Âm thanh']];
+
   function guidePage() {
     return new Promise(resolve => page(s => {
-      s.append(mk('h2', '', 'HƯỚNG DẪN CHƠI'));
-      const box = mk('div', 'sheet');
-      for (const [head, body] of GUIDE) {
-        box.append(mk('h3', '', head));
-        if (!Array.isArray(body)) { box.append(mk('p', '', body)); continue; }
-        const t = mk('table', 'keys');
-        for (const [k, v] of body) { const r = mk('tr'); r.append(mk('td', 'key', k), mk('td', '', v)); t.append(r); }
-        box.append(t);
-      }
-      s.append(box);
-      addClose(s, () => { closeScreen(); resolve(); });
+      const tabs = mk('div', 'gtabs'), body = mk('div', 'gbody'), hint = mk('div', 'ghint', '← → đổi thẻ · Esc đóng');
+      let at = 0;
+      const show = i => {
+        at = (i + GUIDE.length) % GUIDE.length;
+        [...tabs.children].forEach((t, k) => t.classList.toggle('on', k === at));
+        body.textContent = '';
+        const content = GUIDE[at][1];
+        if (content === 'KEYS') {
+          const list = mk('div', 'gkeys');
+          for (const [keys, what] of KEYS_MAIN) {
+            const row = mk('div', 'gkey'), caps = mk('span', 'caps');
+            for (const k of keys) caps.append(mk('kbd', '', k));
+            row.append(caps, mk('span', '', what));
+            list.append(row);
+          }
+          const more = mk('div', 'gmore');
+          for (const [k, what] of KEYS_MORE) {
+            const chip = mk('span');
+            chip.append(mk('kbd', '', k), document.createTextNode(' ' + what));
+            more.append(chip);
+          }
+          body.append(list, mk('div', 'gsmall', 'Phím tắt thêm'), more);
+          return;
+        }
+        const grid = mk('div', 'gcards');
+        for (const [icon, name, lines] of content) {
+          const card = mk('div', 'gcard'), head = mk('div', 'ghead');
+          head.append(mk('i', '', icon), mk('b', '', name));
+          card.append(head);
+          for (const line of lines) card.append(mk('p', '', line));
+          grid.append(card);
+        }
+        body.append(grid);
+      };
+      GUIDE.forEach(([label], i) => {
+        const b = mk('button', 'gtab', label);
+        b.type = 'button';
+        b.onclick = () => { show(i); SOUNDS.blip(); };
+        tabs.append(b);
+      });
+      s.append(mk('h2', '', 'HƯỚNG DẪN CHƠI'), tabs, body, hint);
+      s.onkeydown = e => {
+        const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+        if (!step) return;
+        e.preventDefault(); e.stopPropagation();
+        show(at + step); tabs.children[at].focus(); SOUNDS.blip();
+      };
+      addClose(s, () => { s.onkeydown = null; closeScreen(); resolve(); });
+      show(0);
+      setTimeout(() => tabs.children[0].focus({ preventScroll: true }), 0);
     }));
   }
 

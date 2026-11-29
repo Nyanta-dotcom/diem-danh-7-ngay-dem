@@ -145,12 +145,27 @@
   #screen .menu-list button:hover, #screen .menu-list button:focus-visible { background: #4a1a24; border-left-color: #ffb347; padding-left: 26px; outline: none; }
   .foot { margin-top: 24px; font-size: 12px; color: #887a76; max-width: 420px; }
   h2 { color: #d8343a; font-family: "Times New Roman", serif; letter-spacing: 3px; margin: 0 0 12px; font-size: 30px; text-shadow: 0 0 12px #ff1a2a66; }
+  /* Hướng dẫn: thẻ ở trên, nội dung gọn trong một màn */
+  .gtabs { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-bottom: 14px; }
+  #screen .gtabs button { width: auto; margin: 0; text-align: center; font-size: 14px; padding: 6px 13px; background: #160e18; border: 1px solid #3a2a3a; border-radius: 99px; }
+  #screen .gtabs button.on { background: #8a2b2b; border-color: #ffb347; color: #fff; }
+  .gbody { width: min(800px, 100%); text-align: left; min-height: 360px; }
+  .gcards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .gcard { background: #120c14ee; border: 1px solid #3a2a3a; border-left: 3px solid #8a2b2b; border-radius: 6px; padding: 9px 13px; }
+  .ghead { display: flex; align-items: center; gap: 8px; margin-bottom: 3px; }
+  .ghead i { font-style: normal; font-size: 20px; }
+  .ghead b { color: #ffb347; font-size: 15px; }
+  #screen .gcard p { margin: 0; font-size: 14px; line-height: 1.45; color: #e0d6c8; max-width: none; }
+  .gkeys { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .gkey { display: flex; align-items: center; gap: 12px; background: #120c14ee; border: 1px solid #3a2a3a; border-radius: 6px; padding: 8px 12px; font-size: 14px; color: #e0d6c8; }
+  .gkey .caps { display: flex; gap: 3px; flex: none; min-width: 104px; }
+  .gbody kbd { min-width: 24px; text-align: center; font: 700 13px Consolas, monospace; color: #ffe3a0; background: #211b2b; border: 1px solid #6a5a7a; border-bottom-width: 3px; border-radius: 5px; padding: 2px 6px; }
+  .gsmall { margin: 14px 0 6px; font-size: 12px; letter-spacing: 2px; color: #9a8a86; }
+  .gmore { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 13px; color: #c8bcb0; }
+  .ghint { margin-top: 10px; font-size: 12px; color: #887a76; }
   .sheet { width: min(660px, 100%); background: #0e0a12ee; border: 1px solid #3a2a3a; border-top: 3px solid #8a2b2b; padding: 12px 22px; margin-bottom: 12px; text-align: left; }
   .sheet h3 { color: #ffb347; font-size: 14px; letter-spacing: 2px; margin: 12px 0 4px; }
   .sheet p { margin: 0; color: #d8cfc2; font-size: 15px; white-space: pre-line; max-width: none; }
-  .keys { border-collapse: collapse; font-size: 15px; }
-  .keys td { padding: 3px 16px 3px 0; }
-  .key { color: #ffe3a0; font-family: Consolas, monospace; white-space: nowrap; }
   .row { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 12px 0; border-bottom: 1px solid #2a2030; }
   .row:last-child { border-bottom: 0; }
   #screen .sheet button { width: auto; margin: 0; text-align: center; }
