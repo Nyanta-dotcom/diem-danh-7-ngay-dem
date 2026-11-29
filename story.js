@@ -1683,6 +1683,68 @@ const Story = (() => {
   }
 
   // ---------- Đêm 7: Điểm danh ----------
+  // Đêm 7: bác Vinh hiện ra giữa buổi điểm danh. Trình chứng cứ phá từng lời chối.
+  // Trả về true nếu phá được cả ba. Sai hay quá giờ thì ông ta bước gần hơn; ba lần là chết (mức Dễ chỉ mất máu).
+  const DENIALS = [
+    ['[v1] Bác Vinh lắc chùm chìa: "Đêm đó bác ở nhà. Bác chưa từng xuống kho cũ."', 'keylog', '"...Cuốn sổ trực. Bác quên mất cuốn sổ đó."'],
+    ['[v2] "Thầy Nghĩa tự viết đơn nghỉ việc. Chính tay thầy ấy ký."', 'resign', '"Chữ ký... thì ai mà chẳng tập được."'],
+    ['[v3] "Còn con bé kia? Đâu có ai thấy bác đi cùng nó."', 'video', '"Thằng Hưng... nó chưa xóa..."'],
+  ];
+  async function confront() {
+    E.focus(['L.Q.V', 'Đơn nghỉ việc', 'Video', 'Sổ trực chìa khóa']);
+    await E.scene(async () => {
+      E.thunder();
+      await E.blackout(800);
+      await E.enter({ id: 'vinh7', name: 'Lâm Quốc Vinh', look: 'thinh' }, 5, true);
+      await E.bubble('vinh7', '"Cháu vừa gọi tên bác à?"');
+      await E.shot('me', 1.8);
+      await E.emote('me', '!', 600);
+      await E.flinch('vinh7');
+    });
+    await say('Thầy Nghĩa', 'Nó vẫn chối, như mười lăm năm trước. Em có gì trong tay thì đưa ra đi.');
+    let strikes = 0;
+    for (const [question, want, crack] of DENIALS) {
+      if (want === 'video' && !(st().clues || []).includes('video')) {
+        await E.scene(async () => { await E.shot('vinh7'); await E.bubble('vinh7', '"Thấy chưa. Cháu chẳng có gì cả."'); });
+        await note('Huy lục hết túi. Không có gì chứng minh ông ta đã đi theo Nhiên. Bác Vinh mỉm cười, lùi dần vào bóng tối.');
+        await E.leave('vinh7', 260);
+        return false;
+      }
+      for (;;) {
+        const risk = { left: { easy: 90, normal: 60, nightmare: 40 }[E.level()] || 60, strikes, limit: 3 };
+        risk.max = risk.left;
+        E.pressure(risk);
+        const id = await E.present(question, 'Thứ gì trong hồ sơ chứng cứ trả lời đúng câu này? Mở Sổ tay xem lại nếu cần.');
+        E.pressure(null);
+        if (id === null) { await E.waitFor(['vinh7'], 'Bác Vinh vẫn đứng đó. Tới gần bấm E để đối chất tiếp'); continue; }
+        if (id === want || id === SKIP) break;
+        strikes++;
+        E.sound('bad');
+        E.shake(450, 9);
+        if (strikes < 3) {
+          await E.scene(async () => { await E.shot('vinh7'); await E.bubble('vinh7', id === TIMEOUT ? '"Hết lời rồi à?"' : '"Cái đó thì chứng minh được gì?"'); });
+          await note(strikes === 1 ? 'Ông ta bước thêm một bước. Chùm chìa leng keng.' : 'Ông ta đứng sát lắm rồi. Sai thêm một lần nữa là hết.');
+          continue;
+        }
+        if (E.level() === 'easy' || E.god()) { strikes = 0; E.drain(25); await note('Chùm chìa quất qua vai. Huy loạng choạng nhưng vẫn đứng được.'); continue; }
+        return die('Chùm chìa giơ cao, rồi bóng tối sập xuống. Lần này không còn ai gọi tên Huy.', 'guard');
+      }
+      E.sound('ok');
+      await E.scene(async () => { await E.shot('vinh7', 1.9); E.shake(500, 9); await E.bubble('vinh7', crack); });
+    }
+    await E.scene(async () => {
+      E.thunder();
+      await E.shot('vinh7', 2);
+      await E.emote('vinh7', '...', 900);
+      E.sound('keys');
+      await E.blackout(900);
+      await E.leave('vinh7', 120);
+    });
+    await note('Chùm chìa khóa rơi xuống sàn, vỡ vụn thành nước mưa. Ở chỗ ông ta vừa đứng chỉ còn một vũng nước.');
+    await say('Thầy Nghĩa', 'Mười lăm năm nay, đây là lần đầu có người dám nói thẳng vào mặt nó.');
+    return true;
+  }
+
   async function night7() {
     await E.title('ĐÊM 7', 'Điểm danh\n\nNgày thứ bảy');
     E.beep(0);
@@ -1709,6 +1771,7 @@ const Story = (() => {
       'Thứ bạn tìm thấy trong kho còn cho biết điều gì?');
     const a2 = await ask(['sodiemdanh', 'Bấm E ở sổ điểm danh để trả lời tiếp'], 'ĐIỂM DANH: "Lâm Quốc Vinh... em biết nó là ai không?"', ['"Người giữ chìa mọi cửa."', '"Người đã xô thầy rồi khóa cửa."', '"Người cả trường vẫn tin."'],
       'Gom những gì cùng chỉ về một người.');
+    st().flags.broke = a2 === 1 ? await confront() : false;
     const a3 = await ask(['sodiemdanh', 'Bấm E ở sổ điểm danh để trả lời tiếp'], 'ĐIỂM DANH: Thầy gập sổ. "Còn ai chưa được điểm danh không em?"',
       ['"Không còn ai ạ."', '"Còn thầy. Thầy Phạm Trọng Nghĩa, có mặt."'], 'Thầy từng nhờ một điều trong những trang sổ.');
     let freed = false;
@@ -1723,7 +1786,7 @@ const Story = (() => {
     }
     const a4 = await E.choose('ĐIỂM DANH: "Đinh Phùng Duy Huy?"', ['"Có mặt. Em về đây."', '"Vắng mặt. Em ở lại với thầy."']);
     if (a4 === 1) return ending(3);
-    const solved = a1 === 2 && a2 === 1 && has('Chữ ký L.Q.V mượn chìa kho cũ đêm 14/11') && has('Video của Tuấn Hưng');
+    const solved = a1 === 2 && a2 === 1 && st().flags.broke && has('Chữ ký L.Q.V mượn chìa kho cũ đêm 14/11');
     const lost = st().lost || [];
     if (lost.length) await note(`Hai chiếc ghế trống bên cạnh ghế số 5. Ghế của ${lost.join(' và ')}.`);
     if (st().flags.long === false) await note('Cạnh ghế số 5 còn một chiếc ghế trống nữa. Ghế của Thành Long.');
@@ -1733,26 +1796,141 @@ const Story = (() => {
   }
 
   const ENDINGS = {
-    1: ['KẾT THÚC: ĐỦ SĨ SỐ', 'Huy tỉnh dậy trong bệnh viện. Nguyên òa khóc. Huy chỉ nói được mấy chữ: "Kho cũ. Nhiên. Ông Vinh."\nThầy hiệu phó cho phá cửa kho. Nhiên được đưa ra, kiệt sức nhưng còn sống. Hài cốt thầy Nghĩa được tìm thấy sau 15 năm. Ông Vinh bị bắt khi đang thu dọn đồ. Phát và Lộc bị xử lý tội chiếm đoạt tiền.\n\nMột tháng sau, Huy đẩy xe lăn của Nhiên vào lớp.\nHuy: "Hôm đó... tao xin lỗi."\nNhiên: "Mày tới mà. Vậy là đủ rồi."\n\nThầy giáo đặt ảnh thầy Nghĩa lên bục giảng rồi đưa sổ điểm danh cho Huy.\nLần đầu tiên, học trò điểm danh cho thầy.\nHuy: "Thầy Phạm Trọng Nghĩa."\nCả lớp: "Có mặt."'],
-    2: ['KẾT THÚC: TỈNH DẬY QUÁ MUỘN', 'Huy tỉnh dậy nhưng ký ức rời rạc, không nói rõ được chỗ Nhiên bị nhốt. Ba ngày sau người ta mới tìm thấy kho cũ. Đã quá muộn.\nÔng Vinh đến thăm Huy, đặt giỏ trái cây xuống: "Cháu nghỉ ngơi đi. Chuyện cũ để yên cho nó yên."\nĐêm nào Huy cũng tỉnh giấc lúc 23:17.\n\n(Kết thật cần: đủ 7 trang sổ, chữ ký L.Q.V, video của Hưng, trả lời đúng cả buổi điểm danh, cứu được Thành Long, và không để bạn đồng hành nào bị bắt.)'],
+    1: ['KẾT THÚC: ĐỦ SĨ SỐ', 'Nhiên được đưa ra khỏi kho cũ, kiệt sức nhưng còn sống. Hài cốt thầy Nghĩa được tìm thấy sau 15 năm. Ông Vinh bị bắt ngay tại sân trường.\nLần đầu tiên, học trò điểm danh cho thầy.'],
+    2: ['KẾT THÚC: TỈNH DẬY QUÁ MUỘN', 'Huy tỉnh dậy nhưng ký ức rời rạc, không nói rõ được chỗ Nhiên bị nhốt. Ba ngày sau người ta mới tìm thấy kho cũ. Đã quá muộn.\nÔng Vinh đến thăm Huy, đặt giỏ trái cây xuống: "Cháu nghỉ ngơi đi. Chuyện cũ để yên cho nó yên."\nĐêm nào Huy cũng tỉnh giấc lúc 23:17.\n\n(Kết thật cần: đủ 7 trang sổ, trả lời đúng buổi điểm danh, phá được cả ba lời chối của bác Vinh, cứu được Thành Long, và không để bạn đồng hành nào bị bắt.)'],
     3: ['KẾT THÚC: Ở LẠI', 'Máy đo nhịp tim kéo một tiếng dài.\nTrong lớp học mưa không ngớt, giờ có một thầy một trò đứng trên bục giảng gọi tên.'],
     4: ['KẾT THÚC BÍ MẬT: ĐỔ LỖI', 'Phát bị bắt vì tội giết người mà cậu ta không gây ra. Vụ án khép lại.\nÔng Vinh vẫn khóa cửa mỗi tối, chùm chìa khóa kêu leng keng.\nĐêm thứ sáu không bao giờ tới. Huy kẹt mãi trong đêm thứ năm.'],
   };
+  // Ai đang ở đâu trong các cảnh kết
+  const folk = (id, look, name, x, y) => ({ id, look, name, x, y, stay: true });
+  async function endingScenes(n) {
+    const place = (map, at, ents, night, hideHuy) => {
+      E.setMap(map, { at, night: !!night, solo: true, ents });
+      E.ghost(hideHuy);
+    };
+    if (n === 1) {
+      place('room', [4, 2], [], false, false);
+      await E.scene(async () => {
+        await E.shot('me', 1.9);
+        await E.emote('me', '...', 1000);
+        await E.enter({ id: 'nguyen', name: 'Nguyên', look: 'nguyen' }, 5, true);
+        await E.emote('nguyen', '!', 600);
+        await E.bubble('nguyen', '"Huy! Bác sĩ ơi, nó tỉnh rồi!"');
+        await E.shot('me', 1.9);
+        await E.bubble('me', '"Kho cũ... Nhiên... ông Vinh."', 2000);
+      });
+      place('ham', [14, 6], [folk('nhien', 'nhien', 'Nhiên', 16, 2)], false, true);
+      await E.scene(async () => {
+        await E.enter({ id: 'pho', name: 'Thầy hiệu phó', look: 'pho' }, 4, true);
+        await E.bubble('pho', '"Phá cửa ra!"', 1200);
+        E.thunder();
+        await E.shot('nhien', 1.9);
+        await E.emote('nhien', '...', 900);
+        await E.bubble('nhien', '"Huy... nó tới thật rồi."', 1900);
+      });
+      place('yard', [10, 8], [folk('thinh', 'thinh', 'Lâm Quốc Vinh', 10, 6)], false, true);
+      await E.scene(async () => {
+        await E.shot('thinh', 1.8);
+        await E.bubble('thinh', '"Chuyện cũ để yên cho nó..."', 1600);
+        await E.enter({ id: 'pho', name: 'Thầy hiệu phó', look: 'pho' }, 4, true);
+        await E.bubble('pho', '"Đủ rồi, anh Vinh."', 1500);
+        E.sound('keys');
+        await E.shot('thinh', 1.9);
+        await E.emote('thinh', '...', 900);
+        await E.leave('thinh', 320);
+      });
+      const mates = [['phu', 'Phú', 4, 5], ['loc', 'Lộc', 7, 5], ['long', 'Thành Long', 13, 5], ['hung', 'Hưng', 16, 5], ['nguyen', 'Nguyên', 4, 7], ['triet', 'Triết', 7, 7], ['duyanh', 'Duy Anh', 13, 7]]
+        .filter(([look]) => look !== 'loc' || st().flags.loc);
+      place('classroom', [10, 9], [folk('thay', 'thay', 'Thầy giáo', 10, 3), folk('nhien', 'nhien', 'Nhiên', 11, 9), ...mates.map(([look, name, x, y]) => folk(look, look, name, x, y))], false, false);
+      await E.scene(async () => {
+        await E.shot('thay', 1.6);
+        await E.bubble('thay', '"Hôm nay, em điểm danh giúp thầy."', 1900);
+        await E.shot('nhien', 1.9);
+        await E.bubble('nhien', '"Hôm đó... mày tới mà. Vậy là đủ rồi."', 2000);
+        await E.shot('me', 1.7);
+        await E.bubble('me', '"Thầy Phạm Trọng Nghĩa."', 1800);
+        await E.shot('me', 1.15);
+        await Promise.all([['nhien', 0], ...mates.map(([look], i) => [look, 120 * (i + 1)])].map(async ([id, wait]) => {
+          await new Promise(done => setTimeout(done, wait));
+          await E.bubble(id, '"Có mặt."', 1800);
+        }));
+        await E.enter({ id: 'nghia', name: '', look: 'thaylong' }, 7, true);
+        await E.bubble('nghia', '"Có mặt."', 1800);
+        await E.emote('me', '...', 800);
+        await E.leave('nghia', 280);
+      });
+    } else if (n === 2) {
+      place('room', [4, 2], [], false, false);
+      await E.scene(async () => {
+        await E.shot('me', 1.9);
+        await E.emote('me', '...', 900);
+        await E.enter({ id: 'thinh', name: 'Bác Vinh', look: 'thinh' }, 5, true);
+        await E.bubble('thinh', '"Bác mang ít trái cây. Cháu nghỉ ngơi đi."', 1900);
+        await E.bubble('thinh', '"Chuyện cũ để yên cho nó yên."', 1900);
+        await E.shot('me', 2);
+        await E.emote('me', '!', 700);
+        E.sound('keys');
+        await E.leave('thinh', 260);
+        await E.blackout(1200);
+        await E.bubble('me', '"23:17..."', 1500);
+      });
+    } else if (n === 3) {
+      place('classroom', [11, 3], [folk('nghia', 'thaylong', 'Thầy Nghĩa', 9, 3)], true, false);
+      await E.scene(async () => {
+        await E.shot('nghia', 1.8);
+        await E.bubble('nghia', '"Trương Đình Nhiên..."', 1500);
+        await E.bubble('me', '"Vắng."', 1200);
+        await E.bubble('nghia', '"Đinh Phùng Duy Huy..."', 1500);
+        await E.shot('me', 2);
+        await E.bubble('me', '"Có mặt. Ở đây."', 1600);
+        E.sound('beep', .05);
+        await E.blackout(1600);
+      });
+    } else {
+      place('yard', [10, 8], [folk('thinh', 'thinh', 'Bác Vinh', 10, 10)], true, true);
+      await E.scene(async () => {
+        await E.shot('thinh', 1.9);
+        await E.bubble('thinh', '"Tối rồi. Khóa cổng thôi."', 1600);
+        E.sound('keys');
+        await E.emote('thinh', '...', 900);
+        await E.blackout(900);
+      });
+    }
+    E.ghost(false);
+  }
+  // Một tháng sau: mỗi người một dòng, đổi theo cách người chơi đã chọn
+  function epilogue(n) {
+    const f = st().flags, lost = st().lost || [], out = [];
+    const video = (st().clues || []).includes('video');
+    if (n === 1) {
+      out.push('Nhiên ngồi xe lăn vào lớp. Ghế số 4 và số 5 lại có người.');
+      out.push(f.promise ? 'Vy: "Anh giữ lời rồi đó." Chiều nào cũng ghé mang cháo cho cả hai.' : f.honest ? 'Vy: "Anh không hứa, mà anh làm được." Vy là người đầu tiên tới thăm.' : 'Vy gửi một tin nhắn ngắn: "Cảm ơn anh."');
+      out.push(f.loc ? 'Lộc tự lên công an khai chuyện tiền và trả lại từng đồng. Lần đầu dám nhìn thẳng Huy.' : 'Lộc là người gọi công an đêm đó, nhưng tới giờ vẫn né mặt Huy.');
+      if (f.long) out.push('Thành Long làm nhân chứng. Cái móc chìa "HẦM C" giờ nằm trong hồ sơ vụ án.');
+      if (video) out.push('Video của Hưng thành bằng chứng chính. Hưng xin lỗi vì suýt xóa nó.');
+      out.push('Phát trả lại tiền cho cả nhóm, bị kỷ luật và chuyển trường.');
+      if (f.secret) out.push('Lá thư trong phòng bí mật được lồng khung, treo cạnh ảnh thầy Nghĩa.');
+      if (st().trust >= 8) out.push('Cả lớp góp tiền làm một tấm bia nhỏ cho thầy ở góc sân trường.');
+    } else if (n === 2) {
+      out.push(f.promise ? 'Vy vẫn đứng đợi ngoài cổng mỗi chiều, vì Huy đã hứa.' : 'Vy không còn nhắn tin cho Huy nữa.');
+      if (lost.length) out.push(`Ghế của ${lost.join(' và ')} bỏ trống tới hết năm.`);
+      if (f.long === false) out.push('Thành Long không bao giờ quay lại lớp.');
+      out.push(f.broke ? 'Hồ sơ đã đủ, nhưng ông Vinh xin nghỉ việc trước khi có lệnh bắt.' : 'Ông Vinh vẫn là quản lý. Vẫn khóa cửa mỗi tối.');
+    }
+    return out.length ? `\n\nMỘT THÁNG SAU\n${out.map(t => '• ' + t).join('\n')}` : '';
+  }
   async function ending(n) {
     st().flags.ending = n;
     E.clock.stop();
+    E.beep(n === 3 ? 7 : 0);
+    E.mood(n === 1 ? 'day' : 'night');
+    await endingScenes(n);
     E.beep(0);
     if (n === 3 || n === 4) await E.jumpscare();
-    E.mood(n === 1 ? 'day' : 'night');
     const rank = E.finish(n);
-    const witness = n !== 1 ? '' : st().flags.loc
-      ? '\n\nThành Long và Lộc đứng ra làm chứng. Lộc nhận lỗi vì đã im lặng, và chịu trách nhiệm chuyện tiền.'
-      : '\n\nThành Long đứng ra làm chứng. Lộc đứng ngoài cổng đêm đó, là người gọi công an, nhưng chỉ chịu khai khi bị triệu tập.';
-    const extra = n === 1 && st().flags.secret ? '\n\nTrong phòng bí mật, bản sao bằng chứng của thầy Nghĩa vẫn còn nguyên. Nhờ nó, không ai còn chối được. Lá thư của thầy được đặt cạnh ảnh trên bục giảng.' : '';
     const call = CALLS[st().flags.call];
     const echo = call && n <= 2 ? `\n\n${call[n - 1]}` : '';
-    const waiting = n === 2 && st().flags.promise ? '\n\nChiều nào Vy cũng đứng đợi ngoài cổng trường, vì Huy đã hứa.' : '';
-    await E.title(`ENDING ${n}/4 · ${ENDINGS[n][0]}`, `${ENDINGS[n][1]}${echo}${waiting}${witness}${extra}\n\n────────\n${rank}`, ['Về màn hình chính']);
+    await E.title(`ENDING ${n}/4 · ${ENDINGS[n][0]}`, `${ENDINGS[n][1]}${echo}${epilogue(n)}\n\n────────\n${rank}`, ['Về màn hình chính']);
     return 'END';
   }
 
@@ -1820,7 +1998,7 @@ const Story = (() => {
       ['Đêm 4', `Hành lang lặp: có khác → cửa trái, y cũ → cửa phải\nTủ đồ: ${c.locker[0]}${c.locker[1]}\nKý ức: ${[0, 1, 2, 3].map(k => 'ABCD'[c.memo.indexOf(k)]).join(' → ')}`],
       ['Đêm 5', `Cuộc gọi 23:17: câu nào cũng được, đoạn kết nhớ lại\nVali: ${KEEPSAKES[1]}\nNgười cầm chìa: ${c.holder}`],
       ['Đêm 6', `Chữ cào: "Huy ơi"\nCửa kho: tìm then cài sau tủ sắt\nVòng khóa số: ${LATCH[c.latch][1]}`],
-      ['Đêm 7', '"Còn sống. Ở kho cũ dãy C." → "Người đã xô thầy rồi khóa cửa." → "Còn thầy..." → "Có mặt. Em về đây."'],
+      ['Đêm 7', '"Còn sống. Ở kho cũ dãy C." → "Người đã xô thầy rồi khóa cửa." → đối chất: Sổ trực chìa khóa, Đơn nghỉ việc giả, Video của Hưng → "Còn thầy..." → "Có mặt. Em về đây."'],
       ['Bẫy', 'Tủ: gõ hoặc hỏi rồi cài then, đừng mở · Gọi sau gáy: đi tiếp · Giọng bác Vinh: đứng im · Khóa xoay: giả ngủ'],
     ];
   }

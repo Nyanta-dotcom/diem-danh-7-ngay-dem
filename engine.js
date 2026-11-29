@@ -3466,7 +3466,7 @@
     if (now < blackUntil) { g.fillStyle = '#000000f5'; g.fillRect(0, 0, 960, 624); }
     drawEmotes(now, ox, oy);
     if (holding) drawBreath();
-    if (hidden && !holding) {
+    if (hidden && !holding && !cutscene) {
       g.textAlign = 'center'; g.font = 'bold 20px Segoe UI'; g.fillStyle = '#9ad0ff';
       g.fillText('ĐANG TRỐN', 480, 150);
     }
@@ -3783,6 +3783,7 @@
     toast,
     jumpscare,
     setDeath: (text, scene) => { deathText = text; deathKind = scene || ''; },
+    ghost: on => { hidden = !!on; },
     shake, enter, leave, scene, shot: shotOn, shotEnd, emote, bubble, flinch, blackout, thunder,
     pressure: risk => { tense = risk; },
     tense: () => danger() && !safeHere(),
