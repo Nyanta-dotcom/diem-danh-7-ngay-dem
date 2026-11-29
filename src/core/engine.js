@@ -191,6 +191,8 @@
     keys: () => [0, .06, .13, .2].forEach(d => tone(2000 + Math.random() * 1400, .06, 'triangle', .035, d)),
     beep: v => tone(980, .08, 'sine', v),
     thunder: () => { noise(2.4, 160, .6, .7); noise(1.2, 500, .3, .6); },
+    hiss: () => noise(1.6, 2600, .07),                                        // máy bắt đầu ghi lời nhắn
+    hangup: () => [0, .5, 1].forEach(d => tone(425, .28, 'sine', .07, d)),    // tút... tút... tút
     open: () => { tone(300, .08, 'triangle', .04); tone(450, .1, 'triangle', .03, .05); },
     ting: () => { tone(1568, .5, 'sine', .09); tone(2349, .6, 'sine', .05, .06); },
     heart: () => [0, .55].forEach(d => { tone(55, .14, 'sine', .22, d); tone(46, .13, 'sine', .17, d + .16); }),
@@ -996,6 +998,62 @@
     });
   }
 
+  // ---------- Mở đầu: cuộc gọi đổ chuông, không ai bắt, rồi lời nhắn thoại ----------
+  // beats: ring = đổ chuông; status = đổi dòng trạng thái; text là câu hiện ra, không có who là tiếng động
+  function phoneCall({ time, caller, look, status, beats }) {
+    return new Promise(resolve => {
+      const s = $('screen');
+      s.innerHTML = ''; s.className = 'call';
+      const ava = mk('div', 'ava'), state_ = mk('div', 'st', status), line = mk('div', 'line');
+      ava.style.backgroundImage = `url("assets/anh/${PHOTOS[look][0]}.png")`;
+      line.setAttribute('aria-live', 'polite');
+      const skip = mk('button', 'skip', 'Bỏ qua ▸▸');
+      skip.type = 'button';
+      s.append(mk('div', 'time', time), ava, mk('h2', '', caller), state_, line, skip);
+      let at = -1, since = 0, timer = 0;
+      const done = () => {
+        clearTimeout(timer);
+        s.onkeydown = s.onclick = s.dismiss = null;
+        s.removeAttribute('tabindex');
+        closeScreen();
+        resolve();
+      };
+      const next = () => {
+        clearTimeout(timer);
+        // Đang cầm dọc điện thoại hay đang ở thẻ khác thì chờ, kẻo lời nhắn trôi mất
+        if (document.hidden || (TOUCH && innerHeight > innerWidth)) { timer = setTimeout(next, 400); return; }
+        const beat = beats[++at];
+        if (!beat) return done();
+        since = performance.now();
+        s.classList.toggle('ringing', !!beat.ring);
+        if (beat.status !== undefined) state_.textContent = beat.status;
+        if (beat.ring) { SOUNDS.ring(); if (TOUCH && navigator.vibrate) navigator.vibrate([320, 140, 320]); }
+        if (beat.sound) SOUNDS[beat.sound](beat.arg);
+        line.textContent = '';
+        if (beat.text) {
+          const p = mk('p', beat.who ? '' : 'sfx', beat.text);
+          if (beat.who) p.prepend(mk('b', '', beat.who));
+          line.append(p);
+        }
+        timer = setTimeout(next, beat.ms);
+      };
+      skip.onclick = ev => { ev.stopPropagation(); done(); };
+      // Chạm, bấm chuột, E hay Space: sang câu kế. Esc: bỏ qua cả đoạn.
+      const hurry = () => { if (performance.now() - since > 350) next(); };
+      s.onclick = hurry;
+      s.onkeydown = e => {
+        if (e.target === skip || !['Space', 'Enter', 'KeyE'].includes(e.code)) return;
+        e.preventDefault(); e.stopPropagation();
+        if (!e.repeat) hurry();
+      };
+      s.dismiss = done;
+      s.tabIndex = -1;
+      s.style.display = 'flex';
+      s.focus({ preventScroll: true });
+      next();
+    });
+  }
+
   // ---------- Cảnh hù khi chết: khuôn mặt Kẻ Điểm Danh lao thẳng vào màn hình ----------
   const scareFace = (() => {
     const c = document.createElement('canvas');
@@ -1243,7 +1301,7 @@
   const GUIDE = [
     ['🎯 Bắt đầu', [
       ['🧑', 'Bạn là Huy', ['Đêm nào cũng mơ về đêm Nhiên mất tích.', 'Đi hết 7 đêm, tìm sự thật.']],
-      ['☀', 'Ban ngày', ['Không có quái. Hỏi chuyện, tìm manh mối.', 'Ngủ dậy máu đầy lại.']],
+      ['💡', 'Đèn còn sáng', ['Không có quái. Hỏi chuyện, tìm manh mối.', 'Ngủ dậy máu đầy lại.']],
       ['🌙', 'Trời tối', ['Đủ manh mối thì tối, game tự lưu.', 'Quái thức, người ta đi nấp.']],
       ['💾', 'Lưu game', ['Máy tính trong phòng (tốn 1 đĩa lưu).', 'Phòng y tế là chỗ an toàn.']],
     ]],
@@ -4242,7 +4300,7 @@
 
   const E = {
     state, say, choose, code, order, react, rhythm, title, setMap, waitFor, chase,
-    file: readFile,
+    file: readFile, phoneCall,
     // Nhận ra mấu chốt: chữ đổi màu, tiếng ting và tim đập. tint: 'insight' (vàng) hoặc 'dread' (đỏ)
     insight: (text, tint = 'insight') => { if (tint === 'insight') SOUNDS.ting(); SOUNDS.heart(); return say('Huy', text, null, tint); },
     deskHunt,

@@ -631,7 +631,7 @@ const Story = (() => {
     E.clock.start(T(21, 30));
     st().hp = 100;
     E.refresh();
-    E.toast('☀ BAN NGÀY: đi tìm manh mối. Phản diện chưa thức dậy.', 4500);
+    E.toast('💡 ĐÈN CÒN SÁNG: tranh thủ tìm manh mối. Phản diện chưa thức dậy.', 4500);
     await note('Huy giật mình tỉnh dậy trên ghế số 5. Bảng đen ghi ngày 14/11. Ngoài trời mưa.');
     await oddDesk(n);
     await E.waitFor(['lech'], 'Có thứ vừa lộ ra. Tới xem.');
@@ -664,9 +664,30 @@ const Story = (() => {
   const roomHint = n => { if (!st().pages.includes(n)) E.toast(`Có một trang sổ cũ của thầy Nghĩa ở đâu đó quanh đây (trang ${n}).`, 4000); };
   const saveHint = () => E.toast('💾 Máy tính trong phòng là điểm lưu. Bấm E cạnh nó để lưu.', 3500);
 
+  // ---------- Mở đầu: cuộc gọi 23:17 mà đêm đó Huy không bắt ----------
+  // Không nhắc tới nơi Nhiên đang ở hay tin nhắn sau đó: những thứ ấy người chơi phải tự tìm ra.
+  const OPENING = {
+    time: '23:17', caller: 'NHIÊN', look: 'nhien', status: 'Cuộc gọi đến...',
+    beats: [
+      { ring: true, ms: 1700 },
+      { ring: true, ms: 1700 },
+      { ring: true, text: 'Huy nhìn cái tên rất lâu. Máy cứ reo.', ms: 2600 },
+      { status: 'HỘP THƯ THOẠI', sound: 'hiss', text: '(Tiếng mưa. Có ai đó đang thở rất gấp.)', ms: 2600 },
+      { who: 'Nhiên', text: '"Huy... mày còn thức không?"', ms: 2800 },
+      { who: 'Nhiên', text: '"Ở đây tối quá. Tao không thấy đường ra."', ms: 3000 },
+      { sound: 'keys', text: '(Leng keng... leng keng... Mỗi lúc một gần.)', ms: 2800 },
+      { who: 'Nhiên', text: '"Có người đang tới. Tới đi, lẹ lên—"', ms: 2600 },
+      { sound: 'knock', arg: 3, text: '(Ba tiếng đập cửa.)', ms: 2200 },
+      { status: 'Cuộc gọi đã ngắt', sound: 'hangup', text: 'tút... tút... tút...', ms: 2200 },
+      { status: '', text: 'Tin nhắn thoại chưa được nghe.', ms: 2800 },
+    ],
+  };
+  let heardOpening = false;   // thua rồi chơi lại đầu đêm 1 thì khỏi nghe lại
+
   // ---------- Đêm 1: Ghế trống ----------
   async function night1(stage = 0) {
     if (stage <= 0) {
+      if (!heardOpening) { heardOpening = true; await E.phoneCall(OPENING); }
       await wake(1, 'Ghế trống', thing('lech', 'paper', 'Sổ điểm danh cũ', 10, 3), [
         person('thinh', 'Bác Vinh', 18, 10), person('triet', 'Triết', 5, 9),
       ]);
@@ -686,8 +707,8 @@ const Story = (() => {
         await E.leave('thinh', 260);
       });
       await E.waitFor(['triet'], 'Hỏi Triết.');
-      await talk([['Triết', 'Tao về đây. 9 giờ rồi, ngoài kia mưa như trút.'], ['Huy', 'Mày có thấy Nhiên đâu không?'], ['Triết', 'Nó còn ở dãy C đó. Kệ nó.']]);
-      remember('Triết: nói về lúc 21:00 và khi đó trời "đang mưa như trút".');
+      await talk([['Huy', 'Mày có thấy Nhiên đâu không?'], ['Triết', 'Tao 9 giờ là về rồi, lúc đó mưa như trút. Quên cái cặp mới phải quay lại lấy.'], ['Triết', 'Nhiên còn ở dãy C đó. Kệ nó.']]);
+      remember('Triết: nói đã về từ 21:00, lúc đó trời "mưa như trút".');
     }
     if (stage <= 1) {
       if (stage === 1) await resume(1, 1);
@@ -1941,6 +1962,7 @@ const Story = (() => {
   async function run(engine, from = 0, fromStage = 0) {
     E = engine;
     applyCodes();
+    heardOpening = false;
     for (let i = from; i < nights.length; i++) {
       let stage = i === from ? fromStage : 0;
       if (!stage) E.checkpoint(i);
