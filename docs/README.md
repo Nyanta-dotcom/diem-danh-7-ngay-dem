@@ -15,7 +15,7 @@ Repo này công khai: không đưa đáp án câu đố, lời giải cốt truy
 
 ## Chạy và test
 
-Cần Node 20 trở lên. Lần đầu: `npm install`.
+Cần Node 22.12 trở lên (bản LTS 22 hoặc 24). Lần đầu: `npm install`.
 
 ```
 npm run dev          # chơi ở http://localhost:5179

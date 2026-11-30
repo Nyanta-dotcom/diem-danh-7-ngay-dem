@@ -23,12 +23,12 @@
   <a href="#ky-thuat">Kỹ thuật</a>
 </p>
 
-<p align="center"><b>Game trinh thám kinh dị 2D pixel.</b> Ban ngày dò manh mối. Ban đêm trốn thứ đang đi tìm người vắng mặt.</p>
+<p align="center"><b>Game trinh thám kinh dị 2D pixel.</b> Lúc đèn còn sáng thì dò manh mối. Đèn tắt thì trốn thứ đang đi tìm người vắng mặt.</p>
 
 <table>
   <tr>
-    <td width="50%"><img src="readme/ngay.jpg" alt="Ban ngày ở sân trường"><br><p align="center">☀️ <b>Ban ngày:</b> đi khắp trường, hỏi chuyện, tìm manh mối</p></td>
-    <td width="50%"><img src="readme/dem.jpg" alt="Ban đêm, một bóng cao gầy đứng trong quầng đèn"><br><p align="center">🌙 <b>Ban đêm:</b> chỉ thấy quanh mình, nhìn radar mà tránh</p></td>
+    <td width="50%"><img src="readme/ngay.jpg" alt="Sân trường lúc đèn còn sáng, phía trên là cổng trường"><br><p align="center">💡 <b>Đèn còn sáng:</b> đi khắp trường, hỏi chuyện, tìm manh mối</p></td>
+    <td width="50%"><img src="readme/dem.jpg" alt="Ban đêm, một bóng cao gầy đứng trong quầng đèn"><br><p align="center">🌙 <b>Trời tối:</b> chỉ thấy quanh mình, nhìn radar mà tránh</p></td>
   </tr>
   <tr>
     <td width="50%"><img src="readme/nin-tho.jpg" alt="Trò nín thở vòng củ hành"><br><p align="center">😶 <b>Nín thở:</b> nó đang đứng ngay ngoài chỗ trốn</p></td>
@@ -42,7 +42,9 @@
 
 ## 📖 Cốt truyện
 
-**Sông Hàn, 14/11.** Huy tỉnh dậy giữa lớp học và nhận ra đây là đêm Nhiên mất tích, đêm mà Huy vẫn mơ lại mãi. Trên bục giảng có một cuốn sổ điểm danh ghi năm **2010**. Dòng cuối còn một cái tên chưa ai đánh dấu.
+**Sông Hàn, 14/11.** 23:17, Nhiên gọi. Không ai bắt máy, chỉ còn một lời nhắn thoại đứt quãng.
+
+Rồi Huy tỉnh dậy giữa lớp học và nhận ra đây là đêm Nhiên mất tích, đêm mà Huy vẫn mơ lại mãi. Trên bục giảng có một cuốn sổ điểm danh ghi năm **2010**. Dòng cuối còn một cái tên chưa ai đánh dấu.
 
 Đêm nào cũng mưa. Đêm nào cũng có một người vắng mặt. Và **Kẻ Điểm Danh** chưa gọi xong tên.
 
@@ -54,7 +56,7 @@ Bạn có **bảy đêm**.
 
 ```mermaid
 flowchart LR
-  A["☀️ Ban ngày<br/>hỏi chuyện, tìm manh mối"] --> B["🌙 Trời tối<br/>quái thức, người đi trốn"]
+  A["💡 Đèn còn sáng<br/>hỏi chuyện, tìm manh mối"] --> B["🌙 Trời tối<br/>quái thức, người đi trốn"]
   B --> C["🧩 Giải đố có giờ đếm<br/>vừa giải vừa nghe tiếng chân"]
   C --> D{"Đủ bảy đêm?"}
   D -- "Chưa" --> A
@@ -150,14 +152,14 @@ Vòng đỏ lan quanh chấm nghĩa là **nó đã thấy bạn**.
 
 ## 🛠️ Dành cho người tò mò
 
-> ⚠️ Mã nguồn chứa toàn bộ cốt truyện và đáp án. Muốn chơi cho trọn thì đừng mở `src/story/story.js` trước.
+> ⚠️ Mã nguồn chứa toàn bộ cốt truyện và đáp án. Muốn chơi cho trọn thì đừng mở `src/story/` và `tests/story/` trước.
 
 <details>
 <summary><b>Điểm nhấn kỹ thuật</b></summary>
 
 <br>
 
-- **Không thư viện, không bước build:** HTML, CSS và JavaScript thuần.
+- **Không thư viện lúc chạy:** HTML, CSS và JavaScript thuần; Vite chỉ dùng để chạy thử và đóng gói.
 - **Hình pixel vẽ bằng code:** nhân vật, đồ vật, bản đồ sinh trong `src/world/sprites.js`; chỉ ảnh chân dung trong hội thoại là file ảnh.
 - **Âm thanh tổng hợp bằng Web Audio API:** mưa, nhạc, tiếng gõ, tiếng thở, tiếng hét; không có file âm thanh nào.
 - **Bóng đêm có tầm nhìn:** dò tia để tường chắn sáng, phòng bên kia tường vẫn tối.
@@ -165,6 +167,9 @@ Vòng đỏ lan quanh chấm nghĩa là **nó đã thấy bạn**.
 - **Chạy theo thời gian thật:** hiệu ứng giống nhau trên màn 60 Hz và 144 Hz.
 - **Điện thoại:** khung nới theo tỉ lệ từng máy, chừa tai thỏ, cài được lên màn hình chính.
 - **Lưu game** ngay trong trình duyệt, không cần tài khoản.
+- **Chơi lại đúng một lượt:** thêm `?seed=số` vào địa chỉ là ra cùng mật mã, cùng lựa chọn ngẫu nhiên.
+- **Số cân bằng** nằm trong `src/data/balance.json`, có bài thử báo khi sửa sai luật.
+- **Bộ thử tự động:** luật chơi, cả bảy đêm, và trình duyệt ở khung máy tính lẫn điện thoại.
 - **Deploy:** Vercel, trang tĩnh.
 
 </details>
@@ -178,8 +183,13 @@ diem-danh-7-ngay-dem/
 │   └── style.css             # Toàn bộ giao diện: menu, bảng, nút cảm ứng
 ├── src/
 │   ├── main.js               # Điểm vào, Vite đóng gói từ đây
-│   ├── core/
-│   │   └── engine.js         # Bộ máy: vẽ, bóng đêm, quái, âm thanh, cảm ứng
+│   ├── core/                 # engine.js (vòng lặp, phím, bản đồ, cắt cảnh), cài đặt, lưu game
+│   ├── logic/                # Luật thuần có bài thử: seed, xếp hạng, nín thở, tầm nhìn, phản diện
+│   ├── systems/              # Nín thở, phản diện, bóng đêm, bạn đồng hành, thùng và cầu dao
+│   ├── ui/                   # Menu, mở đầu và cảnh chết, sổ tay, bản đồ, thanh đồ, cảm ứng
+│   ├── audio/                # Nhạc và tiếng động
+│   ├── data/
+│   │   └── balance.json      # Mọi số cân bằng
 │   ├── story/
 │   │   ├── story.js          # Bảy đêm: lời thoại, câu đố, kết thúc
 │   │   └── puzzles.js        # Thao tác từng câu đố: ổ khóa, bàn phím, đồng hồ
@@ -203,7 +213,7 @@ diem-danh-7-ngay-dem/
 
 <br>
 
-Cần Node 20 trở lên.
+Cần Node 22.12 trở lên (bản LTS 22 hoặc 24).
 
 ```bash
 npm install

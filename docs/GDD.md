@@ -17,7 +17,7 @@
 ## 2. Vòng lặp chính (core loop)
 
 ```
-Đèn còn sáng: hỏi chuyện, nhặt manh mối, giải câu đố ban ngày
+Đèn còn sáng: hỏi chuyện, nhặt manh mối, giải câu đố
       ↓ đủ manh mối
 Trời tối (tự lưu): phản diện thức dậy, đi tuần
       ↓
