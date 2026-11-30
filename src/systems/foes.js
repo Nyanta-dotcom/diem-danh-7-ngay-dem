@@ -5,6 +5,9 @@ import * as Foes from '../logic/foes.js';
 import { SOUNDS, voice, setMood, soundReady } from '../audio/audio.js';
 import { rand } from '../logic/rng.js';
 
+const AWAY = 8;          // sau khi lục hụt, điểm đi tuần phải cách chỗ núp ít nhất chừng này ô
+const LISTEN_MS = 2000;  // đứng nghe ngóng trước khi đi
+
 export function createFoes(api) {
   const floorTiles = zone => {
     const out = [];
@@ -37,9 +40,25 @@ export function createFoes(api) {
       zone = rand() < .55 ? api.curZone : all[rand() * all.length | 0];
       if (zone === 'room' && !api.huntZones.some(h => h.zone === 'room')) zone = 'nhaxe';
     }
-    const t = floorTiles(zone);
+    let t = floorTiles(zone);
+    // Vừa lục xong chỗ bạn đang núp: đi tuần ra xa chỗ đó, không quanh quẩn lại
+    if (api.hidden && api.searched) {
+      const away = list => list.filter(([x, y]) => Math.abs(x - api.player.x) + Math.abs(y - api.player.y) >= AWAY);
+      t = away(t).length ? away(t) : away(floorTiles(null));
+      if (!t.length) t = floorTiles(zone);
+    }
     return t[rand() * t.length | 0];
   };
+  // Lục xong mà không thấy: nó đứng nghe ngóng một lát rồi đi tuần tiếp từ ngay chỗ đó (không biến đi đâu)
+  function passBy() {
+    api.searched = true;
+    if (!api.stalker) return;
+    setHunting(false);
+    for (const w of [api.stalker, api.twin]) {
+      if (!w) continue;
+      Object.assign(w, { hunting: false, memory: 0, lunge: null, sawHide: false, stunned: performance.now() + LISTEN_MS, goal: roamGoal() });
+    }
+  }
   const canHide = () => [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => 'LDBMGPSHC'.includes((api.grid[api.player.y + dy] || '')[api.player.x + dx] || '#'));
 
   function setHunting(on) {
@@ -136,8 +155,9 @@ export function createFoes(api) {
     }
     else {
       if (!api.stalker.goal || (api.stalker.goal[0] === api.stalker.x && api.stalker.goal[1] === api.stalker.y) || rand() < .008) api.stalker.goal = roamGoal();
-      step = api.pathStep(api.stalker, { x: api.stalker.goal[0], y: api.stalker.goal[1] }, true);
-      if (step && step[0] === api.player.x && step[1] === api.player.y) step = null;   // đi tuần không đụng chỗ trốn
+      // Đi tuần thì vòng qua chỗ người chơi; không thì đường ngắn nhất xuyên qua đó làm nó đứng khựng mãi cạnh chỗ trốn
+      step = api.pathStep(api.stalker, { x: api.stalker.goal[0], y: api.stalker.goal[1] }, true, api.player);
+      if (step && step[0] === api.player.x && step[1] === api.player.y) step = null;
     }
     if (!step || api.safeAt(...step) || api.ents.some(e => e.bar && e.x === step[0] && e.y === step[1])) { api.stalker.goal = null; return; }
     [api.stalker.x, api.stalker.y] = step;
@@ -199,7 +219,7 @@ export function createFoes(api) {
     if (chasing) step = api.pathStep(api.twin, api.player, true);
     else {
       if (!api.twin.goal || (api.twin.goal[0] === api.twin.x && api.twin.goal[1] === api.twin.y)) api.twin.goal = roamGoal();
-      step = api.pathStep(api.twin, { x: api.twin.goal[0], y: api.twin.goal[1] }, true);
+      step = api.pathStep(api.twin, { x: api.twin.goal[0], y: api.twin.goal[1] }, true, api.player);
       if (step && step[0] === api.player.x && step[1] === api.player.y) step = null;
     }
     if (!step || api.safeAt(...step) || api.ents.some(e => e.bar && e.x === step[0] && e.y === step[1]) || (step[0] === api.stalker.x && step[1] === api.stalker.y)) { api.twin.goal = null; return; }
@@ -236,5 +256,5 @@ export function createFoes(api) {
   }
 
 
-  return { canHide, farTile, huntHere, hurt, setHunting, stalkerStep, twinStep };
+  return { canHide, farTile, huntHere, hurt, passBy, setHunting, stalkerStep, twinStep };
 }

@@ -55,13 +55,15 @@ import { createMinimap } from '../ui/minimap.js';
     get rnd60() { return rnd60; },
     get tier() { return tier; },
     get VW() { return VW; },
-    get backOff() { return backOff; },
     get breathAfter() { return breathAfter; },
     set breathAfter(v) { breathAfter = v; },
     get cv() { return cv; },
     get g() { return g; },
     get hidden() { return hidden; },
     set hidden(v) { hidden = v; },
+    get searched() { return searched; },
+    set searched(v) { searched = v; },
+    get passBy() { return passBy; },
     get holding() { return holding; },
     set holding(v) { holding = v; },
     get hurt() { return hurt; },
@@ -342,6 +344,7 @@ import { createMinimap } from '../ui/minimap.js';
   const P = balance.player;
   const CAN_MAX = P.canMax;
   let holding = null, breathAfter = 0;    // nín thở khi bị lục chỗ trốn
+  let searched = false;                    // chỗ đang núp đã bị lục hụt: không lục lại cho tới khi chui ra rồi núp lần nữa
   let captive = null;                    // bạn đồng hành đang bị kéo đi, còn cứu được
   let senseUntil = 0, skillAt = 0, beatAt = 0, ignoreBars = false;
   const nightNo = () => (lastSave ? lastSave.chapter + 1 : 1);
@@ -1193,6 +1196,7 @@ import { createMinimap } from '../ui/minimap.js';
 
   function hide(spot) {
     hidden = true;
+    searched = false;
     hidSpot = spot;
     if (stalker) stalker.sawHide = stalker.hunting;
     if (comp) [comp.x, comp.y] = [player.x, player.y];   // bạn đồng hành nấp cùng chỗ
@@ -1901,7 +1905,7 @@ import { createMinimap } from '../ui/minimap.js';
         if (captive.left <= 0) giveUpCaptive();
       }
       // Quái tới lục chỗ trốn
-      if (hidden && stalker && stalker.type !== 'mirror' && now > breathAfter && now > stalker.stunned
+      if (hidden && !searched && stalker && stalker.type !== 'mirror' && now > breathAfter && now > stalker.stunned
         && dist(stalker) <= (hidSpot ? (stalker.sawHide ? 4 : tier() === 'nightmare' ? 2 : 1)
           : stalker.sawHide ? 5 : nightNo() >= 3 ? 3 : 2)) startBreath();
       if (deadline) {
@@ -1969,7 +1973,7 @@ import { createMinimap } from '../ui/minimap.js';
   const { DEATHS, deathScene, jumpscare, phoneCall } = createScenes(api);
   const { closeScreen, goFull, mainMenu, mk, pauseMenu } = createMenus(api);
   const { breathArrow, breathPointer, breathPress, breathTick, drawBreath, startBreath } = createBreath(api);
-  const { canHide, farTile, huntHere, hurt, setHunting, stalkerStep, twinStep } = createFoes(api);
+  const { canHide, farTile, huntHere, hurt, passBy, setHunting, stalkerStep, twinStep } = createFoes(api);
   const { fitTouch, setupTouch, updateTouch } = createTouch(api);
   const { canSee, drawBadge, drawCurse, drawGuardBody, drawMonster, drawNight, drawSonar, sightPath } = createVision(api);
   const { BAG, choose, code, hubTabs, invList, order, pcMenu, present, react, readFile, rhythm, showInventory, showNotebook, tickTension, title, unreadCount, watchPuzzle } = createNotebook(api);
@@ -2064,7 +2068,7 @@ import { createMinimap } from '../ui/minimap.js';
     return location.protocol === 'file:' || ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
   })();
   // Chỉ khi bật debug (máy mình, ?debug): cho bộ thử trình duyệt gọi thẳng vài cảnh khó kích hoạt bằng tay
-  if (DEBUG) window.__dev = { DEATHS, deathScene, jumpscare, startBreath, busy: () => !!holding, pos: () => [player.x, player.y], dark: () => setSky(true), hit: () => hurt(), hp: () => state.hp, setMap, gate: change => Object.assign(gateState, change), foe: () => (stalker ? [stalker.x, stalker.y, stalker.type] : null) };
+  if (DEBUG) window.__dev = { DEATHS, deathScene, jumpscare, startBreath, busy: () => !!holding, pos: () => [player.x, player.y], dark: () => setSky(true), hit: () => hurt(), hp: () => state.hp, setMap, gate: change => Object.assign(gateState, change), foe: () => (stalker ? [stalker.x, stalker.y, stalker.type] : null), hide: () => hide(null), isHidden: () => hidden, breath: () => holding, stalker: () => stalker, canSearch: () => !searched };
   const JUMP = 'songhan-jump';
   const cheat = { god: false, freeze: false, fast: false, bright: false };
   let marked = null, warpAt = 0, dbgBox = null, dbgButton = null;

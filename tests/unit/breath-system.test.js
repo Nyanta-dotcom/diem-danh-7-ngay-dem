@@ -10,7 +10,7 @@ function game() {
   const api = {
     held: new Set(), holding: null, hidden: true, hurtUntil: 5, breathAfter: 0,
     stalker: { sawHide: true }, tier: () => 'normal', nightNo: () => 1,
-    backOff: vi.fn(), hurt: vi.fn(), toast: () => {},
+    passBy: vi.fn(), hurt: vi.fn(), toast: () => {},
   };
   return { api, breath: createBreath(api) };
 }
@@ -25,11 +25,10 @@ function play(api, breath, right) {
 }
 
 describe('sau trò nín thở', () => {
-  it('thắng: nó lùi đi và quên là đã thấy bạn chui vào', () => {
+  it('thắng: nó đi tiếp, bạn vẫn núp', () => {
     const { api, breath } = game();
     play(api, breath, true);
-    expect(api.backOff).toHaveBeenCalledOnce();
-    expect(api.stalker.sawHide).toBe(false);
+    expect(api.passBy).toHaveBeenCalledOnce();
     expect(api.hidden).toBe(true);
     expect(api.breathAfter).toBeGreaterThan(performance.now() + 6000);
   });
@@ -38,6 +37,6 @@ describe('sau trò nín thở', () => {
     play(api, breath, false);
     expect(api.hidden).toBe(false);
     expect(api.hurt).toHaveBeenCalledOnce();
-    expect(api.backOff).not.toHaveBeenCalled();
+    expect(api.passBy).not.toHaveBeenCalled();
   });
 });

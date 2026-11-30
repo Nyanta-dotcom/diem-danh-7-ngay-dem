@@ -101,7 +101,8 @@ export function createProps(api) {
 
   // Bước kế tiếp trên đường ngắn nhất từ a tới b (null nếu không có đường)
   // monsterWay: đường của quái, phải vòng tránh phòng an toàn chứ không đi xuyên
-  function pathStep(a, b, monsterWay) {
+  // avoid: ô phải đi vòng qua (đi tuần thì không xuyên qua chỗ người chơi đang đứng)
+  function pathStep(a, b, monsterWay, avoid) {
     const key = (x, y) => x + ',' + y, prev = new Map([[key(a.x, a.y), null]]);
     const queue = [[a.x, a.y]];
     while (queue.length) {
@@ -109,6 +110,7 @@ export function createProps(api) {
       if (x === b.x && y === b.y) break;
       for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
         const nx = x + dx, ny = y + dy;
+        if (avoid && nx === avoid.x && ny === avoid.y) continue;
         if (prev.has(key(nx, ny)) || !((walkable(nx, ny) && !(monsterWay && api.safeAt(nx, ny))) || (nx === b.x && ny === b.y))) continue;
         prev.set(key(nx, ny), [x, y]);
         queue.push([nx, ny]);

@@ -292,3 +292,46 @@ test('cổng trường sáng đèn và mở', async ({ page }) => {
   await page.waitForTimeout(300);
   expect(errors).toEqual([]);
 });
+
+// Thắng nín thở: phản diện đi tiếp từ chỗ đang đứng, và không lục lại chỗ đó
+test('nín thở xong không bị lục lại liên tục', async ({ page }) => {
+  test.skip(!!process.env.BUILD, 'móc debug chỉ có khi chạy trên máy');
+  test.setTimeout(90_000);
+  const errors = watchErrors(page);
+  await fresh(page);
+  await page.evaluate(async () => {
+    const { Story } = await import('/src/story/story.js');
+    localStorage.setItem('songhan-bay-dem', JSON.stringify({ chapter: 2, stage: 0, state: Story.debugState(2) }));
+    sessionStorage.setItem('songhan-jump', '{}');
+  });
+  await page.goto('/');
+  await page.locator('#screen button', { hasText: 'Tiếp tục' }).click();
+  await expect(page.locator('#text')).not.toBeEmpty({ timeout: 10_000 });
+  for (let i = 0; i < 6 && await page.locator('#box').isVisible(); i++) { await page.locator('#box').click(); await page.waitForTimeout(250); }
+  await page.evaluate(() => window.__dev.dark());
+  await expect.poll(() => page.evaluate(() => window.__dev.foe()), { timeout: 20_000 }).not.toBeNull();
+  // Núp, kéo nó tới sát bên rồi tự thắng trò nín thở
+  const jumped = await page.evaluate(async () => {
+    const d = window.__dev, s = d.stalker(), [x, y] = d.pos();
+    d.hide();
+    Object.assign(s, { x: x + 1, y, stunned: 0 });
+    while (!d.breath()) await new Promise(r => setTimeout(r, 50));
+    Object.assign(d.breath(), { wait: 0, kind: 'arrows', keys: ['ArrowUp'], done: 0, hits: d.breath().need - 1 });
+    const before = [s.x, s.y];
+    dispatchEvent(new KeyboardEvent('keydown', { code: 'ArrowUp', key: 'ArrowUp' }));
+    return Math.abs(s.x - before[0]) + Math.abs(s.y - before[1]);
+  });
+  expect(jumped).toBe(0);   // không bị dời đi
+  // Hết 7 giây nghỉ rồi vẫn đứng sát bên: cũng không lục lại
+  await page.waitForTimeout(8000);
+  const again = await page.evaluate(async () => {
+    const d = window.__dev, s = d.stalker(), [x, y] = d.pos();
+    if (!s) return false;
+    Object.assign(s, { x: x + 1, y, stunned: 0 });
+    await new Promise(r => setTimeout(r, 800));
+    return !!d.breath();
+  });
+  expect(again).toBe(false);
+  expect(await page.evaluate(() => window.__dev.isHidden())).toBe(true);
+  expect(errors).toEqual([]);
+});
