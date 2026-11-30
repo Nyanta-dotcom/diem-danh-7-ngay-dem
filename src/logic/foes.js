@@ -10,6 +10,14 @@ export function hpAfterHit(hp, dmg, canDie) {
   return left <= 0 && !canDie ? 1 : left;
 }
 
+// Lúc người chơi chui vào chỗ trốn, phản diện có biết không (biết thì nó lục từ xa hơn).
+// Đang đuổi thì chắc chắn biết. Chưa đuổi: phải có mắt (Tiếng gõ thì mù), không bị choáng hay đang mải theo lon,
+// trong tầm nhìn và không bị tường, tủ, kệ che (clear).
+export function sawHiding({ type, hunting, dazed, dist, sight, clear }) {
+  if (hunting) return true;
+  return type !== 'blind' && !dazed && dist <= sight && clear;
+}
+
 // Người đi tuần nhìn thẳng theo hướng đi, tối đa eye ô; tường, tủ, kệ, bàn, cây chắn. Sát một ô là thấy.
 export function guardSees(grid, guard, player, eye) {
   if (Math.abs(guard.x - player.x) + Math.abs(guard.y - player.y) <= 1) return true;

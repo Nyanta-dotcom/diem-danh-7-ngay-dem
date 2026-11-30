@@ -344,5 +344,17 @@ test('nín thở xong không bị lục lại liên tục, 30 giây sau mới l�
     return !!d.breath();
   });
   expect(later).toBe(true);
+  // Chui vào ngay trong tầm mắt nó (dù nó chưa đuổi) thì nó biết; ở xa thì không
+  const seen = await page.evaluate(() => {
+    const d = window.__dev, s = d.stalker(), [x, y] = d.pos();
+    if (!s) return [true, false];
+    Object.assign(s, { x: x + 3, y, type: 'ke', hunting: false, dazed: 0 });
+    d.hide();
+    const near = s.sawHide;
+    Object.assign(s, { x: x + 12, hunting: false });
+    d.hide();
+    return [near, s.sawHide];
+  });
+  expect(seen).toEqual([true, false]);
   expect(errors).toEqual([]);
 });

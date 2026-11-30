@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { stepDelay, hpAfterHit, guardSees } from '../../src/logic/foes.js';
+import { stepDelay, hpAfterHit, guardSees, sawHiding } from '../../src/logic/foes.js';
 import balance from '../../src/data/balance.json' with { type: 'json' };
 
 const T = balance.tiers;
@@ -26,6 +26,28 @@ describe('đòn đánh', () => {
   it('chỗ không được chết thì còn 1 máu', () => {
     expect(hpAfterHit(20, 50, false)).toBe(1);
     expect(hpAfterHit(80, 50, false)).toBe(30);
+  });
+});
+
+describe('phản diện có thấy bạn chui vào không', () => {
+  const near = { type: 'ke', hunting: false, dazed: false, dist: 3, sight: 6, clear: true };
+  it('trong tầm mắt, không bị che: thấy, dù nó chưa kịp đuổi', () => {
+    expect(sawHiding(near)).toBe(true);
+    expect(sawHiding({ ...near, dist: 6 })).toBe(true);
+  });
+  it('xa quá tầm nhìn hoặc bị tường che: không thấy', () => {
+    expect(sawHiding({ ...near, dist: 7 })).toBe(false);
+    expect(sawHiding({ ...near, clear: false })).toBe(false);
+  });
+  it('bị đèn pin làm lóa hoặc đang theo lon: không thấy', () => {
+    expect(sawHiding({ ...near, dazed: true })).toBe(false);
+  });
+  it('Tiếng gõ không có mắt: chỉ biết khi đang đuổi', () => {
+    expect(sawHiding({ ...near, type: 'blind' })).toBe(false);
+    expect(sawHiding({ ...near, type: 'blind', hunting: true })).toBe(true);
+  });
+  it('đang đuổi thì luôn biết', () => {
+    expect(sawHiding({ ...near, hunting: true, clear: false, dist: 20 })).toBe(true);
   });
 });
 

@@ -1030,7 +1030,7 @@ import { createMinimap } from '../ui/minimap.js';
     if (stalker && dist(stalker) <= 4 && canSee(player, stalker)) {
       const s = stalker;
       s.lunge = null;
-      s.stunned = performance.now() + 3500;
+      s.stunned = s.dazed = performance.now() + 3500;   // dazed: lóa mắt, bạn chui đâu nó cũng không biết
       s.memory = 0;
       setHunting(false);
       SOUNDS.bad();
@@ -1198,7 +1198,11 @@ import { createMinimap } from '../ui/minimap.js';
     hidden = true;
     searched = 0;
     hidSpot = spot;
-    if (stalker) stalker.sawHide = stalker.hunting;
+    if (stalker) {
+      const now = performance.now();
+      stalker.sawHide = Foes.sawHiding({ type: stalker.type, hunting: stalker.hunting, dist: dist(stalker), sight: cfg().sight,
+        dazed: now < (stalker.dazed || 0) || !!lured(stalker, now, 14), clear: !safeHere() && canSee(stalker, player) });
+    }
     if (comp) [comp.x, comp.y] = [player.x, player.y];   // bạn đồng hành nấp cùng chỗ
     SOUNDS.open();
     setHunting(false);
