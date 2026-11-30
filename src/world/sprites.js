@@ -822,5 +822,32 @@ export const Sprites = (() => {
     return c;
   }
 
-  return { person, actor, monster, object, map, campus, has: look => !!CAST[look] };
+  // Cổng trường: hai trụ gạch có đèn, cánh sắt rộng 2 ô, biển tên. Vẽ sẵn ở cỡ màn hình (1 điểm hình = 3 điểm)
+  // cho chữ trên biển được nét. GATE: chỗ đặt trong bản đồ sân trước (điểm hình), đèn và vệt sáng dẫn đường.
+  const GATE = { x: 7 * 16 - 24, y: 0, lamps: [[19, 8], [61, 8]], guide: [4, 6, 8, 10].map(row => [8 * 16, row * 16]) };
+  function gate(open) {
+    const key = 'gate|' + !!open;
+    if (cache.has(key)) return cache.get(key);
+    const c = canvas(240, 114), g = c.getContext('2d');
+    const r = (x, y, w, h, col) => { g.fillStyle = col; g.fillRect(x * 3, y * 3, w * 3, h * 3); };
+    const pillar = (x, y) => {
+      r(x - 1, y + 24, 12, 3, '#00000055'); r(x, y, 10, 26, '#8a4a34');
+      for (let k = 4; k < 26; k += 5) r(x, y + k, 10, 1, '#5a2e20');
+      r(x - 1, y - 3, 12, 4, '#c8c0b0'); r(x + 3, y - 6, 4, 3, '#d8b25a');
+    };
+    const bars = (x, y, w, h) => {
+      for (let k = 0; k < w; k += 4) { r(x + k, y, 1, h, '#c2c8d0'); r(x + k, y - 1, 1, 1, '#d8b25a'); }
+      r(x, y + 3, w, 1, '#5a626c'); r(x, y + h - 3, w, 1, '#5a626c');
+    };
+    pillar(14, 10); pillar(56, 10);
+    if (open) { bars(24, 16, 6, 18); bars(50, 16, 6, 18); } else bars(25, 16, 31, 18);
+    // Biển bắc ngang hai trụ, thấp hơn mép trên để không bị thanh thông tin đầu màn hình che
+    r(4, 13, 72, 11, '#2a1a10'); r(5, 14, 70, 9, '#8a1c20');
+    g.fillStyle = '#ffe9b0'; g.font = 'bold 21px "Segoe UI", sans-serif'; g.textAlign = 'center';
+    g.fillText('CỔNG TRƯỜNG', 120, 63);
+    cache.set(key, c);
+    return c;
+  }
+
+  return { person, actor, monster, object, map, campus, gate, GATE, has: look => !!CAST[look] };
 })();

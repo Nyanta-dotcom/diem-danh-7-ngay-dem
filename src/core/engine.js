@@ -805,7 +805,10 @@ import { createMinimap } from '../ui/minimap.js';
     if (step) { player.x += step[0]; player.y += step[1]; }
   }
 
+  // Cổng trường ở mép trên sân trước. lit: đèn sáng xuyên bóng đêm; open: hai cánh đã mở. Sang cảnh mới thì tắt.
+  let gateState = {};
   function setMap(name, opts) {
+    gateState = {};
     giveUpCaptive();
     // Chỉ giữ chỗ đứng khi vẫn ở cùng một nơi: cùng bản đồ trường, hoặc cùng một phòng riêng
     const toCampus = !opts.solo && !!Campus.ZONES[name];
@@ -1454,6 +1457,37 @@ import { createMinimap } from '../ui/minimap.js';
   // ---------- Tầm nhìn: tường, tủ, kệ và hàng cây chắn ánh sáng ----------
   const opaque = (x, y) => Vision.opaque(grid, x, y);
   const castRay = (x, y, a, max) => Vision.castRay(grid, x, y, a, max);
+  // Cổng trường: hình, và ánh đèn lúc chạy trốn (trạng thái ở gateState, khai báo cạnh setMap)
+  function gateAt() {
+    const zone = campusMode ? Campus.ZONES.yard : mapName === 'yard' ? { ox: 0, oy: 0 } : null;
+    return zone && { x: zone.ox * T, y: zone.oy * T };
+  }
+  function drawGate() {
+    const at = gateAt();
+    if (at) g.drawImage(Sprites.gate(gateState.open), at.x + Sprites.GATE.x * 3, at.y + Sprites.GATE.y * 3);
+  }
+  function drawGateLight(now, ox, oy) {
+    const at = gateState.lit && gateAt();
+    if (!at) return;
+    g.save();
+    g.translate(-ox, -oy);
+    drawGate();   // vẽ lại trên bóng đêm để từ xa vẫn nhận ra
+    g.globalCompositeOperation = 'lighter';
+    const glowAt = (x, y, rad, a) => {
+      const light = g.createRadialGradient(x, y, 2, x, y, rad);
+      light.addColorStop(0, `rgba(255,214,120,${a})`); light.addColorStop(1, 'rgba(255,214,120,0)');
+      g.fillStyle = light; g.beginPath(); g.arc(x, y, rad, 0, 7); g.fill();
+    };
+    const flicker = .8 + .08 * Math.sin(now / 130);
+    for (const [x, y] of Sprites.GATE.lamps) glowAt(at.x + (Sprites.GATE.x + x) * 3, at.y + (Sprites.GATE.y + y) * 3, 80, flicker);
+    // Vệt đèn dưới đất, sáng đuổi nhau hướng về phía cổng
+    Sprites.GATE.guide.forEach(([x, y], i) => {
+      const wave = .45 + .4 * Math.max(0, Math.sin(now / 180 + i * 1.4));
+      glowAt(at.x + x * 3, at.y + y * 3, 34, wave);
+      g.fillStyle = `rgba(255,224,110,${wave + .15})`; g.fillRect(at.x + x * 3 - 5, at.y + y * 3 - 5, 10, 10);
+    });
+    g.restore();
+  }
   function draw(now) {
     if (!bg) bg = Sprites.map(mapName, grid, night);
     if (animGrid !== grid) { resetMotion(); animGrid = grid; }
@@ -1486,6 +1520,7 @@ import { createMinimap } from '../ui/minimap.js';
     glow = [];
     if (cursed) drawCurse();
     drawPrints(now);
+    drawGate();
     // Vẽ từ trên xuống dưới để người đứng sau bị che đúng
     const list = ents.map(e => ({ e }));
     if (!menuMode) list.push({ e: player, me: true });
@@ -1516,6 +1551,7 @@ import { createMinimap } from '../ui/minimap.js';
       if (ke || (!e.kind && e.look === 'ke')) { drawMonster(e, px, py, now, ox, oy, ghost); continue; }
       if (e === guard) { drawGuardBody(a, now, ox, oy); continue; }
       if (e.hiding) { drawHiding(e, px, py, now); continue; }
+      if (e.noArt) continue;   // hình đã vẽ sẵn (cổng trường)
       if (e.kind) {
         // Đồ nằm trên mặt bàn, kệ, tủ: vẽ nhỏ lại và nhích lên cho giống đang đặt ở đó
         if (e.stand) {
@@ -1578,6 +1614,7 @@ import { createMinimap } from '../ui/minimap.js';
       g.fillStyle = vignette; g.fillRect(0, 0, VW, 624);
     }
     if (cursed) { g.fillStyle = 'rgba(130,8,24,.17)'; g.fillRect(0, 0, VW, 624); }
+    drawGateLight(now, ox, oy);
     if (gloomLevel) { g.fillStyle = `rgba(60,0,12,${gloomLevel * .065})`; g.fillRect(0, 0, VW, 624); }
     // Hoàng hôn tắt dần lúc trời vừa tối
     const dusk = (now - duskAt) / 2600;
@@ -1727,7 +1764,7 @@ import { createMinimap } from '../ui/minimap.js';
     g.textAlign = 'center'; g.font = 'bold 13px "Segoe UI", sans-serif';
     for (const e of cutscene ? [] : ents) {
       const at = anim.get(e) || e, cx = at.x * T + T / 2, top = at.y * T;
-      if (e.name && dist(e) <= (e.hiding ? 2 : 3) && !unseen(e) && (!night || e.hiding || canSee(player, e))) {
+      if (e.name && !e.noArt && dist(e) <= (e.hiding ? 2 : 3) && !unseen(e) && (!night || e.hiding || canSee(player, e))) {
         const label = e.hiding ? `${e.name} (đang trốn)` : e.name;
         const w = g.measureText(label).width + 10;
         g.fillStyle = '#000000b0'; g.fillRect(cx - w / 2, top - 21, w, 17);
@@ -1998,6 +2035,7 @@ import { createMinimap } from '../ui/minimap.js';
     jumpscare,
     setDeath: (text, scene) => { deathText = text; deathKind = scene || ''; },
     ghost: on => { hidden = !!on; },
+    gate: change => { Object.assign(gateState, change); },
     shake, enter, leave, scene, shot: shotOn, shotEnd, emote, bubble, flinch, blackout, thunder,
     pressure: risk => { tense = risk; },
     tense: () => danger() && !safeHere(),
@@ -2026,7 +2064,7 @@ import { createMinimap } from '../ui/minimap.js';
     return location.protocol === 'file:' || ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
   })();
   // Chỉ khi bật debug (máy mình, ?debug): cho bộ thử trình duyệt gọi thẳng vài cảnh khó kích hoạt bằng tay
-  if (DEBUG) window.__dev = { DEATHS, deathScene, jumpscare, startBreath, busy: () => !!holding, pos: () => [player.x, player.y], dark: () => setSky(true), hit: () => hurt(), hp: () => state.hp, foe: () => (stalker ? [stalker.x, stalker.y, stalker.type] : null) };
+  if (DEBUG) window.__dev = { DEATHS, deathScene, jumpscare, startBreath, busy: () => !!holding, pos: () => [player.x, player.y], dark: () => setSky(true), hit: () => hurt(), hp: () => state.hp, setMap, gate: change => Object.assign(gateState, change), foe: () => (stalker ? [stalker.x, stalker.y, stalker.type] : null) };
   const JUMP = 'songhan-jump';
   const cheat = { god: false, freeze: false, fast: false, bright: false };
   let marked = null, warpAt = 0, dbgBox = null, dbgButton = null;

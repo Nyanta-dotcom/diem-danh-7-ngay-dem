@@ -1462,17 +1462,26 @@ export const Story = (() => {
     const rubble = (id, x, y, zone) => ({ id, kind: 'crate', name: 'Gạch đổ', x, y, zone, fixed: true });
     for (;;) {
       E.setMap('classroom', { at: [14, 9], night: true, ents: [
-        { id: 'cong', kind: 'door_gate', name: 'Cổng trường', x: 17, y: 5, zone: 'yard', fixed: true },
+        // Cổng rộng 2 ô ở mép trên sân: đứng bên nào bấm E cũng được. Hình vẽ sẵn nên không vẽ vật thể.
+        { id: 'cong', kind: 'door_gate', name: 'Cổng trường', x: 7, y: 1, zone: 'yard', fixed: true, noArt: true },
+        { id: 'cong2', kind: 'door_gate', name: 'Cổng trường', x: 8, y: 1, zone: 'yard', fixed: true, noArt: true, quiet: true },
         rubble('r1', 3, 10, 'hall'), rubble('r2', 4, 10, 'hall'),
         rubble('r3', 5, 5, 'hall'), rubble('r4', 5, 6, 'hall'), rubble('r5', 7, 6, 'hall'), rubble('r6', 7, 7, 'hall'),
       ] });
       E.companion('nhien', 'Nhiên');
+      E.gate({ lit: true });
       E.sound('scare');
-      if (await E.chase({ from: [38, 27], ids: ['cong'], text: 'Dắt Nhiên ra cổng trường!', seconds: 45 })) break;
+      if (await E.chase({ from: [38, 27], ids: ['cong', 'cong2'], text: 'Dắt Nhiên ra cổng trường!', seconds: 45 })) break;
       await E.jumpscare();
       await note('Bàn tay lạnh kéo cả hai ngược trở lại lớp học...\nThử lại. Đi qua cửa thư viện ở góc dưới bên trái lớp.');
     }
     E.companion(null);
+    await E.scene(async () => {
+      E.gate({ open: true });
+      E.sound('clang');
+      await E.shot('cong', 1.5);
+      await E.emote('me', '...', 1100);
+    });
     E.sound('ok');
     await note('Cổng trường bật mở. Mưa tạnh. Phía sau, tiếng gọi tên nhỏ dần rồi tắt.');
   }

@@ -264,3 +264,31 @@ test('sổ tay, túi đồ, bản đồ, đồ nhanh', async ({ page, isMobile }
   await page.waitForTimeout(500);
   expect(errors).toEqual([]);
 });
+
+// Cổng trường: có ở mép trên sân; bật đèn và mở cổng vẽ được trong đêm, không lỗi
+test('cổng trường sáng đèn và mở', async ({ page }) => {
+  test.skip(!!process.env.BUILD, 'móc debug chỉ có khi chạy trên máy');
+  const errors = watchErrors(page);
+  await fresh(page);
+  await page.locator('#screen button.mi', { hasText: 'Chơi mới' }).click();
+  await page.locator('#screen button.skip').click();
+  await page.locator('#screen button', { hasText: 'Tiếp tục' }).click();
+  await expect(page.locator('#text')).toContainText('Huy giật mình', { timeout: 10_000 });
+  await page.locator('#box').click(); await page.locator('#box').click();
+  await page.evaluate(() => {
+    window.__dev.setMap('yard', { at: [8, 6], night: true, ents: [] });
+    window.__dev.gate({ lit: true });
+  });
+  await page.waitForTimeout(600);
+  // Chỗ biển cổng phải sáng đỏ dù đang đêm
+  const red = () => page.evaluate(() => {
+    const cv = document.getElementById('cv'), d = cv.getContext('2d').getImageData(0, 0, cv.width, 140).data;
+    let n = 0;
+    for (let i = 0; i < d.length; i += 4) if (d[i] > 120 && d[i + 1] < 100 && d[i + 2] < 100) n++;
+    return n;
+  });
+  expect(await red()).toBeGreaterThan(500);
+  await page.evaluate(() => window.__dev.gate({ open: true }));
+  await page.waitForTimeout(300);
+  expect(errors).toEqual([]);
+});

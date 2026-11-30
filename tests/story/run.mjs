@@ -280,6 +280,7 @@ async function play(over = {}, opt = {}) {
       seen_('desk', pick % list.length);
       return { ids: list.map((_, i) => 'odesk' + i), odd: oddDesk };
     },
+    gate: () => {},
     nightfall: async (hunts, silent) => {
       if (silent) resumedDark++; else dusks++;
       for (const h of hunts || []) if (grid === CG && !Campus.ZONES[h.zone]) throw new Error('bad hunt zone ' + h.zone);
