@@ -60,7 +60,13 @@ export function createBreath(api) {
   function endBreath(ok) {
     api.holding = null;
     api.breathAfter = performance.now() + 7000;
-    if (ok) { api.backOff(); api.toast('Tiếng bước chân xa dần... Nó không tìm thấy bạn.', 3000); return; }
+    if (ok) {
+      api.backOff();
+      // Qua được thì nó quên luôn là đã thấy bạn chui vào: không còn lục chỗ này từ xa
+      if (api.stalker) api.stalker.sawHide = false;
+      api.toast('Tiếng bước chân xa dần... Nó không tìm thấy bạn.', 3000);
+      return;
+    }
     api.hidden = false;
     api.hurtUntil = 0;
     api.toast('Bạn thở hắt ra. Cánh tủ bật mở!', 2500);
