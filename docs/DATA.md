@@ -39,7 +39,7 @@ Hệ số theo đêm (`nightSpeed`, chỉ nhân vào bước đi tuần, không 
 
 ## Nín thở
 
-Khóa: `breath` (cần trúng thêm 1 từ đêm ghi ở `breathHarderFromNight`). `half`: nửa bề rộng vùng xanh (vòng tròn tính theo cả vòng), đầu → cuối; `ms`: vạch chạy hết thanh, hoặc chấm chạy hết một vòng.
+Khóa: `breath` (cần trúng thêm 1 từ đêm ghi ở `breathHarderFromNight`; lục hụt rồi thì `recheckMs` = 30000 ms sau mới lục lại được chỗ đó). `half`: nửa bề rộng vùng xanh (vòng tròn tính theo cả vòng), đầu → cuối; `ms`: vạch chạy hết thanh, hoặc chấm chạy hết một vòng.
 
 | | Dễ | Vừa | Ác mộng |
 |---|---|---|---|

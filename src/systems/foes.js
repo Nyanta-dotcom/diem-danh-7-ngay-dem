@@ -1,5 +1,6 @@
 // Phản diện: chọn chỗ xuất hiện, đi tuần, đuổi, lao tới, bóng trong gương, đánh trúng. Luật nhịp bước và máu ở src/logic/foes.js
 // Tách từ engine.js. Biến dùng chung với engine đọc qua api (xem phần api trong engine.js).
+import balance from '../data/balance.json' with { type: 'json' };
 import { Campus } from '../world/campus.js';
 import * as Foes from '../logic/foes.js';
 import { SOUNDS, voice, setMood, soundReady } from '../audio/audio.js';
@@ -42,7 +43,7 @@ export function createFoes(api) {
     }
     let t = floorTiles(zone);
     // Vừa lục xong chỗ bạn đang núp: đi tuần ra xa chỗ đó, không quanh quẩn lại
-    if (api.hidden && api.searched) {
+    if (api.hidden && performance.now() < api.searched) {
       const away = list => list.filter(([x, y]) => Math.abs(x - api.player.x) + Math.abs(y - api.player.y) >= AWAY);
       t = away(t).length ? away(t) : away(floorTiles(null));
       if (!t.length) t = floorTiles(zone);
@@ -51,7 +52,7 @@ export function createFoes(api) {
   };
   // Lục xong mà không thấy: nó đứng nghe ngóng một lát rồi đi tuần tiếp từ ngay chỗ đó (không biến đi đâu)
   function passBy() {
-    api.searched = true;
+    api.searched = performance.now() + balance.recheckMs;
     if (!api.stalker) return;
     setHunting(false);
     for (const w of [api.stalker, api.twin]) {

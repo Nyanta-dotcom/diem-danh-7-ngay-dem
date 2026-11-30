@@ -9,7 +9,7 @@ function game() {
   const grid = ['#'.repeat(30), `#${'.'.repeat(28)}#`, '#'.repeat(30)];
   const stalker = { x: 4, y: 1, hunting: false, memory: 999, lunge: {}, sawHide: true, stunned: 0, goal: [3, 1] };
   const api = {
-    grid, stalker, twin: null, player: { x: 2, y: 1 }, hidden: true, searched: false,
+    grid, stalker, twin: null, player: { x: 2, y: 1 }, hidden: true, searched: 0,
     campusMode: false, safeAt: () => false, ents: [], setMood() {}, toast() {},
     walkable: (x, y) => grid[y] && grid[y][x] === '.',
   };
@@ -23,7 +23,8 @@ describe('lục hụt chỗ núp', () => {
     expect([api.stalker.x, api.stalker.y]).toEqual([4, 1]);
     expect(api.stalker.stunned).toBeGreaterThan(performance.now() + 1500);
     expect(api.stalker).toMatchObject({ hunting: false, memory: 0, lunge: null, sawHide: false });
-    expect(api.searched).toBe(true);
+    expect(api.searched).toBeGreaterThan(performance.now() + 29_000);
+    expect(api.searched).toBeLessThanOrEqual(performance.now() + 30_000);
   });
   it('rồi đi tuần ra xa chỗ núp ít nhất 8 ô', () => {
     for (let i = 0; i < 50; i++) {

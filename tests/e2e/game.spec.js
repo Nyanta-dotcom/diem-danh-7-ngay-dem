@@ -294,7 +294,7 @@ test('cổng trường sáng đèn và mở', async ({ page }) => {
 });
 
 // Thắng nín thở: phản diện đi tiếp từ chỗ đang đứng, và không lục lại chỗ đó
-test('nín thở xong không bị lục lại liên tục', async ({ page }) => {
+test('nín thở xong không bị lục lại liên tục, 30 giây sau mới lục lại được', async ({ page }) => {
   test.skip(!!process.env.BUILD, 'móc debug chỉ có khi chạy trên máy');
   test.setTimeout(90_000);
   const errors = watchErrors(page);
@@ -333,5 +333,16 @@ test('nín thở xong không bị lục lại liên tục', async ({ page }) => 
   });
   expect(again).toBe(false);
   expect(await page.evaluate(() => window.__dev.isHidden())).toBe(true);
+  // Quá 30 giây mà nó lại tới sát thì lục lại được
+  await page.waitForTimeout(23_000);
+  expect(await page.evaluate(() => window.__dev.canSearch())).toBe(true);
+  const later = await page.evaluate(async () => {
+    const d = window.__dev, s = d.stalker(), [x, y] = d.pos();
+    if (!s) return true;   // nó đã bỏ sang khu không có quái
+    Object.assign(s, { x: x + 1, y, stunned: 0 });
+    for (let i = 0; i < 20 && !d.breath(); i++) await new Promise(r => setTimeout(r, 50));
+    return !!d.breath();
+  });
+  expect(later).toBe(true);
   expect(errors).toEqual([]);
 });
