@@ -4,6 +4,8 @@ import { Sprites } from '../world/sprites.js';
 import * as Vision from '../logic/vision.js';
 
 export function createVision(api) {
+  let aimAngle = Math.PI / 2, lastConeAt = 0;
+
   // Vẽ đường viền vùng nhìn thấy quanh điểm (cx, cy) của khung vẽ; ox, oy là độ lệch camera
   function sightPath(ctx, cx, cy, ox, oy, max = 14) {
     const wx = (cx + ox) / api.T, wy = (cy + oy) / api.T, rays = 540;
@@ -50,36 +52,125 @@ export function createVision(api) {
     api.gl.drawImage(mask, 0, 0, w * MASK, h * MASK, x0 * api.T - ox, y0 * api.T - oy, w * api.T, h * api.T);
   }
 
-  // Ban đêm chỉ thấy một vòng sáng chập chờn quanh người, ngoài vòng đen hẳn. Phòng bên kia tường vẫn tối.
+  // Ban đêm: quầng sáng hẹp quanh người + chùm đèn pin hình nón cắt bóng theo tường và bàn ghế
   function drawNight(now, cx, cy) {
     const snuffed = now < api.snuffUntil, flicker = !api.menuMode && api.nearThreat() <= 5 && api.rnd60(now, 1) < .13;
     const drained = !api.menuMode && api.hero === 'huy' && (api.state.battery ?? 0) <= 0;   // hết pin: vòng sáng co lại
+    const hasCone = !api.menuMode && !api.shot && !api.hidden && !snuffed && !drained && !api.dark && api.hero === 'huy' && api.roomLight <= 1;
     // roomLight > 1: cảnh cần nhìn rộng (hành lang lặp)
-    let r = api.roomLight > 1 || api.menuMode ? 270 * api.roomLight : api.dark ? 125 : drained ? 150 : 215;
+    let r = api.roomLight > 1 || api.menuMode ? 270 * api.roomLight : api.dark ? 125 : drained ? 150 : hasCone ? 165 : 215;
     r += Math.sin(now / 130) * 5 + Math.sin(now / 47) * 3 - (api.rnd60(now, 2) < .04 ? 28 : 0);
     if (api.tier() === 'nightmare') r *= .86 + .1 * Math.sin(now / 1700);   // đèn đóm thoi thóp
     if (snuffed || flicker) r *= .55;
+
     const ox = api.snap(api.camX), oy = api.snap(api.camY);
+    const targetAng = Math.atan2(api.player.dir[1], api.player.dir[0]);
+    const stepK = lastConeAt ? Math.min(1, (now - lastConeAt) * .018) : 1;
+    aimAngle = Vision.stepAimAngle(aimAngle, targetAng, stepK);
+    lastConeAt = now;
+
+    const coneReach = (flicker ? 5.2 : 7.4) * (api.tier() === 'nightmare' ? .92 : 1);
+    const cone = hasCone ? Vision.castCone(api.grid, (cx + ox) / api.T, (cy + oy) / api.T, aimAngle, .5, coneReach, 56) : null;
+    // Mở rộng nhẹ gốc chùm tia quanh vai/tay cầm đèn để không bị thắt cổ chai ở đầu nhân vật
+    const perpX = -Math.sin(aimAngle) * 14, perpY = Math.cos(aimAngle) * 14;
+    const backX = cx - Math.cos(aimAngle) * 6, backY = cy - Math.sin(aimAngle) * 6;
+    const traceCone = ctx => {
+      ctx.beginPath();
+      ctx.moveTo(backX - perpX, backY - perpY);
+      for (const ray of cone) ctx.lineTo(cx + Math.cos(ray.angle) * ray.dist * api.T, cy + Math.sin(ray.angle) * ray.dist * api.T);
+      ctx.lineTo(backX + perpX, backY + perpY);
+      ctx.closePath();
+    };
+
     api.gl.globalCompositeOperation = 'source-over';
     api.gl.clearRect(0, 0, api.VW, 624);
-    api.gl.fillStyle = '#010104fd'; api.gl.fillRect(0, 0, api.VW, 624);
+    api.gl.fillStyle = '#010208fd'; api.gl.fillRect(0, 0, api.VW, 624);
     api.gl.globalCompositeOperation = 'destination-out';
-    const light = api.gl.createRadialGradient(cx, cy, 30, cx, cy, r);
-    light.addColorStop(0, '#000000ff'); light.addColorStop(.62, '#000000cc'); light.addColorStop(.85, '#00000055'); light.addColorStop(1, '#00000000');
+    const light = api.gl.createRadialGradient(cx, cy, 24, cx, cy, r);
+    light.addColorStop(0, '#000000ff'); light.addColorStop(.62, '#000000cc'); light.addColorStop(.85, '#00000050'); light.addColorStop(1, '#00000000');
     api.gl.fillStyle = light; api.gl.fillRect(0, 0, api.VW, 624);
+
+    if (cone) {
+      api.gl.save();
+      traceCone(api.gl);
+      api.gl.clip();
+      const beamG = api.gl.createRadialGradient(cx, cy, 18, cx, cy, coneReach * api.T);
+      beamG.addColorStop(0, '#000000ff');
+      beamG.addColorStop(.48, '#000000ec');
+      beamG.addColorStop(.82, '#00000080');
+      beamG.addColorStop(1, '#00000000');
+      api.gl.fillStyle = beamG;
+      api.gl.fillRect(cx - coneReach * api.T, cy - coneReach * api.T, coneReach * api.T * 2, coneReach * api.T * 2);
+      api.gl.restore();
+    }
+
     if (api.shot && api.shot.last) {   // đang quay ai thì người đó cũng được soi
       const sx = api.shot.last[0] * api.T + api.T / 2 - ox, sy = api.shot.last[1] * api.T + api.T / 2 - oy;
       const spot = api.gl.createRadialGradient(sx, sy, 20, sx, sy, 170);
       spot.addColorStop(0, '#000000ee'); spot.addColorStop(.7, '#00000099'); spot.addColorStop(1, '#00000000');
       api.gl.fillStyle = spot; api.gl.fillRect(0, 0, api.VW, 624);
     }
+
     api.gl.globalCompositeOperation = 'source-over';
-    if (!api.menuMode && !api.shot) shadeUnseen(cx, cy, ox, oy, r);
+    // Bóng đổ mềm sau bàn học ('D') khi rọi đèn pin tới
+    if (cone) {
+      const px = cx + ox, py = cy + oy, reachPx = coneReach * api.T;
+      const x0 = Math.max(0, Math.floor((px - reachPx) / api.T)), x1 = Math.ceil((px + reachPx) / api.T);
+      const y0 = Math.max(0, Math.floor((py - reachPx) / api.T)), y1 = Math.ceil((py + reachPx) / api.T);
+      api.gl.fillStyle = 'rgba(2,3,10,.46)';
+      for (let ty = y0; ty <= y1 && ty < api.grid.length; ty++) {
+        const row = api.grid[ty] || '';
+        for (let tx = x0; tx <= x1 && tx < row.length; tx++) {
+          if (row[tx] !== 'D') continue;
+          const dx = (tx + .5) * api.T - px, dy = (ty + .5) * api.T - py, d = Math.hypot(dx, dy);
+          if (d < 34 || d > reachPx) continue;
+          if (Math.cos(Math.atan2(dy, dx) - aimAngle) < .58) continue;
+          const nx = dx / d, ny = dy / d, rx = tx * api.T - ox + 6, ry = ty * api.T - oy + 12, rw = api.T - 12, rh = api.T - 16;
+          const len = Math.min(44, 18 + d * .12);
+          const sx = nx * len, sy = ny * len;
+          api.gl.beginPath();
+          api.gl.moveTo(rx + (nx > 0 ? rw : 0), ry + (ny > 0 ? 0 : rh));
+          api.gl.lineTo(rx + (nx > 0 ? 0 : rw), ry + (ny > 0 ? rh : 0));
+          api.gl.lineTo(rx + (nx > 0 ? 0 : rw) + sx, ry + (ny > 0 ? rh : 0) + sy);
+          api.gl.lineTo(rx + (nx > 0 ? rw : 0) + sx, ry + (ny > 0 ? 0 : rh) + sy);
+          api.gl.closePath();
+          api.gl.fill();
+        }
+      }
+    }
+
+    if (!api.menuMode && !api.shot) shadeUnseen(cx, cy, ox, oy, Math.max(r, cone ? coneReach * api.T : 0));
     api.layGloom();
     if (api.menuMode || snuffed) return;
-    const warm = api.g.createRadialGradient(cx, cy, 10, cx, cy, r);
-    warm.addColorStop(0, 'rgba(255,214,150,.13)'); warm.addColorStop(1, 'rgba(255,214,150,0)');
+
+    const warm = api.g.createRadialGradient(cx, cy, 8, cx, cy, r);
+    warm.addColorStop(0, hasCone ? 'rgba(255,214,150,.08)' : 'rgba(255,214,150,.13)');
+    warm.addColorStop(1, 'rgba(255,214,150,0)');
     api.g.fillStyle = warm; api.g.fillRect(cx - r, cy - r, r * 2, r * 2);
+
+    // Chùm sáng ấm + hạt bụi trôi trong tia đèn pin
+    if (cone) {
+      api.g.save();
+      traceCone(api.g);
+      api.g.clip();
+      const tint = api.g.createRadialGradient(cx, cy, 10, cx, cy, coneReach * api.T);
+      tint.addColorStop(0, 'rgba(255,236,184,.20)');
+      tint.addColorStop(.5, 'rgba(255,212,138,.09)');
+      tint.addColorStop(1, 'rgba(255,200,120,0)');
+      api.g.fillStyle = tint;
+      api.g.fillRect(cx - coneReach * api.T, cy - coneReach * api.T, coneReach * api.T * 2, coneReach * api.T * 2);
+      for (let i = 0; i < 16; i++) {
+        const distK = .16 + ((i * 37) % 100) / 125;
+        const angOff = Math.sin(now * .0007 + i * 2.1) * .42;
+        const drift = Math.cos(now * .0011 + i * 1.7) * 14;
+        const mx = cx + Math.cos(aimAngle + angOff) * (coneReach * api.T * distK) + drift;
+        const my = cy + Math.sin(aimAngle + angOff) * (coneReach * api.T * distK) - (now * .012 + i * 9) % 18;
+        const alpha = (.22 + .18 * Math.sin(now * .003 + i)) * (1 - distK * .7);
+        api.g.fillStyle = `rgba(255,244,210,${alpha.toFixed(2)})`;
+        api.g.fillRect(Math.round(mx), Math.round(my), 2, 2);
+      }
+      api.g.restore();
+    }
   }
 
   // Tối đặc: chỉ hở ra quanh người và chỗ sóng âm vừa lan qua. Sóng đỏ là tiếng chìa khóa của bác Vinh.
@@ -123,14 +214,15 @@ export function createVision(api) {
   function drawBadge() {
     const h = api.sonar ? 62 : 28, y = 582 - h;
     api.g.textAlign = 'left';
-    api.g.fillStyle = '#120d17e8'; api.g.strokeStyle = '#6a4a2a'; api.g.lineWidth = 1.5;
-    api.g.beginPath(); api.g.roundRect(8, y, 220, h, 8); api.g.fill(); api.g.stroke();
-    api.g.font = 'bold 13px "Segoe UI", sans-serif'; api.g.fillStyle = '#ffe3a0'; api.g.fillText(`👤 Đang điều khiển: ${api.badge}`, 18, y + 19);
+    api.g.fillStyle = '#0b0d14eb'; api.g.strokeStyle = '#2d3242'; api.g.lineWidth = 1.5;
+    api.g.beginPath(); api.g.roundRect(8, y, 224, h, 4); api.g.fill(); api.g.stroke();
+    api.g.fillStyle = '#e3ac4b'; api.g.fillRect(8, y + 4, 3, h - 8);
+    api.g.font = 'bold 13px "Segoe UI", sans-serif'; api.g.fillStyle = '#ede6d6'; api.g.fillText(`👤 Đang điều khiển: ${api.badge}`, 18, y + 19);
     if (!api.sonar) return;
-    api.g.font = 'bold 11px "Segoe UI", sans-serif'; api.g.fillStyle = '#d8cfc2'; api.g.fillText('Tiếng ồn', 18, y + 37);
-    api.g.fillStyle = '#2a1e28'; api.g.beginPath(); api.g.roundRect(74, y + 28, 140, 10, 5); api.g.fill();
-    if (api.loud > 3) { api.g.fillStyle = api.loud > 55 ? '#ff6a5a' : '#7fc08a'; api.g.beginPath(); api.g.roundRect(74, y + 28, 140 * api.loud / 100, 10, 5); api.g.fill(); }
-    api.g.fillStyle = '#9ab4e0'; api.g.fillText(api.tx('F  Gõ để nhìn xa · Shift chạy là rất ồn'), 18, y + 54);
+    api.g.font = 'bold 11px "Segoe UI", sans-serif'; api.g.fillStyle = '#b9c2d4'; api.g.fillText('Tiếng ồn', 18, y + 37);
+    api.g.fillStyle = '#1b1f2b'; api.g.beginPath(); api.g.roundRect(74, y + 28, 140, 8, 2); api.g.fill();
+    if (api.loud > 3) { api.g.fillStyle = api.loud > 55 ? '#e04242' : '#64ce78'; api.g.beginPath(); api.g.roundRect(74, y + 28, 140 * api.loud / 100, 8, 2); api.g.fill(); }
+    api.g.fillStyle = '#8fa8d4'; api.g.fillText(api.tx('F  Gõ để nhìn xa · Shift chạy là rất ồn'), 18, y + 54);
   }
 
   // Khói đen quanh chân phản diện

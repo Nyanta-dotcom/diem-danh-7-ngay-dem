@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { opaque, castRay, canSee } from '../../src/logic/vision.js';
+import { opaque, castRay, canSee, castCone, stepAimAngle } from '../../src/logic/vision.js';
 
 const room = [
   '#########',
@@ -43,5 +43,21 @@ describe('tia sáng', () => {
   });
   it('không vượt quá tầm', () => {
     expect(castRay(room, 1.5, 1.5, 0, 3)).toBe(3);
+  });
+});
+
+describe('nón đèn pin và góc xoay mượt', () => {
+  it('castCone trả về đủ số tia nằm trong góc rọi và bị tủ chặn', () => {
+    const rays = castCone(room, 1.5, 2.5, 0, 0.4, 8, 9);
+    expect(rays).toHaveLength(9);
+    // Tia chính giữa (góc 0) bị tủ 'L' ở (4, 2) chặn trước 4 ô
+    const center = rays[4];
+    expect(center.angle).toBeCloseTo(0, 5);
+    expect(center.dist).toBeLessThan(3.5);
+  });
+  it('stepAimAngle xoay theo cung ngắn nhất qua biên PI/-PI', () => {
+    const next = stepAimAngle(Math.PI - 0.1, -Math.PI + 0.1, 0.5);
+    // Khoảng cách ngắn nhất là +0.2 rad -> tiến 0.1 rad -> ~PI (hoặc -PI)
+    expect(Math.abs(Math.abs(next) - Math.PI)).toBeLessThan(0.05);
   });
 });

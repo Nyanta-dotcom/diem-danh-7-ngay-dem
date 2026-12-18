@@ -1967,7 +1967,8 @@ export const Story = (() => {
     const rank = E.finish(n);
     const call = CALLS[st().flags.call];
     const echo = call && n <= 2 ? `\n\n${call[n - 1]}` : '';
-    await E.title(`ENDING ${n}/4 · ${ENDINGS[n][0]}`, `${ENDINGS[n][1]}${echo}${epilogue(n)}\n\n────────\n${rank}`, ['Về màn hình chính']);
+    const cg = (n === 1 || n === 4) ? `assets/cg/ending_${n}.jpg` : '';
+    await E.title(`ENDING ${n}/4 · ${ENDINGS[n][0]}`, `${ENDINGS[n][1]}${echo}${epilogue(n)}\n\n────────\n${rank}`, ['Về màn hình chính'], cg ? { cg } : {});
     return 'END';
   }
 

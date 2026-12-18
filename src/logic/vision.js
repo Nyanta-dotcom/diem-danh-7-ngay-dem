@@ -27,3 +27,20 @@ export function canSee(grid, a, b) {
   }
   return true;
 }
+
+// Quét chùm tia hình nón cho đèn pin (thuần, dùng lại castRay)
+export function castCone(grid, x, y, aimAngle, spread = .52, max = 8.5, rays = 56) {
+  const out = [];
+  const step = rays > 1 ? (spread * 2) / (rays - 1) : 0;
+  for (let i = 0; i < rays; i++) {
+    const angle = aimAngle - spread + i * step;
+    out.push({ angle, dist: castRay(grid, x, y, angle, max) });
+  }
+  return out;
+}
+
+// Nội suy góc xoay đèn pin theo cung ngắn nhất
+export function stepAimAngle(current, target, factor) {
+  const diff = Math.atan2(Math.sin(target - current), Math.cos(target - current));
+  return current + diff * Math.max(0, Math.min(1, factor));
+}

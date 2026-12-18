@@ -451,8 +451,8 @@ import { createMinimap } from '../ui/minimap.js';
     const showFace = !pic && look && Sprites.has(look);
     face.style.display = showFace ? 'block' : 'none';
     if (showFace) {
-      fg.fillStyle = '#1a1420'; fg.fillRect(0, 0, 96, 84);
-      fg.drawImage(Sprites.person(look, 'down'), 0, 0, 16, 14, 0, 0, 96, 84);
+      fg.fillStyle = '#0d1017'; fg.fillRect(0, 0, 96, 84);
+      fg.drawImage(Sprites.person(look, 'down'), 0, 0, 48, 42, 0, 0, 96, 84);
     }
     $('who').textContent = who || '';
     $('who').style.display = who ? 'inline-block' : 'none';
@@ -1516,11 +1516,10 @@ import { createMinimap } from '../ui/minimap.js';
     camY = Math.max(0, Math.min(H() - 13, fy - 6));
     const ox = snap(camX), oy = snap(camY);
     if (shot) shot.at = [Math.max(0, Math.min(100, (fx * T + T / 2 - ox) / (VW / 100))), Math.max(0, Math.min(100, (fy * T + T / 2 - oy) / 6.24))];
-    const bx0 = Math.floor(ox / 3), by0 = Math.floor(oy / 3);   // nền cắt theo điểm ảnh gốc rồi xê nốt 1, 2 điểm lẻ
-    const sx0 = Math.max(0, bx0);
-    const sw = Math.min(bx0 + Math.ceil(VW / 3) + 1, bg.width) - sx0, sh = Math.min(209, bg.height - by0);   // không cắt lấn ra ngoài ảnh (Safari cũ)
-    if (ox < 0 || bg.width * 3 < VW) { g.fillStyle = '#05030a'; g.fillRect(0, 0, VW, 624); }
-    g.drawImage(bg, sx0, by0, sw, sh, sx0 * 3 - ox, by0 * 3 - oy, sw * 3, sh * 3);
+    const sx0 = Math.max(0, ox), sy0 = Math.max(0, oy);
+    const sw = Math.min(ox + VW, bg.width) - sx0, sh = Math.min(624, bg.height - sy0);
+    if (ox < 0 || bg.width < VW) { g.fillStyle = '#05030a'; g.fillRect(0, 0, VW, 624); }
+    if (sw > 0 && sh > 0) g.drawImage(bg, sx0, sy0, sw, sh, sx0 - ox, sy0 - oy, sw, sh);
     g.save();
     g.translate(-ox, -oy);
 
@@ -1604,14 +1603,23 @@ import { createMinimap } from '../ui/minimap.js';
     g.restore();
 
     if (campusMode ? !!Campus.ZONES[curZone]?.outdoor : mapName === 'yard') {
-      g.strokeStyle = '#aac4ff40'; g.lineWidth = 1.5;
+      g.strokeStyle = night ? '#9ab8f048' : '#b8ccf055'; g.lineWidth = 1.4;
       g.beginPath();
       for (const d of drops) {
-        d.y += d.v * pace; d.x -= d.v * .25 * pace;
+        d.y += d.v * pace; d.x -= d.v * .28 * pace;
         if (d.y > 640) { d.y = -20; d.x = Math.random() * (VW + 140); }
-        g.moveTo(d.x, d.y); g.lineTo(d.x + 3, d.y - 12);
+        g.moveTo(d.x, d.y); g.lineTo(d.x + 4, d.y - 14);
       }
       g.stroke();
+      // Gợn nước mưa li ti trên sân ướt
+      for (let i = 0; i < 12; i++) {
+        const phase = ((now * .0016 + i * .37) % 1);
+        const rx = ((i * 193 + 71) % Math.max(200, VW - 40)) + 20;
+        const ry = ((i * 131 + 53) % 560) + 32;
+        g.strokeStyle = `rgba(175,205,245,${(.28 * (1 - phase)).toFixed(2)})`;
+        g.lineWidth = 1;
+        g.beginPath(); g.ellipse(rx, ry, 2 + phase * 10, 1 + phase * 4, 0, 0, 7); g.stroke();
+      }
     }
     const psx = snap(mine.x) + T / 2 - ox, psy = snap(mine.y) + T / 2 - oy;   // vị trí nhân vật trên màn hình
     if (sonar && !menuMode && !cheat.bright && !shot) drawSonar(now, psx, psy, ox, oy);   // đang quay cận thì cho thấy
@@ -1619,6 +1627,7 @@ import { createMinimap } from '../ui/minimap.js';
       drawNight(now, psx, psy);
       if (flash <= 0 && !busy() && Math.random() < pace / 1500) { flash = 1; SOUNDS.thunder(); }
     } else {
+      if (!night && !menuMode) { g.fillStyle = 'rgba(14,24,42,.13)'; g.fillRect(0, 0, VW, 624); }
       g.fillStyle = vignette; g.fillRect(0, 0, VW, 624);
     }
     if (cursed) { g.fillStyle = 'rgba(130,8,24,.17)'; g.fillRect(0, 0, VW, 624); }
@@ -1820,7 +1829,7 @@ import { createMinimap } from '../ui/minimap.js';
     const r = traitPen(px, py);
     // Phần đầu (và vai) của đúng người đó; sx, sw: chỉ lộ một dải dọc qua khe
     const peek = (dy, rows = 11, sx = 0, sw = 16) => {
-      g.drawImage(Sprites.person(look, 'down'), sx, 0, sw, rows, px + sx * 3, py + dy * 3, sw * 3, rows * 3);
+      g.drawImage(Sprites.person(look, 'down'), sx * 3, 0, sw * 3, rows * 3, px + sx * 3, py + dy * 3, sw * 3, rows * 3);
       return dy;
     };
     let head = 0;
@@ -1873,25 +1882,26 @@ import { createMinimap } from '../ui/minimap.js';
   // Thanh máu, thể lực, pin đèn
   function drawBars() {
     const y = 80;
-    g.fillStyle = '#120d17e0'; g.strokeStyle = '#4a2a34'; g.lineWidth = 1.5;
-    g.beginPath(); g.roundRect(8, y, 200, 64, 8); g.fill(); g.stroke();
+    g.fillStyle = '#0b0d14eb'; g.strokeStyle = '#2d3242'; g.lineWidth = 1.5;
+    g.beginPath(); g.roundRect(8, y, 200, 64, 4); g.fill(); g.stroke();
+    g.fillStyle = '#b51e28'; g.fillRect(8, y + 4, 3, 56);
     g.textAlign = 'left';
     const row = (i, icon, v, from, to, text) => {
       const ry = y + 8 + i * 18;
-      g.font = '13px "Segoe UI", sans-serif'; g.fillStyle = '#fff'; g.fillText(icon, 15, ry + 11);
-      g.fillStyle = '#2a1e28'; g.beginPath(); g.roundRect(36, ry + 1, 126, 11, 6); g.fill();
+      g.font = '12px "Segoe UI", sans-serif'; g.fillStyle = '#ede6d6'; g.fillText(icon, 16, ry + 11);
+      g.fillStyle = '#1b1f2b'; g.beginPath(); g.roundRect(36, ry + 2, 126, 9, 2); g.fill();
       const w = 126 * Math.max(0, Math.min(100, v)) / 100;
       if (w > 2) {
         const grad = g.createLinearGradient(36, 0, 162, 0);
         grad.addColorStop(0, from); grad.addColorStop(1, to);
-        g.fillStyle = grad; g.beginPath(); g.roundRect(36, ry + 1, w, 11, 6); g.fill();
+        g.fillStyle = grad; g.beginPath(); g.roundRect(36, ry + 2, w, 9, 2); g.fill();
       }
-      g.font = 'bold 10px "Segoe UI", sans-serif'; g.fillStyle = '#d8cfc2'; g.fillText(text, 168, ry + 10);
+      g.font = 'bold 10px Consolas, monospace'; g.fillStyle = '#d4cbb8'; g.fillText(text, 168, ry + 10);
     };
     const hp = state.hp ?? 100, bat = state.battery ?? 0;
-    row(0, '❤', hp, '#8a1018', '#ff5a5a', String(hp));
-    row(1, '⚡', stamina, exhausted ? '#4a4a4a' : '#1f6a34', exhausted ? '#9a9a9a' : '#6ada7a', exhausted ? 'Mệt' : TOUCH ? 'Chạy' : 'Shift');
-    row(2, '🔦', bat, '#8a6a10', '#ffe070', TOUCH ? '' : 'F');
+    row(0, '❤', hp, '#7e121a', '#e04242', String(hp));
+    row(1, '⚡', stamina, exhausted ? '#4a4a4a' : '#1f6a34', exhausted ? '#9a9a9a' : '#64ce78', exhausted ? 'Mệt' : TOUCH ? 'Chạy' : 'Shift');
+    row(2, '🔦', bat, '#8a6414', '#ecc25a', TOUCH ? '' : 'F');
   }
 
   function loop(now) {

@@ -60,6 +60,23 @@ export function createScenes(api) {
     });
   }
 
+  // ---------- Tranh Pixel CG cho cảnh hù và cảnh chết (tải sẵn, dự phòng hình vẽ tay nếu chưa tải xong) ----------
+  const CG = {};
+  for (const k of ['scare_ke', 'death_guard', 'death_mirror', 'death_cabinet', 'death_kho']) {
+    const img = new Image();
+    img.src = `assets/cg/${k}.jpg`;
+    CG[k] = img;
+  }
+  const cgReady = k => CG[k] && CG[k].complete && CG[k].naturalWidth > 0;
+  const drawCG = (x, k, zoom = 1, alpha = 1, sx = 0, sy = 0) => {
+    const w = 960 * zoom, h = 624 * zoom;
+    x.save();
+    x.globalAlpha = alpha;
+    x.imageSmoothingEnabled = true;
+    x.drawImage(CG[k], 480 - w / 2 + sx, 312 - h / 2 + sy, w, h);
+    x.restore();
+  };
+
   // ---------- Cảnh hù khi chết: khuôn mặt Kẻ Điểm Danh lao thẳng vào màn hình ----------
   const scareFace = (() => {
     const c = document.createElement('canvas');
@@ -110,12 +127,15 @@ export function createScenes(api) {
         x.fillRect(0, 0, 960, 624);
         const size = 300 + 900 * Math.min(1, t * 1.6) ** 2;
         const sx = (api.rnd60(now, 12) - .5) * 40, sy = (api.rnd60(now, 13) - .5) * 40;
-        if (mask) {
-          const [hx, hy, hw, hh] = mask.head, w = size * 1.05, h = w * hh / hw;
+        if (cgReady('scare_ke')) {
+          const z = 1.02 + .36 * Math.min(1, t * 1.45) ** 2;
+          drawCG(x, 'scare_ke', z, 1, sx, sy);
+        } else if (mask) {
+          const [hx, hy, hw, hh] = mask.head, sc = mask.c.width / mask.w, w = size * 1.05, h = w * hh / hw;
           x.save();
           x.translate(480 + sx, 312 + sy);
           x.rotate(Math.sin(now / 35) * .12);
-          x.drawImage(mask.c, hx, hy, hw, hh, -w / 2, -h / 2, w, h);
+          x.drawImage(mask.c, hx * sc, hy * sc, hw * sc, hh * sc, -w / 2, -h / 2, w, h);
           x.fillStyle = '#ff2020';
           for (const [ex, ey] of mask.eyes.slice(0, 2)) x.fillRect((ex - hx) / hw * w - w / 2, (ey - hy) / hh * h - h / 2, w / hw, h / hh);
           x.restore();
@@ -142,7 +162,14 @@ export function createScenes(api) {
     if (m.eyeColor) { x.fillStyle = m.eyeColor; for (const [ex, ey, n] of m.eyes) x.fillRect(cx - w / 2 + ex * scale, foot - h + ey * scale, n * scale, scale); }
   };
   const eyes_ = (x, cx, cy, gap, size, c = '#ff2a2a') => { box_(x, cx - gap - size, cy, size, size * .6, c); box_(x, cx + gap, cy, size, size * .6, c); };
-  const face_ = (x, k) => { const s = 200 + 900 * k * k; x.drawImage(scareFace, 480 - s / 2, 312 - s / 2, s, s); };
+  const face_ = (x, k) => {
+    if (cgReady('scare_ke')) {
+      box_(x, 0, 0, 960, 624, `rgba(0,0,0,${(clamp(k * 1.8) * .88).toFixed(2)})`);
+      drawCG(x, 'scare_ke', 1 + .3 * k * k, clamp(k * 2));
+      return;
+    }
+    const s = 200 + 900 * k * k; x.drawImage(scareFace, 480 - s / 2, 312 - s / 2, s, s);
+  };
   function keys_(x, cx, cy, swing) {
     x.save(); x.translate(cx, cy); x.rotate(Math.sin(swing) * .5);
     x.strokeStyle = '#d8b03a'; x.lineWidth = 5; x.beginPath(); x.arc(0, 20, 20, 0, 7); x.stroke();
@@ -151,6 +178,16 @@ export function createScenes(api) {
   }
   // Bị đèn pin rọi rồi chùm chìa giơ lên (dùng cho bác Vinh)
   function guardScene(x, t, now, look) {
+    if (cgReady('death_guard')) {
+      drawCG(x, 'death_guard', 1 + .14 * clamp(t), 1);
+      const flare = x.createRadialGradient(480, 330, 12, 480, 330, 180 + 260 * clamp(t / .7));
+      flare.addColorStop(0, `rgba(255,244,205,${.35 + .45 * clamp(t)})`);
+      flare.addColorStop(1, 'rgba(255,244,205,0)');
+      x.fillStyle = flare; x.fillRect(0, 0, 960, 624);
+      if (t > .82) box_(x, 0, 0, 960, 624, `rgba(255,255,255,${1 - clamp((t - .82) / .1)})`);
+      if (t > .92) box_(x, 0, 0, 960, 624, '#000');
+      return;
+    }
     box_(x, 0, 0, 960, 624, '#05040a'); box_(x, 0, 470, 960, 154, '#15111a');
     const walk = clamp(t / .6), gx = 120 + 420 * walk;
     const beam_ = x.createLinearGradient(gx, 0, 760, 0);
@@ -175,7 +212,9 @@ export function createScenes(api) {
       if (t > .82) face_(x, clamp((t - .82) / .18));
     }, [[.0, 'knock'], [.5, 'bad'], [.82, 'scream']]],
     blind: ['NÓ NGHE THẤY BẠN', 'Tiếng gõ dừng lại ngay bên tai Huy.', (x, t) => {
-      box_(x, 0, 0, 960, 624, '#020207');
+      const g = x.createRadialGradient(480, 320, 30, 480, 320, 520);
+      g.addColorStop(0, '#0c1020'); g.addColorStop(1, '#020206');
+      x.fillStyle = g; x.fillRect(0, 0, 960, 624);
       who_(x, 'huy', 'down', 480, 400, 170);
       x.lineWidth = 5;
       [0, .22, .4, .54, .65].forEach((at, i) => {
@@ -193,6 +232,13 @@ export function createScenes(api) {
       if (t > .88) face_(x, clamp((t - .88) / .12));
     }, [[0, 'knock'], [.22, 'knock'], [.4, 'knock'], [.54, 'knock'], [.65, 'knock'], [.74, 'scream']]],
     mirror: ['KẺ TRONG GƯƠNG', 'Trong gương, một Huy khác mỉm cười. Huy thật thì không cử động nữa.', (x, t, now) => {
+      if (cgReady('death_mirror')) {
+        drawCG(x, 'death_mirror', 1 + .24 * clamp(t), 1);
+        if (t > .45 && t < .55) box_(x, 0, 0, 960, 624, `rgba(220,245,255,${.38 * (1 - (t - .45) / .1)})`);
+        if (t > .65) box_(x, 0, 0, 960, 624, `rgba(140,0,12,${.35 * clamp((t - .65) / .25)})`);
+        if (t > .93) box_(x, 0, 0, 960, 624, '#000');
+        return;
+      }
       box_(x, 0, 0, 960, 624, '#0a1014');
       box_(x, 290, 50, 380, 480, '#8a8f99'); box_(x, 306, 66, 348, 448, '#5a7a8c');
       const grow = 1 + 1.4 * clamp((t - .65) / .3);
@@ -212,6 +258,12 @@ export function createScenes(api) {
       if (t < .5) { x.font = 'italic 28px "Segoe UI", sans-serif'; x.textAlign = 'center'; x.fillStyle = '#ffe3a0'; x.fillText('"Lại đây, bác dẫn ra..."', 360, 200); }
     }, [[.4, 'keys'], [.82, 'clang']]],
     cabinet: ['CÁNH TỦ', '', (x, t) => {
+      if (cgReady('death_cabinet')) {
+        drawCG(x, 'death_cabinet', 1 + .16 * clamp(t), clamp(t * 3.5));
+        if (t > .32 && t < .58) box_(x, 0, 0, 960, 624, `rgba(160,10,18,${.28 * (1 - Math.abs(t - .45) / .13)})`);
+        if (t > .9) box_(x, 0, 0, 960, 624, '#000');
+        return;
+      }
       box_(x, 0, 0, 960, 624, '#16101a'); box_(x, 0, 500, 960, 124, '#241a22');
       box_(x, 310, 90, 340, 420, '#05040a');
       const open = clamp(t / .3) * (1 - clamp((t - .82) / .08));
@@ -229,8 +281,8 @@ export function createScenes(api) {
       box_(x, 0, 0, 960, 624, '#08060c');
       const near = clamp(t / .55);
       x.globalAlpha = near;
-      const s = 150 + 180 * near;
-      x.drawImage(scareFace, 560 - 60 * near - s / 2, 230 - s / 2, s, s);
+      if (cgReady('scare_ke')) drawCG(x, 'scare_ke', .45 + .35 * near, near, 120 - 80 * near, -40);
+      else { const s = 150 + 180 * near; x.drawImage(scareFace, 560 - 60 * near - s / 2, 230 - s / 2, s, s); }
       x.globalAlpha = 1;
       who_(x, 'huy', t > .6 ? 'right' : 'down', 440, 600, 380);
       if (t < .55) { x.font = 'italic 30px "Segoe UI", sans-serif'; x.textAlign = 'center'; x.fillStyle = '#c8d0e8'; x.fillText('"Huy..."', 700, 120 + 8 * Math.sin(t * 40)); }
@@ -238,6 +290,11 @@ export function createScenes(api) {
       if (t > .95) box_(x, 0, 0, 960, 624, '#000');
     }, [[0, 'knock'], [.6, 'bad'], [.74, 'scream']]],
     kho: ['CÒN THỨC À?', '', (x, t) => {
+      if (cgReady('death_kho')) {
+        drawCG(x, 'death_kho', 1 + .14 * clamp(t), clamp(t * 2.8));
+        if (t > .84) box_(x, 0, 0, 960, 624, `rgba(0,0,0,${clamp((t - .84) / .14)})`);
+        return;
+      }
       box_(x, 0, 0, 960, 624, '#030306');
       const open = clamp(t / .35) * (1 - clamp((t - .8) / .08));
       box_(x, 600, 100, 220 * open, 400, '#ffe9b0');

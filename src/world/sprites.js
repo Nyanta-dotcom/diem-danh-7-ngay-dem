@@ -55,6 +55,50 @@ export const Sprites = (() => {
   }
   const pen = g => (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
 
+  // Nâng cấp hình khối 16x16 lên pixel HD 3x: vát góc 1px, đổ bóng/highlight từng cạnh và viền mảnh 1px
+  function hdPixel(src, s = 3, outline = null) {
+    const w = src.width, h = src.height;
+    const d = src.getContext('2d').getImageData(0, 0, w, h).data;
+    const dst = canvas(w * s, h * s), g = dst.getContext('2d');
+    const solid = (x, y) => x >= 0 && y >= 0 && x < w && y < h && d[(y * w + x) * 4 + 3] > 20;
+    const px = (x, y) => { const i = (y * w + x) * 4; return [d[i], d[i + 1], d[i + 2], d[i + 3]]; };
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      if (!solid(x, y)) {
+        if (!outline) continue;
+        g.fillStyle = outline;
+        const u = solid(x, y - 1), dn = solid(x, y + 1), l = solid(x - 1, y), r = solid(x + 1, y);
+        if (r) g.fillRect(x * s + s - 1, y * s, 1, s);
+        if (l) g.fillRect(x * s, y * s, 1, s);
+        if (dn) g.fillRect(x * s, y * s + s - 1, s, 1);
+        if (u) g.fillRect(x * s, y * s, s, 1);
+        if (!r && !dn && solid(x + 1, y + 1)) g.fillRect(x * s + s - 1, y * s + s - 1, 1, 1);
+        if (!l && !dn && solid(x - 1, y + 1)) g.fillRect(x * s, y * s + s - 1, 1, 1);
+        if (!r && !u && solid(x + 1, y - 1)) g.fillRect(x * s + s - 1, y * s, 1, 1);
+        if (!l && !u && solid(x - 1, y - 1)) g.fillRect(x * s, y * s, 1, 1);
+        continue;
+      }
+      const [r0, g0, b0, a0] = px(x, y), ox = x * s, oy = y * s;
+      g.fillStyle = `rgba(${r0},${g0},${b0},${(a0 / 255).toFixed(3)})`;
+      g.fillRect(ox, oy, s, s);
+      if (a0 > 200) {
+        const u = solid(x, y - 1), dn = solid(x, y + 1), l = solid(x - 1, y), rt = solid(x + 1, y);
+        if (!u) { g.fillStyle = 'rgba(255,255,255,.11)'; g.fillRect(ox, oy, s, 1); }
+        if (!dn) { g.fillStyle = 'rgba(0,0,0,.16)'; g.fillRect(ox, oy + s - 1, s, 1); }
+        if (!l) { g.fillStyle = 'rgba(255,255,255,.06)'; g.fillRect(ox, oy, 1, s); }
+        if (!rt) { g.fillStyle = 'rgba(0,0,0,.10)'; g.fillRect(ox + s - 1, oy, 1, s); }
+        const trim = (cx, cy) => {
+          g.clearRect(cx, cy, 1, 1);
+          if (outline) { g.fillStyle = outline; g.fillRect(cx, cy, 1, 1); }
+        };
+        if (!u && !l && dn && rt) trim(ox, oy);
+        if (!u && !rt && dn && l) trim(ox + s - 1, oy);
+        if (!dn && !l && u && rt) trim(ox, oy + s - 1);
+        if (!dn && !rt && u && l) trim(ox + s - 1, oy + s - 1);
+      }
+    }
+    return dst;
+  }
+
   // Tóc theo hướng nhìn: down (trước mặt), up (sau lưng), side (nghiêng sang phải)
   const HAIR = {
     short: {
@@ -215,6 +259,20 @@ export const Sprites = (() => {
   }
 
   const cache = new Map();
+  function addEyeShine(dst, L, dir, head, pose, off) {
+    if (L.shadow || L.dark || (pose && pose.blink)) return;
+    const g = dst.getContext('2d'), [hx, hy] = head;
+    g.fillStyle = 'rgba(255,255,255,.85)';
+    if (dir === 'down') {
+      g.fillRect((off + 6 + hx) * 3, (off + 5 + hy) * 3, 1, 1);
+      g.fillRect((off + 9 + hx) * 3, (off + 5 + hy) * 3, 1, 1);
+    } else if (dir === 'right') {
+      g.fillRect((off + 10 + hx) * 3, (off + 5 + hy) * 3, 1, 1);
+    } else if (dir === 'left') {
+      const mx = (off === 0 ? 15 : 19) - (off + 10 + hx);
+      g.fillRect(mx * 3 + 2, (off + 5 + hy) * 3, 1, 1);
+    }
+  }
   function person(look, dir, frame = 0) {
     const key = `${look}|${dir}|${frame}`;
     if (cache.has(key)) return cache.get(key);
@@ -230,11 +288,13 @@ export const Sprites = (() => {
       g.globalCompositeOperation = 'source-over';
       if (d === 'down') { g.fillStyle = '#ff2a2a'; g.fillRect(6, 5, 1, 1); g.fillRect(9, 5, 1, 1); }
     }
-    cache.set(key, c);
-    return c;
+    const out = hdPixel(c, 3, '#0b0810');
+    addEyeShine(out, L, dir, [0, 0], null, 0);
+    cache.set(key, out);
+    return out;
   }
 
-  // Nhân vật trên bản đồ: có khung chuyển động và viền tối. Khung 20 x 20, hình 16 x 16 nằm ở (2, 2).
+  // Nhân vật trên bản đồ: HD 60 x 60 (viền mảnh 1px, mắt có ánh sáng, nếp áo).
   function actor(look, dir, pose) {
     const key = `a|${look}|${dir}|${pose.step}|${+!!pose.run}|${+!!pose.tired}|${+!!pose.breath}|${+!!pose.blink}`;
     if (cache.has(key)) return cache.get(key);
@@ -254,13 +314,8 @@ export const Sprites = (() => {
       g.globalCompositeOperation = 'source-over';
       if (d === 'down') { g.fillStyle = '#ff2a2a'; g.fillRect(6 + head[0], 5 + head[1], 1, 1); g.fillRect(9 + head[0], 5 + head[1], 1, 1); }
     }
-    const shape = canvas(20, 20), s = shape.getContext('2d');
-    s.drawImage(body, 0, 0);
-    s.globalCompositeOperation = 'source-in';
-    s.fillStyle = '#0c0810'; s.fillRect(0, 0, 20, 20);
-    const out = canvas(20, 20), o = out.getContext('2d');
-    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) o.drawImage(shape, dx, dy);
-    o.drawImage(body, 0, 0);
+    const out = hdPixel(body, 3, '#0c0810');
+    addEyeShine(out, L, dir, head, pose, 2);
     cache.set(key, out);
     return out;
   }
@@ -335,7 +390,23 @@ export const Sprites = (() => {
         if (k.eye) eyes.push([x, y, 1]);
       });
     }
-    const out = { c, w, h, eyes, eyeColor: k.eye, head };
+    const hd = hdPixel(c, 3, '#050208');
+    // Chi tiết mảnh 1px cho quái: tà rách, vết nứt mặt nạ và hốc mắt đỏ sẫm
+    const mg = hd.getContext('2d');
+    if (tier !== 'easy') {
+      const [hx, hy, hw, hh] = head;
+      mg.fillStyle = k.crack;
+      mg.fillRect((hx + 3) * 3 + 1, (hy + 1) * 3, 1, 7);
+      mg.fillRect((hx + 6) * 3, (hy + 6) * 3, 1, 6);
+      if (type === 'ke' && k.eye) {
+        mg.fillStyle = 'rgba(130,8,16,.75)';
+        for (const [ex, ey] of eyes.slice(0, 2)) {
+          mg.fillRect(ex * 3 + 1, (ey + 1) * 3, 1, 5);
+          mg.fillRect(ex * 3 + 2, (ey + 2) * 3, 1, 3);
+        }
+      }
+    }
+    const out = { c: hd, w, h, eyes, eyeColor: k.eye, head };
     cache.set(key, out);
     return out;
   }
@@ -440,26 +511,49 @@ export const Sprites = (() => {
     backpack: p => { p(3, 14, 10, 1, '#00000050'); p(4, 4, 8, 10, '#4a6a3a'); p(5, 2, 6, 3, '#2f4426'); p(5, 8, 6, 5, '#3a5430'); p(7, 8, 2, 1, '#d8b03a'); p(3, 6, 1, 7, '#2f4426'); p(12, 6, 1, 7, '#2f4426'); },
     water: p => { p(2, 4, 12, 8, '#d8dde2'); p(3, 5, 10, 6, '#9aa8b4'); p(4, 6, 8, 4, '#6a8aa8'); p(7, 2, 2, 3, '#b0b8c0'); p(5, 8, 2, 1, '#cfe6ff'); },
   };
+  const FLAT_OBJ = new Set([
+    'desk_plain', 'desk_scratch', 'desk_wet', 'desk_chalk', 'puddle', 'plate', 'wall', 'vent',
+    'hide_underbed', 'hide_underseat', 'hide_underdesk', 'hide_stall', 'hide_bookshelf',
+    'lp_locker_open', 'lp_locker_gone', 'lp_locker_extra', 'lp_drip', 'lp_prints',
+  ]);
   function object(kind) {
     const key = 'obj|' + kind;
     if (cache.has(key)) return cache.get(key);
     const c = canvas(16, 16);
     OBJ[kind](pen(c.getContext('2d')));
-    cache.set(key, c);
-    return c;
+    const out = hdPixel(c, 3, FLAT_OBJ.has(kind) ? null : '#0e0a12');
+    cache.set(key, out);
+    return out;
   }
 
-  // Nền bản đồ, vẽ một lần rồi dùng lại
+  // Tán cây pixel nhiều tầng ở độ phân giải 48x48 (thay thế khối tròn phẳng)
+  function hdTree(g, X, Y, rnd, small = false) {
+    const sc = small ? .75 : 1;
+    const leaf = (ox, oy, w, h, col) => { g.fillStyle = col; g.fillRect(Math.round(X + ox * sc), Math.round(Y + oy * sc), Math.round(w * sc), Math.round(h * sc)); };
+    leaf(6, 36, 36, 10, 'rgba(8,14,8,.42)');
+    const blobs = [[8, 18, 14, 14], [24, 16, 16, 16], [14, 8, 20, 16], [6, 22, 12, 12], [28, 22, 14, 12]];
+    for (const [bx, by, bw, bh] of blobs) leaf(bx - 1, by - 1, bw + 2, bh + 2, '#0b160a');
+    for (const [bx, by, bw, bh] of blobs) leaf(bx, by, bw, bh, '#1b3418');
+    for (let i = 0; i < (small ? 7 : 12); i++) {
+      const lx = 8 + (rnd() * 24 | 0), ly = 6 + (rnd() * 20 | 0);
+      leaf(lx, ly, 8, 6, i % 3 === 0 ? '#3a6830' : '#294c24');
+      if (ly < 18) leaf(lx + 1, ly + 1, 4, 3, '#528640');
+    }
+  }
+
+  // Nền bản đồ 1:1 (960 x 624, 48px/ô): vẽ nền chuẩn 3x rồi phủ vân vật liệu, bóng đổ tường và lá cây HD
   const BOOKS = ['#8a2b2b', '#2b5a8a', '#2b6a3a', '#a8843a', '#5a3a7a', '#c8c0a8', '#3a3a3a'];
   // tag: phân biệt bản đã sửa lưới (trên bản đồ trường) với bản vẽ riêng của phòng đó
   function map(name, grid, night, tag = '') {
     const key = `map|${name}|${night}|${tag}`;
     if (cache.has(key)) return cache.get(key);
-    const c = canvas(320, 208), g = c.getContext('2d'), p = pen(g);
+    const c = canvas(960, 624), g = c.getContext('2d'), p = pen(g);
     let seed = 1234 + name.length * 977;
     const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     const at = (x, y) => (grid[y] || '')[x] || '#';
     const circle = (x, y, r, col) => { g.fillStyle = col; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
+    g.save();
+    g.scale(3, 3);
 
     function floor(x, y) {
       const X = x * 16, Y = y * 16, ch = at(x, y);
@@ -697,29 +791,61 @@ export const Sprites = (() => {
       p(6 * 16, 1, 8 * 16, 13, '#5a3c22'); p(6 * 16 + 2, 3, 8 * 16 - 4, 9, '#1f3a2c');
       p(6 * 16 + 10, 5, 22, 1, '#cfd8cf'); p(6 * 16 + 10, 8, 34, 1, '#cfd8cf'); p(10 * 16, 6, 16, 1, '#cfd8cf');
     }
+    // Đồ đạc vẽ trước tán cây lớn
+    for (let y = 0; y < 13; y++) for (let x = 0; x < 20; x++) furniture(at(x, y), x, y);
+    g.restore();
+
+    // Lớp chi tiết HD 1:1 (48px/ô): tán cây pixel, vân gỗ/gạch, bóng đổ chân tường và cửa sổ
     if (name === 'yard' || name === 'garden') {
-      for (let y = 0; y < 13; y++) for (let x = 0; x < 20; x++) if (at(x, y) === 'G') {
-        const X = x * 16, Y = y * 16;
-        circle(X + 8, Y + 11, 8, '#14260f');
-        circle(X + 8, Y + 8, 8, '#1f3a1c');
-        circle(X + 7, Y + 6, 6, '#2d5228');
-        circle(X + 5, Y + 4, 3, '#3d6a34');
+      for (let y = 0; y < 13; y++) for (let x = 0; x < 20; x++) if (at(x, y) === 'G') hdTree(g, x * 48, y * 48, rnd);
+    }
+    const wallSide = new Set(['#', 'W', 'E', 'L', 'B', 'S']);
+    for (let y = 0; y < 13; y++) for (let x = 0; x < 20; x++) {
+      const X = x * 48, Y = y * 48, ch = at(x, y);
+      if (ch === '.' || ch === 'D') {
+        if (name === 'classroom') {
+          g.fillStyle = 'rgba(20,12,6,.24)';
+          for (let k = 12; k < 48; k += 12) g.fillRect(X, Y + k, 48, 1);
+          if (rnd() < .25) { g.fillStyle = 'rgba(0,0,0,.16)'; g.fillRect(X + (rnd() * 34 | 0), Y + (rnd() * 36 | 0) + 4, 5, 2); }
+        } else if (name === 'hall' || name === 'wc' || name === 'room') {
+          g.fillStyle = 'rgba(0,0,0,.13)';
+          g.fillRect(X, Y + 23, 48, 1); g.fillRect(X + 23, Y, 1, 48);
+          if (rnd() < .15) { g.fillStyle = 'rgba(255,255,255,.06)'; g.fillRect(X + 4, Y + 4, 14, 1); }
+        } else if (name === 'yard') {
+          g.fillStyle = 'rgba(25,20,16,.28)';
+          for (let k = 12; k < 48; k += 12) g.fillRect(X, Y + k - 1, 48, 1);
+          if (rnd() < .14) { g.fillStyle = 'rgba(65,92,48,.35)'; g.fillRect(X + (rnd() * 36 | 0), Y + (rnd() * 36 | 0), 4, 2); }
+        } else if (name === 'ham' || name === 'kho' || name === 'secret') {
+          if (rnd() < .22) { g.fillStyle = 'rgba(10,12,18,.35)'; g.fillRect(X + (rnd() * 30 | 0), Y + (rnd() * 30 | 0), 9, 1); }
+        }
+        if (wallSide.has(at(x, y - 1))) {
+          g.fillStyle = 'rgba(4,4,10,.26)'; g.fillRect(X, Y, 48, 6);
+          g.fillStyle = 'rgba(4,4,10,.14)'; g.fillRect(X, Y + 6, 48, 4);
+        }
+        if (wallSide.has(at(x - 1, y))) { g.fillStyle = 'rgba(4,4,10,.18)'; g.fillRect(X, Y, 5, 48); }
+      }
+      if (ch === 'D') {
+        g.fillStyle = 'rgba(255,220,170,.16)'; g.fillRect(X + 2, Y + 10, 44, 1);
+        g.fillStyle = 'rgba(0,0,0,.22)'; g.fillRect(X + 2, Y + 36, 44, 4);
       }
     }
-    // Đồ đạc vẽ sau cây để cờ và cây cau không bị tán cây che
-    for (let y = 0; y < 13; y++) for (let x = 0; x < 20; x++) furniture(at(x, y), x, y);
+    if (name === 'classroom') {
+      g.fillStyle = 'rgba(255,228,180,.18)'; g.fillRect(6 * 48 + 3, 4, 8 * 48 - 6, 2);
+      g.fillStyle = '#c8b89a'; g.fillRect(6 * 48 + 20, 39, 16, 4);
+      g.fillStyle = '#f2f4ec'; g.fillRect(6 * 48 + 44, 40, 10, 3);
+      g.fillStyle = '#e06060'; g.fillRect(6 * 48 + 60, 40, 8, 3);
+      g.fillStyle = 'rgba(0,0,0,.28)'; g.fillRect(6 * 48, 42, 8 * 48, 5);
+    }
     cache.set(key, c);
     return c;
   }
 
-  // Ghép nền các khu thành bản đồ trường lớn; nightOf(zone) cho biết khu nào đang tối
+  // Ghép nền các khu thành bản đồ trường lớn (1:1 ở 48px/ô); nightOf(zone) cho biết khu nào đang tối
   function campus(maps, nightOf) {
     const names = Object.keys(Campus.ZONES);
     const key = 'campus|' + names.map(n => (nightOf(n) ? 1 : 0)).join('');
     if (cache.has(key)) return cache.get(key);
-    const c = canvas(Campus.W * 16, Campus.H * 16), g = c.getContext('2d'), p = pen(g);
-    // Bụi cây đứng lẻ giữa khu mà lối đi chạy qua thì bỏ đi, không thì bị lát đá đè lên nham nhở.
-    // Hàng cây ở rìa khu giữ nguyên: lối đi mở một cửa qua đó.
+    const c = canvas(Campus.W * 48, Campus.H * 48), g = c.getContext('2d'), p = pen(g);
     const lane = new Set();
     for (const [x1, y1, x2, y2] of Campus.PATHS) for (let y = y1; y <= y2; y++) for (let x = x1; x <= x2; x++) lane.add(x + ',' + y);
     const ground = {};
@@ -729,13 +855,17 @@ export const Sprites = (() => {
       ground[n] = src.map((row, y) => [...row].map((c, x) =>
         (c === 'G' && x > 0 && x < 19 && y > 0 && y < 12 && lane.has((z.ox + x) + ',' + (z.oy + y)) ? '.' : c)).join(''));
       const changed = ground[n].some((row, y) => row !== src[y]);
-      g.drawImage(map(z.map, ground[n], nightOf(n), changed ? 'campus' : ''), z.ox * 16, z.oy * 16);
+      g.drawImage(map(z.map, ground[n], nightOf(n), changed ? 'campus' : ''), z.ox * 48, z.oy * 48);
     }
     const G = Campus.grid(maps);
     let seed = 99;
     const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     const wallAt = (x, y) => !G[y] || G[y][x] === undefined || G[y][x] === '#';
     const dot = (x, y, r, col) => { g.fillStyle = col; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
+    const deepTrees = [];
+
+    g.save();
+    g.scale(3, 3);
     // Ô tường nằm sâu (xung quanh toàn tường) vẽ thành vườn cỏ, bụi cây, vũng nước
     for (let y = 0; y < Campus.H; y++) for (let x = 0; x < Campus.W; x++) {
       let deep = true;
@@ -745,7 +875,7 @@ export const Sprites = (() => {
       p(X, Y, 16, 16, '#1c2a1e');
       for (let i = 0; i < 7; i++) p(X + (rnd() * 15 | 0), Y + (rnd() * 14 | 0), 1, 2, rnd() < .5 ? '#25382a' : '#152018');
       const r = rnd();
-      if (r < .13) { dot(X + 8, Y + 11, 7, '#0e170f'); dot(X + 8, Y + 8, 7, '#1f3a22'); dot(X + 6, Y + 6, 4, '#2c4c2c'); dot(X + 5, Y + 4, 2, '#3a603a'); }
+      if (r < .13) deepTrees.push([x * 48, y * 48]);
       else if (r < .17) { dot(X + 5, Y + 8, 2, '#55584e'); dot(X + 10, Y + 10, 3, '#43463e'); dot(X + 9, Y + 9, 1, '#6a6e62'); }
       else if (r < .21) { p(X + 3, Y + 7, 9, 4, '#223040'); p(X + 5, Y + 6, 5, 6, '#223040'); p(X + 5, Y + 8, 3, 1, '#4a6078'); }
       else if (r < .23) { p(X + 4, Y + 5, 2, 2, '#8a8aa8'); p(X + 10, Y + 9, 2, 2, '#a89a60'); }
@@ -807,23 +937,25 @@ export const Sprites = (() => {
     const FRAME = { indoor: ['#5a3a22', '#8a5f38', '#8a5f38'], entry: ['#d6dbe2', '#2f5ea8', '#7fa6c8'], gate: ['#2a2e34', '#5a626c', '#9aa0a8'] };
     for (const [axis, x, y, len, style] of Campus.DOORWAYS) {
       const [post, top, leaf] = FRAME[style], X = x * 16, Y = y * 16, L = len * 16;
-      if (axis === 'h') {   // nhìn thẳng: hai trụ, thanh ngang phía trên, hai cánh mở nép sát trụ
+      if (axis === 'h') {
         p(X - 3, Y - 4, 4, 20, post); p(X + L - 1, Y - 4, 4, 20, post); p(X - 3, Y - 4, L + 6, 4, top);
         if (style === 'gate') for (const bx of [X + 2, X + 5, X + L - 6, X + L - 3]) p(bx, Y, 1, 14, leaf);
         else { p(X + 1, Y, 3, 14, leaf); p(X + L - 4, Y, 3, 14, leaf); }
         p(X + 1, Y + 14, L - 2, 2, '#00000050');
-      } else {              // nhìn nghiêng: trụ trên và dưới, hai cánh mở vào trong, ngưỡng cửa
+      } else {
         p(X - 4, Y - 3, 8, 5, post); p(X - 4, Y + L - 2, 8, 5, post); p(X - 4, Y - 4, 8, 2, top);
         p(X - 1, Y + 2, 2, L - 4, '#00000050');
         p(X + 3, Y + 1, 9, 2, leaf); p(X + 3, Y + L - 3, 9, 2, leaf);
       }
     }
+    g.restore();
+
+    for (const [tx, ty] of deepTrees) hdTree(g, tx, ty, rnd, true);
     cache.set(key, c);
     return c;
   }
 
-  // Cổng trường: hai trụ gạch có đèn, cánh sắt rộng 2 ô, biển tên. Vẽ sẵn ở cỡ màn hình (1 điểm hình = 3 điểm)
-  // cho chữ trên biển được nét. GATE: chỗ đặt trong bản đồ sân trước (điểm hình), đèn và vệt sáng dẫn đường.
+  // Cổng trường: hai trụ gạch có đèn, cánh sắt rộng 2 ô, biển tên.
   const GATE = { x: 7 * 16 - 24, y: 0, lamps: [[19, 8], [61, 8]], guide: [4, 6, 8, 10].map(row => [8 * 16, row * 16]) };
   function gate(open) {
     const key = 'gate|' + !!open;
@@ -831,20 +963,26 @@ export const Sprites = (() => {
     const c = canvas(240, 114), g = c.getContext('2d');
     const r = (x, y, w, h, col) => { g.fillStyle = col; g.fillRect(x * 3, y * 3, w * 3, h * 3); };
     const pillar = (x, y) => {
-      r(x - 1, y + 24, 12, 3, '#00000055'); r(x, y, 10, 26, '#8a4a34');
+      r(x - 1, y + 24, 12, 3, '#00000060'); r(x, y, 10, 26, '#8a4a34');
+      g.fillStyle = 'rgba(255,215,180,.14)'; g.fillRect(x * 3, y * 3, 2, 26 * 3);
+      g.fillStyle = 'rgba(0,0,0,.22)'; g.fillRect((x + 9) * 3, y * 3, 3, 26 * 3);
       for (let k = 4; k < 26; k += 5) r(x, y + k, 10, 1, '#5a2e20');
-      r(x - 1, y - 3, 12, 4, '#c8c0b0'); r(x + 3, y - 6, 4, 3, '#d8b25a');
+      r(x - 1, y - 3, 12, 4, '#c8c0b0'); r(x + 3, y - 6, 4, 3, '#e3ac4b');
     };
     const bars = (x, y, w, h) => {
-      for (let k = 0; k < w; k += 4) { r(x + k, y, 1, h, '#c2c8d0'); r(x + k, y - 1, 1, 1, '#d8b25a'); }
+      for (let k = 0; k < w; k += 4) {
+        r(x + k, y, 1, h, '#c2c8d0');
+        g.fillStyle = '#ffe288'; g.fillRect((x + k) * 3 + 1, (y - 1) * 3, 1, 3);
+      }
       r(x, y + 3, w, 1, '#5a626c'); r(x, y + h - 3, w, 1, '#5a626c');
     };
     pillar(14, 10); pillar(56, 10);
     if (open) { bars(24, 16, 6, 18); bars(50, 16, 6, 18); } else bars(25, 16, 31, 18);
-    // Biển bắc ngang hai trụ, thấp hơn mép trên để không bị thanh thông tin đầu màn hình che
-    r(4, 13, 72, 11, '#2a1a10'); r(5, 14, 70, 9, '#8a1c20');
-    g.fillStyle = '#ffe9b0'; g.font = 'bold 21px "Segoe UI", sans-serif'; g.textAlign = 'center';
-    g.fillText('CỔNG TRƯỜNG', 120, 63);
+    // Biển bắc ngang hai trụ, viền mảnh vàng đồng
+    r(4, 13, 72, 11, '#22150e'); r(5, 14, 70, 9, '#8a1c20');
+    g.strokeStyle = 'rgba(227,172,75,.55)'; g.lineWidth = 1; g.strokeRect(15.5, 42.5, 209, 26);
+    g.fillStyle = '#ffe9b0'; g.font = 'bold 20px "Times New Roman", serif'; g.textAlign = 'center';
+    g.fillText('CỔNG TRƯỜNG', 120, 62);
     cache.set(key, c);
     return c;
   }

@@ -426,13 +426,19 @@ export function createNotebook(api) {
     });
   }
 
-  function title(heading, body, buttons = ['Tiếp tục']) {
+  function title(heading, body, buttons = ['Tiếp tục'], opts = {}) {
     return new Promise(resolve => {
       const s = api.$('screen');
-      s.innerHTML = ''; s.className = ''; s.dismiss = null;
+      s.innerHTML = ''; s.className = opts.cg ? 'page ending' : ''; s.dismiss = null;
       const h = document.createElement('h1'); h.textContent = heading;
       const p = document.createElement('p'); p.textContent = body; p.style.whiteSpace = 'pre-line';
-      s.append(h, p);
+      s.append(h);
+      if (opts.cg) {
+        const img = document.createElement('img');
+        img.className = 'ending-cg'; img.src = opts.cg; img.alt = heading;
+        s.append(img);
+      }
+      s.append(p);
       buttons.forEach((label, i) => api.addButton(s, label, () => { s.style.display = 'none'; resolve(i); }));
       s.style.display = 'flex';
       s.querySelector('button').focus();
