@@ -38,7 +38,7 @@ export const Story = (() => {
       '####################',
       '####################',
     ],
-    // Nhà vệ sinh. N bồn rửa tay   S buồng vệ sinh
+    // Nhà vệ sinh: hai dãy buồng, giữa là vách. N bồn rửa tay   S buồng vệ sinh
     wc: [
       '####################',
       '#..NNNNNNN.........#',
@@ -49,9 +49,9 @@ export const Story = (() => {
       '#..................#',
       '#..................#',
       '#..................#',
-      '#SSSSSSSSSSS.SSSSSS#',
-      '#SSSSSSSSSSS.SSSSSS#',
-      '#SSSSSSSSSSS.SSSSSS#',
+      '#SSSSSS######SSSSSS#',
+      '#SSSSSS######SSSSSS#',
+      '#SSSSSS######SSSSSS#',
       '####################',
     ],
     hall: [
@@ -84,32 +84,48 @@ export const Story = (() => {
       '#..................#',
       '####################',
     ],
-    // Sân trước cổng trường. R đường, G hàng cây lớn, F cột cờ, P cây cau, W mặt tiền tòa nhà, E lối vào
-    // Trên: đường Hoa Phượng. Phải: đường Bến Sông. Dưới: tòa nhà dải xanh trắng.
+    // Sân trước cổng trường. R vỉa hè đường Hoa Phượng, G hàng cây lớn, F cột cờ, P cây cau,
+    // W mái tòa nhà nhìn từ trên xuống, E sảnh. Cổng, sân và sảnh thẳng một trục.
     yard: [
       'RRRRRRRRRRRRRRRRRRRR',
-      'GGGGGGG..GGGGGGGG.RR',
-      '#....F.......F...GRR',
-      '#..DD.............RR',
-      '#.................RR',
-      '#.................RR',
-      '#...PP.......PP...RR',
-      '#................GRR',
-      '#.................RR',
-      '#............DD...RR',
-      '#................GRR',
-      '#.....P......P...#RR',
-      'WWWWWWWWWEEWWWWWWWRR',
+      'GGGGGGGGG..GGGGGGGGG',
+      '#.....F......F.....#',
+      '#..DD..............#',
+      '#..................#',
+      '#..................#',
+      '#...PP........PP...#',
+      '#..................#',
+      '#..................#',
+      '#............DD....#',
+      '#..................#',
+      '#.....P......P.....#',
+      'WWWWWWWWWEEWWWWWWWWW',
     ],
-    // Nhà xe phía sau tòa nhà. M xe máy đỗ dưới mái tôn.
+    // Sân sau, giữa tòa nhà chính và dãy C. W mặt sau tòa nhà, E cửa sảnh sau, T bàn bóng bàn xi măng
+    backyard: [
+      'WWWWWWWWWEEWWWWWWWWW',
+      '#..................#',
+      '#..P............P..#',
+      '#..................#',
+      '#..................#',
+      '#..................#',
+      '#..................#',
+      '#.TT............TT.#',
+      '#..................#',
+      '#..................#',
+      '#..................#',
+      '#..................#',
+      'GGGGGGGGGGGGGGGGGGGG',
+    ],
+    // Nhà xe phía sau tòa nhà. M xe máy đỗ dưới mái tôn, A cổng phụ ra đường Bến Sông.
     nhaxe: [
       '####################',
       '#...DD.............#',
       '#.MMM....MM....MMM.#',
       '#..................#',
       '#.MM.....MM.....MM.#',
-      '#..................#',
-      '#..................#',
+      'A..................#',
+      'A..................#',
       '#.MMM....MM....MMM.#',
       '#..................#',
       '#.MM.....MM.....MM.#',
@@ -694,7 +710,7 @@ export const Story = (() => {
     if (stage <= 0) {
       if (!heardOpening) { heardOpening = true; await E.phoneCall(OPENING); }
       await wake(1, 'Ghế trống', thing('lech', 'paper', 'Sổ điểm danh cũ', 10, 3), [
-        person('thinh', 'Bác Vinh', 18, 10), person('triet', 'Triết', 5, 9),
+        person('thinh', 'Bác Vinh', 18, 8), person('triet', 'Triết', 5, 9),
       ]);
       await note('Một cuốn sổ điểm danh giấy ố vàng, ghi năm 2010. Dòng cuối có một cái tên chưa được đánh dấu: "Phạm Trọng Nghĩa".\n(Tiếng "bíp... bíp..." rất nhỏ vang lên ở đâu đó.)');
       remember('Sổ điểm danh năm 2010 trên bục giảng, dòng cuối: "Phạm Trọng Nghĩa", chưa được điểm danh.');
@@ -834,7 +850,7 @@ export const Story = (() => {
       layout: { lop: [0, 0], hanhlang: [1, 0], thuvien: [2, 0], san: [1, 1] },
       rooms: {
         san: { map: 'yard', title: 'Sân trước cổng', ents: [
-          person('vy', 'Vy', 3, 5), person('an', 'An', 17, 5),
+          person('vy', 'Vy', 3, 5), person('an', 'An', 16, 5),
           thing('pagecode', 'paper', 'Trang sổ của Nhiên', 13, 9), { ...thing('tip', 'paper', 'Mẩu giấy kẹp trong sổ', 6, 8), zone: 'nhaxe' },
           pc(2, 1, 1, 3), ...doc('tinnhan', 16, 3), person('tlong', 'Thành Long', 8, 7), door('d_san', 'Lối vào tòa nhà', 10, 11, 'hanhlang', 10, 6),
         ] },
@@ -936,7 +952,7 @@ export const Story = (() => {
   async function night3(stage = 0) {
     const pair = [person('nam', 'Hoài Nam (đeo kính)', 8, 5), person('phuc', 'Phúc', 12, 5)];
     if (stage <= 0) {
-      await wake(3, 'Hai cái bóng', thing('lech', 'umbrella', 'Chiếc ô đen', 18, 10), pair);
+      await wake(3, 'Hai cái bóng', thing('lech', 'umbrella', 'Chiếc ô đen', 18, 8), pair);
       await note('Chiếc ô đen dựng cạnh cửa, không phải của ai trong lớp. Cán ô có treo một chiếc móc chìa khóa bằng đồng.');
       remember('Chiếc ô đen lạ ở cửa lớp, cán ô treo móc chìa khóa.');
       await E.waitFor(['nam'], 'Hỏi Hoài Nam.');
@@ -955,7 +971,7 @@ export const Story = (() => {
         lop: { map: 'classroom', title: 'Lớp học', ents: [
           person('nam', 'Hoài Nam (đeo kính)', 8, 5), door('d_lop', 'Ra hành lang', 18, 11, 'hanhlang', 2, 6), pc(3, 1, 1, 11),
         ] },
-        hanhlang: { map: 'hall', title: 'Hành lang dãy C', ents: [
+        hanhlang: { map: 'hall', title: 'Hành lang', ents: [
           door('d_hl_lop', 'Cửa lớp học', 1, 6, 'lop', 17, 11), door('d_hl_vs', 'Nhà vệ sinh dãy C', 18, 6, 'vesinh', 2, 6),
           disk(7, 7),
           { id: 'sw_g', kind: 'sw_g', name: 'Cầu dao XANH', x: 12, y: 5, lever: true },
@@ -976,7 +992,7 @@ export const Story = (() => {
     });
     if (!lostBuddy('Phúc')) E.companion('phuc', 'Phúc');
     await daytime('n3', 2, 1, [{ zone: 'vesinh', type: 'mirror' }], async () => {
-      await talk([['Phúc', '...Tao đi với mày. Tao cũng muốn biết chuyện gì đã xảy ra.'], ['Phúc', 'Nhà vệ sinh dãy C ở cuối hành lang. Đi lúc còn sáng đi.']]);
+      await talk([['Phúc', '...Tao đi với mày. Tao cũng muốn biết chuyện gì đã xảy ra.'], ['Phúc', 'Nhà vệ sinh dãy C ở phía sau: ra cửa sảnh sau, băng qua sân sau, rẽ phải là tới. Đi lúc còn sáng đi.']]);
       await note('👥 Phúc đi cùng bạn. Đừng để quái chạm vào Phúc.');
       roomHint(3);
       await search([
@@ -1008,7 +1024,7 @@ export const Story = (() => {
     await note('Gương lại rung lên. Thứ trong đó vẫn chưa chịu đi. Phải có điện lại mới xua được nó.');
     await breakers();
 
-    E.add({ id: 'loc3', name: 'Lộc', look: 'loc', x: 35, y: 19 });
+    E.add({ id: 'loc3', name: 'Lộc', look: 'loc', x: 8, y: 6, zone: 'hall' });
     await E.waitFor(['loc3'], 'Có người đứng chặn ở hành lang.');
     await E.scene(async () => {
       await E.emote('me', '!', 600);
@@ -1303,7 +1319,7 @@ export const Story = (() => {
       if (stage === 1) await resume(5, 1);
       E.clock.start(T(21, 55));
       E.setMap('yard', { at: [10, 10], keep: stage !== 1, ents: [
-        person('tdung', 'Thế Dũng', 6, 5), person('sy', 'Sỹ', 15, 6), person('phat', 'Phát', 3, 9),
+        person('tdung', 'Thế Dũng', 6, 5), person('sy', 'Sỹ', 15, 7), person('phat', 'Phát', 3, 9),
         person('thay', 'Thầy giáo', 16, 9), person('hung', 'Tuấn Hưng', 12, 11), person('loc5', 'Lộc', 5, 11, '', 'loc'),
         { ...thing('balo', 'backpack', 'Balo cạnh cửa hầm', 17, 2), zone: 'nhaxe' },
         thing('case', 'bag', 'Vali nhỏ của Nhiên', 11, 3),
@@ -1458,22 +1474,27 @@ export const Story = (() => {
     });
     await note('Trường học bắt đầu sụp xuống quanh Huy. Nhưng lần này Nhiên đứng ngay bên cạnh.');
     await say('Nhiên', 'Mày tới thật... Chạy đi, trước khi chỗ này đóng lại!');
-    await note('⏱ Dắt Nhiên ra CỔNG TRƯỜNG ở sân trước trong 45 giây.\nLối lên hành lang đã sập: đi vòng qua thư viện và nhà vệ sinh. Giữ Shift để chạy.');
-    const rubble = (id, x, y, zone) => ({ id, kind: 'crate', name: 'Gạch đổ', x, y, zone, fixed: true });
+    await note('⏱ Dắt Nhiên ra CỔNG TRƯỜNG ở sân trước trong 40 giây.\nCửa lớp ra hành lang đã sập. Chạy CỬA SAU của lớp: nhà xe → sân sau → băng ngang hành lang → sân trước → cổng.\nCứ theo vệt đèn vàng dưới đất. Giữ Shift để chạy.');
+    const rubble = (id, x, y, zone) => ({ id, kind: 'rubble', name: '', x, y, zone, fixed: true });
     for (;;) {
       E.setMap('classroom', { at: [14, 9], night: true, ents: [
         // Cổng rộng 2 ô ở mép trên sân: đứng bên nào bấm E cũng được. Hình vẽ sẵn nên không vẽ vật thể.
-        { id: 'cong', kind: 'door_gate', name: 'Cổng trường', x: 7, y: 1, zone: 'yard', fixed: true, noArt: true },
-        { id: 'cong2', kind: 'door_gate', name: 'Cổng trường', x: 8, y: 1, zone: 'yard', fixed: true, noArt: true, quiet: true },
-        rubble('r1', 3, 10, 'hall'), rubble('r2', 4, 10, 'hall'),
-        rubble('r3', 5, 5, 'hall'), rubble('r4', 5, 6, 'hall'), rubble('r5', 7, 6, 'hall'), rubble('r6', 7, 7, 'hall'),
+        { id: 'cong', kind: 'door_gate', name: 'Cổng trường', x: 9, y: 1, zone: 'yard', fixed: true, noArt: true },
+        { id: 'cong2', kind: 'door_gate', name: 'Cổng trường', x: 10, y: 1, zone: 'yard', fixed: true, noArt: true, quiet: true },
+        // Sập: cửa trước của lớp và lối tắt sang phòng y tế. Trên trục chính còn vài đống đổ phải lách qua.
+        rubble('r1', 19, 5, 'classroom'), rubble('r2', 19, 6, 'classroom'), rubble('r3', 16, 12, 'room'), rubble('r4', 17, 12, 'room'),
+        rubble('r5', 8, 3, 'saubai'), rubble('r6', 9, 3, 'saubai'), rubble('r7', 10, 3, 'saubai'),
+        rubble('r8', 9, 6, 'hall'), rubble('r9', 10, 6, 'hall'), rubble('r10', 11, 6, 'hall'),
+        rubble('r11', 8, 7, 'yard'), rubble('r12', 9, 7, 'yard'), rubble('r13', 10, 7, 'yard'), rubble('r14', 11, 7, 'yard'),
       ] });
       E.companion('nhien', 'Nhiên');
-      E.gate({ lit: true });
+      // Vệt đèn dẫn đường từ cửa sau của lớp ra tới sân trước: [khu, x, y]
+      E.gate({ lit: true, trail: [['classroom', 14, 10], ['classroom', 14, 12], ['nhaxe', 14, 1], ['nhaxe', 14, 3], ['nhaxe', 14, 5], ['nhaxe', 17, 5], ['saubai', 1, 5], ['saubai', 4, 5], ['saubai', 7, 4],
+        ['saubai', 7, 2], ['saubai', 9, 1], ['hall', 9, 10], ['hall', 9, 8], ['hall', 8, 6], ['hall', 9, 4], ['hall', 9, 1]] });
       E.sound('scare');
-      if (await E.chase({ from: [38, 27], ids: ['cong', 'cong2'], text: 'Dắt Nhiên ra cổng trường!', seconds: 45 })) break;
+      if (await E.chase({ from: [18, 1], zone: 'classroom', ids: ['cong', 'cong2'], text: 'Dắt Nhiên ra cổng trường!', seconds: 40 })) break;
       await E.jumpscare();
-      await note('Bàn tay lạnh kéo cả hai ngược trở lại lớp học...\nThử lại. Đi qua cửa thư viện ở góc dưới bên trái lớp.');
+      await note('Bàn tay lạnh kéo cả hai ngược trở lại lớp học...\nThử lại. Cửa sau của lớp nằm ở mép dưới, mở thẳng ra nhà xe. Đi theo vệt đèn.');
     }
     E.companion(null);
     await E.scene(async () => {
@@ -1618,14 +1639,14 @@ export const Story = (() => {
   async function night6(stage = 0) {
     if (stage <= 0) {
       await nhienPart();
-      await wake(6, 'Kho cũ', thing('lech', 'puddle', 'Vệt nước', 17, 11));
-      await note('Vệt nước loang từ ghế số 5 ra tận cửa, chảy ra nhà xe phía sau tòa nhà.');
+      await wake(6, 'Kho cũ', thing('lech', 'puddle', 'Vệt nước', 15, 10));
+      await note('Vệt nước loang từ ghế số 5, chảy dưới khe cửa sau của lớp, ra tận nhà xe.');
     }
     if (stage <= 1) {
       if (stage === 1) await resume(6, 1);
       E.clock.start(T(22, 40));
       E.setMap('nhaxe', { at: [10, 11], keep: stage !== 1, ents: [
-        thing('keole', 'puddle', 'Vệt kéo lê', 10, 6), thing('giay', 'shoe', 'Chiếc giày bê bết bùn', 1, 6),
+        thing('keole', 'puddle', 'Vệt kéo lê', 10, 6), thing('giay', 'shoe', 'Chiếc giày bê bết bùn', 1, 7),
         thing('chia', 'key', 'Vật gì lấp lánh dưới bánh xe', 10, 3), thing('kem', 'paper', 'Yên xe máy', 15, 5),
         thing('cuaham', 'door', 'Cửa xuống hầm dãy C', 18, 1), pc(6, 1, 1, 11), ...doc('vexe', 18, 11),
         { id: 'plate1', kind: 'plate', name: '', x: 8, y: 5, plate: true, flat: true },
@@ -1635,7 +1656,7 @@ export const Story = (() => {
         { id: 'creset', kind: 'lever', name: 'Cần đặt lại thùng', x: 3, y: 6, reset: true },
       ] });
       await daytime('n6', 5, 1, [{ zone: 'nhaxe' }], async () => {
-        await note('Vệt nước chạy ra nhà xe phía sau. Ngoài đó mái tôn dội tiếng mưa ầm ầm, hàng xe máy ướt sũng đứng im.');
+        await note('Vệt nước chạy qua cửa sau ra nhà xe. Ngoài đó mái tôn dội tiếng mưa ầm ầm, hàng xe máy ướt sũng đứng im.');
         await search([
           { id: 'keole', name: 'Vệt kéo lê', clue: 'Một vệt dài trên nền xi măng, như ai đó bị kéo lê từ cửa hầm ra tận giữa nhà xe.' },
           { id: 'giay', name: 'Chiếc giày bê bết bùn', clue: 'Một chiếc giày thể thao, dây buộc kiểu Huy hay buộc. Huy nhìn xuống chân mình: vẫn đủ hai chiếc.' },

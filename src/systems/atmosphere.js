@@ -3,7 +3,7 @@
 import { Campus } from '../world/campus.js';
 import { campusLights, roomLights, flicker, RAIN_AREAS } from '../world/lights.js';
 
-const GLOSSY = { yard: .2, wc: .2, hall: .17, room: .13 };   // nền bóng: soi bóng người
+const GLOSSY = { yard: .2, saubai: .15, wc: .2, hall: .17, room: .13 };   // nền bóng: soi bóng người
 
 export function createAtmosphere(api) {
   // ---------- Đèn ----------
@@ -83,7 +83,7 @@ export function createAtmosphere(api) {
       if (k >= 1 || k < 0) {
         s.x = ox + Math.random() * VW; s.y = oy + Math.random() * 624; s.born = now - Math.random() * 120; s.life = 380 + Math.random() * 260;
         const tx = Math.floor(s.x / T), ty = Math.floor(s.y / T), ch = (api.grid[ty] || '')[tx];
-        s.dry = !rained(tx, ty) || !(ch === '.' || ch === 'R');
+        s.dry = !rained(tx, ty) || !(ch === '.' || ch === 'R' || ch === '~');
         k = 0;
       }
       if (s.dry) continue;

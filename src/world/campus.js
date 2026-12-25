@@ -1,18 +1,28 @@
 // Bản đồ trường lớn: ghép các khu lại thành một, nối với nhau bằng lối đi.
-// Mỗi khu rộng 20 x 13 ô, cả trường 60 x 39 ô.
+//
+//        ~ đường Hoa Phượng ~~~~~~~~~ [cổng trường] ~~~~~~~~~~~~~~~~
+//   sông  Bến   Phòng y tế  |  Sân trước  |  Vườn trường      phía trước
+//   Hàn   Sông  Lớp học     |  Hành lang  |  Thư viện         tòa nhà chính
+//     [cổng phụ] Nhà xe     |  Sân sau    |  Vệ sinh          dãy C, phía sau
+//
+// Trục chính đi thẳng: cổng, sân trước, sảnh, hành lang, sân sau. Hai cánh trái phải khép thành vòng,
+// nên khu nào cũng có ít nhất hai lối ra (tính cả lối tắt).
+// Mỗi khu rộng 20 x 13 ô. Phía trên thêm 2 hàng đường, bên trái thêm 6 cột đường và sông.
 export const Campus = (() => {
+  const LEFT = 6, TOP = 2;
+  const X = [LEFT, LEFT + 20, LEFT + 40], Y = [TOP, TOP + 13, TOP + 26];
+  const W = LEFT + 60, H = TOP + 39;
   const ZONES = {
-    vuon:      { map: 'garden',    ox: 0,  oy: 0,  title: 'Vườn trường',    short: 'Vườn', color: '#2f5a2c', outdoor: true },
-    yard:      { map: 'yard',      ox: 20, oy: 0,  title: 'Sân trước cổng', short: 'Sân trước', color: '#7a6a58', outdoor: true },
-    saubai:    { map: 'garden',    ox: 40, oy: 0,  title: 'Sân sau',        short: 'Sân sau', color: '#2f5a2c', outdoor: true },
-    vesinh:    { map: 'wc',        ox: 0,  oy: 13, title: 'Nhà vệ sinh dãy C', short: 'Vệ sinh', color: '#7aa8b0' },
-    hall:      { map: 'hall',      ox: 20, oy: 13, title: 'Hành lang',      short: 'Hành lang', color: '#8e9284' },
-    nhaxe:     { map: 'nhaxe',     ox: 40, oy: 13, title: 'Nhà xe',         short: 'Nhà xe', color: '#58585a', outdoor: true },
-    library:   { map: 'library',   ox: 0,  oy: 26, title: 'Thư viện',       short: 'Thư viện', color: '#6a2a32' },
-    classroom: { map: 'classroom', ox: 20, oy: 26, title: 'Lớp học',        short: 'Lớp học', color: '#8a6a46' },
-    room:      { map: 'room',      ox: 40, oy: 26, title: 'Phòng y tế',     short: 'Y tế', color: '#8ab4a0' },
+    room:      { map: 'room',      ox: X[0], oy: Y[0], title: 'Phòng y tế',     short: 'Y tế', color: '#8ab4a0' },
+    yard:      { map: 'yard',      ox: X[1], oy: Y[0], title: 'Sân trước cổng', short: 'Sân trước', color: '#7a6a58', outdoor: true },
+    vuon:      { map: 'garden',    ox: X[2], oy: Y[0], title: 'Vườn trường',    short: 'Vườn', color: '#2f5a2c', outdoor: true },
+    classroom: { map: 'classroom', ox: X[0], oy: Y[1], title: 'Lớp học',        short: 'Lớp học', color: '#8a6a46' },
+    hall:      { map: 'hall',      ox: X[1], oy: Y[1], title: 'Hành lang',      short: 'Hành lang', color: '#8e9284' },
+    library:   { map: 'library',   ox: X[2], oy: Y[1], title: 'Thư viện',       short: 'Thư viện', color: '#6a2a32' },
+    nhaxe:     { map: 'nhaxe',     ox: X[0], oy: Y[2], title: 'Nhà xe',         short: 'Nhà xe', color: '#58585a', outdoor: true },
+    saubai:    { map: 'backyard',  ox: X[1], oy: Y[2], title: 'Sân sau',        short: 'Sân sau', color: '#6a6e6c', outdoor: true },
+    vesinh:    { map: 'wc',        ox: X[2], oy: Y[2], title: 'Nhà vệ sinh dãy C', short: 'Vệ sinh', color: '#7aa8b0' },
   };
-  const W = 60, H = 39;
 
   const GARDEN = [
     'GGGGGGGGGGGGGGGGGGGG',
@@ -32,43 +42,40 @@ export const Campus = (() => {
 
   // Lối đi nối các khu: [x1, y1, x2, y2] theo ô của bản đồ lớn
   const PATHS = [
-    [19, 5, 20, 6],     // vườn - sân trước
-    [29, 12, 30, 16],   // sân trước - hành lang (lối vào tòa nhà)
-    [50, 12, 51, 13],   // sân sau - nhà xe
-    [19, 18, 20, 20],   // nhà vệ sinh - hành lang
-    [39, 18, 40, 19],   // hành lang - nhà xe
-    [23, 21, 24, 26],   // hành lang - lớp học
-    [12, 21, 12, 26],   // nhà vệ sinh - thư viện (cửa hẹp)
-    [19, 36, 20, 36],   // thư viện - lớp học (cửa hẹp)
-    [39, 36, 40, 37],   // lớp học - phòng y tế
-    [58, 25, 58, 26],   // nhà xe - phòng y tế
-    [37, 6, 40, 7],     // lối tắt sân trước - sân sau (cài then)
-    [14, 12, 15, 13],   // lối tắt vườn - nhà vệ sinh (cài then)
+    [35, 14, 36, 18],   // sân trước - hành lang (sảnh trước)
+    [35, 23, 36, 28],   // hành lang - sân sau (sảnh sau)
+    [25, 20, 26, 21],   // lớp học - hành lang (cửa trước của lớp)
+    [45, 20, 46, 21],   // hành lang - thư viện (cửa quẹt thẻ)
+    [25, 6, 26, 7],     // phòng y tế - sân trước
+    [45, 6, 46, 7],     // sân trước - vườn
+    [19, 27, 20, 28],   // lớp học - nhà xe (cửa sau của lớp)
+    [25, 33, 26, 34],   // nhà xe - sân sau
+    [45, 33, 46, 34],   // sân sau - nhà vệ sinh
+    [56, 27, 56, 28],   // lối tắt thư viện - nhà vệ sinh (cài then)
+    [55, 14, 56, 15],   // lối tắt vườn - thư viện (cài then)
+    [22, 14, 23, 15],   // lối tắt phòng y tế - lớp học (cài then)
   ];
-  // Lối tắt: cửa chỉ rút then được từ một phía
+  // Lối tắt: cửa chỉ rút then được từ một phía. Mỗi cái khép kín một vòng đi.
   const SHORTCUTS = [
-    { id: 'sc1', kind: 'gate_side', cells: [[39, 6], [39, 7]], from: x => x >= 40 },
-    { id: 'sc2', kind: 'door', cells: [[14, 13], [15, 13]], from: (x, y) => y <= 12 },
-    // lớp học - phòng y tế (phòng an toàn): then nằm phía phòng y tế
-    { id: 'sc3', kind: 'door_side', cells: [[39, 36], [39, 37]], from: x => x >= 40 },
+    { id: 'sc1', kind: 'door', cells: [[56, 28]], from: (x, y) => y <= 27 },            // then phía thư viện
+    { id: 'sc2', kind: 'door', cells: [[55, 15], [56, 15]], from: (x, y) => y >= 16 },   // then phía thư viện
+    { id: 'sc3', kind: 'door', cells: [[22, 15], [23, 15]], from: (x, y) => y <= 14 },   // then phía phòng y tế (phòng an toàn)
   ];
-  // Những lối nằm ngoài trời (số thứ tự trong PATHS). Còn lại là hành lang trong nhà hoặc cửa ra vào tòa nhà.
-  const OUTDOOR = [0, 2, 10];
-  // Khung cửa vẽ sẵn ở mỗi lối: [hướng, x, y, số ô, kiểu]
+  // Khung cửa vẽ sẵn ở mỗi lối: [hướng, x, y, số ô, kiểu, biển tên, biển lệch mấy ô]
   // 'h': cửa nhìn thẳng, chắn ngang hàng y; 'v': cửa nhìn nghiêng, nằm ở cạnh trái cột x
   const DOORWAYS = [
-    ['v', 20, 5, 2, 'gate'],     // vườn - sân trước
-    ['h', 29, 12, 2, 'entry'],   // sân trước - hành lang
-    ['h', 50, 13, 2, 'gate'],    // sân sau - nhà xe
-    ['v', 20, 18, 3, 'indoor'],  // nhà vệ sinh - hành lang
-    ['v', 40, 18, 2, 'entry'],   // hành lang - nhà xe
-    ['h', 23, 26, 2, 'indoor'],  // hành lang - lớp học
-    ['h', 12, 25, 1, 'indoor'],  // nhà vệ sinh - thư viện
-    ['v', 20, 36, 1, 'indoor'],  // thư viện - lớp học
-    ['v', 40, 36, 2, 'indoor'],  // lớp học - phòng y tế
-    ['h', 58, 26, 1, 'entry'],   // nhà xe - phòng y tế
-    ['v', 40, 6, 2, 'gate'],     // lối tắt sân trước - sân sau
-    ['h', 14, 13, 2, 'entry'],   // lối tắt vườn - nhà vệ sinh
+    ['h', 35, 14, 2, 'porch'],   // sân trước - hành lang
+    ['h', 35, 28, 2, 'entry', 'SẢNH SAU'],   // hành lang - sân sau
+    ['v', 26, 20, 2, 'indoor', 'LỚP HỌC'],  // lớp học - hành lang
+    ['v', 46, 20, 2, 'indoor', 'THƯ VIỆN'],  // hành lang - thư viện
+    ['v', 26, 6, 2, 'entry', 'Y TẾ'],    // phòng y tế - sân trước
+    ['v', 46, 6, 2, 'gate', 'VƯỜN', -1],     // sân trước - vườn
+    ['h', 19, 28, 2, 'entry', 'LỚP HỌC'],   // lớp học - nhà xe
+    ['v', 26, 33, 2, 'gate', 'NHÀ XE', 1],    // nhà xe - sân sau
+    ['v', 46, 33, 2, 'entry', 'VỆ SINH'],   // sân sau - nhà vệ sinh
+    ['h', 56, 28, 1, 'indoor', 'THƯ VIỆN'],  // lối tắt thư viện - nhà vệ sinh
+    ['h', 55, 15, 2, 'entry', 'RA VƯỜN'],   // lối tắt vườn - thư viện
+    ['h', 22, 15, 2, 'indoor', 'Y TẾ'],  // lối tắt phòng y tế - lớp học
   ];
   // Chữ ẩn: [khu, x, y, nội dung] — chỉ hiện dưới đèn pin
   const HIDDEN = [
@@ -78,15 +85,18 @@ export const Campus = (() => {
     ['library', 2, 10, '"Thầy ấy không về quê."'],
     ['nhaxe', 17, 6, '"Nghe tiếng gõ thì đừng bỏ đi."'],
   ];
-  // Hai cửa vào thư viện (dùng khi thư viện bị khóa)
-  const GATES = { library: [[12, 25, 'door'], [19, 36, 'door_side']] };
+  // Mọi cửa vào thư viện (dùng khi thư viện bị khóa). Lối tắt nào chưa rút then thì then đã chặn sẵn,
+  // lối đã mở từ đêm trước thì cũng phải quẹt thẻ như cửa chính.
+  const GATES = { library: [[45, 20, 'door_side'], [45, 21, 'door_side'], [56, 28, 'door'], [55, 15, 'door'], [56, 15, 'door']] };
 
   let cache = null;
+  const sourceOf = (maps, z) => (z.map === 'garden' ? GARDEN : maps[z.map]);
   function grid(maps) {
     if (cache) return cache;
-    const g = Array.from({ length: H }, () => Array(W).fill('#'));
+    // Ngoài khuôn viên: sông Hàn ('~') sát mép trái, đường Bến Sông rồi đường Hoa Phượng ('R')
+    const g = Array.from({ length: H }, () => Array.from({ length: W }, (_, x) => (x < 3 ? '~' : 'R')));
     for (const z of Object.values(ZONES)) {
-      const src = z.map === 'garden' ? GARDEN : maps[z.map];
+      const src = sourceOf(maps, z);
       src.forEach((row, y) => [...row].forEach((c, x) => { g[z.oy + y][z.ox + x] = c; }));
     }
     for (const [x1, y1, x2, y2] of PATHS)
@@ -101,9 +111,9 @@ export const Campus = (() => {
   });
 
   // Người đứng chơi, đồ trang trí và manh mối phụ ở các khu.
-  // [khu, x, y, loại hình, tên, lời thoại, manh mối phụ, nhân vật]
+  // [khu, x, y, loại hình, tên, lời thoại, manh mối phụ, nhân vật]. 'baked': hình đã vẽ sẵn trong nền.
   const AMBIENT = [
-    ['vuon', 4, 4, 'bench', 'Ghế đá'],
+    ['vuon', 5, 3, 'bench', 'Ghế đá'],
     ['vuon', 9, 5, 'pond', 'Đài phun nước cạn'],
     ['vuon', 14, 10, null, 'Cô lao công', 'Đêm nào cô cũng nghe tiếng ai đọc tên người dưới dãy C. Cô không dám xuống đó nữa.', null, 'laocong'],
     ['vuon', 16, 2, 'shoe', 'Chiếc giày cũ trong bụi cỏ', null, 'Giày da đàn ông, đã mục. Lót giày thêu hai chữ "T.N".'],
@@ -111,9 +121,9 @@ export const Campus = (() => {
     ['yard', 3, 8, 'bench', 'Ghế đá'],
     ['yard', 16, 8, 'plant', 'Chậu cây'],
     ['yard', 14, 3, 'board', 'Bảng thông báo ướt', null, 'Thông báo mới: "Khu hầm dãy C sửa chữa, cấm sinh viên." Người ký: L.Q.V.'],
-    ['saubai', 6, 4, null, 'Bác bảo vệ', 'Mưa này hầm dãy C lại ngập. Ông quản lý giữ chìa, chẳng cho ai xuống xem.', null, 'baove'],
-    ['saubai', 15, 5, 'bike', 'Xe đạp bỏ lâu'],
-    ['saubai', 10, 9, 'bin', 'Thùng rác'],
+    ['saubai', 5, 3, null, 'Bác bảo vệ', 'Mưa này hầm dãy C lại ngập. Ông quản lý giữ chìa, chẳng cho ai xuống xem.', null, 'baove'],
+    ['saubai', 14, 1, 'bike', 'Xe đạp bỏ lâu'],
+    ['saubai', 17, 9, 'bin', 'Thùng rác'],
     ['saubai', 3, 10, 'bin', 'Tờ giấy trong thùng', null, 'Hóa đơn mua xích và ổ khóa, ngày 13/11 năm nay. Người mua không ghi tên.'],
     ['hall', 7, 7, 'vending', 'Máy bán nước'],
     ['hall', 17, 7, 'plant', 'Chậu cây'],
@@ -123,7 +133,7 @@ export const Campus = (() => {
     ['nhaxe', 12, 11, 'bike', 'Xe đạp dựng góc'],
     ['nhaxe', 4, 11, 'bin', 'Thùng rác'],
     ['nhaxe', 17, 11, 'paper', 'Sổ gửi xe', null, 'Mỗi tối 14/11 hằng năm đều có một dòng gạch bỏ: biển số xe của một giảng viên không còn ai đi.'],
-    ['library', 9, 11, null, 'Cô thủ thư', 'Sách về quy chế thi năm 2010 bị mượn mất, tới giờ chưa ai trả.', null, 'thuthu'],
+    ['library', 6, 11, null, 'Cô thủ thư', 'Sách về quy chế thi năm 2010 bị mượn mất, tới giờ chưa ai trả.', null, 'thuthu'],
     ['library', 1, 6, 'plant', 'Chậu cây'],
     ['library', 16, 6, 'paper', 'Thẻ mục lục cũ', null, 'Thẻ ghi tay: "Giáo án thầy Phạm Trọng Nghĩa — để lại cho khóa sau."'],
     ['classroom', 1, 2, 'plant', 'Chậu cây'],
@@ -134,6 +144,10 @@ export const Campus = (() => {
     ['room', 12, 4, null, 'Cô y tá', 'Em xanh quá. Thỉnh thoảng cô nghe tiếng máy đo nhịp tim, dù phòng này làm gì có máy.', null, 'yta'],
     ['room', 17, 10, 'plant', 'Chậu cây'],
     ['library', 15, 1, 'shelf', 'Kệ sách lạ', null, null, null, true],
+    // Thêm mục mới thì thêm ở cuối: số thứ tự của từng mục nằm trong bản lưu
+    ['yard', 9, 1, 'baked', 'Cổng trường', 'Cổng khóa bằng xích, ổ khóa to bằng nắm tay. Bên kia là đường Hoa Phượng, không một bóng xe.'],
+    ['yard', 10, 1, 'baked', 'Cổng trường', 'Cổng khóa bằng xích, ổ khóa to bằng nắm tay. Bên kia là đường Hoa Phượng, không một bóng xe.'],
+    ['nhaxe', 0, 5, 'baked', 'Cổng phụ', 'Cổng phụ, mở ra đường Bến Sông. Gió sông Hàn lùa qua song sắt, lạnh buốt. Khóa rồi.'],
   ];
   const SIDE_TOTAL = AMBIENT.filter(a => a[6]).length;
   // Trả về đồ nền không đè lên (và không đứng sát) người, vật của cảnh. Khu có quái thì không có người.
@@ -141,7 +155,8 @@ export const Campus = (() => {
     const near = (x, y) => ents.some(e => Math.abs(e.x - x) + Math.abs(e.y - y) <= 1) || Math.abs(start[0] - x) + Math.abs(start[1] - y) <= 1;
     return AMBIENT.map(([zone, x, y, kind, name, line, side, look, secret], i) => {
       const z = ZONES[zone], e = { id: 'amb' + i, name, x: z.ox + x, y: z.oy + y, zone };
-      if (kind) e.kind = kind; else e.look = look;
+      if (kind === 'baked') Object.assign(e, { kind: 'door_gate', noArt: true, fixed: true });
+      else if (kind) e.kind = kind; else e.look = look;
       if (line) e.line = line;
       if (side) e.side = side;
       if (secret) e.secret = true;
@@ -372,5 +387,5 @@ export const Campus = (() => {
     });
   }
 
-  return { folkHides, hides, OUTDOOR, DOORWAYS, SHORTCUTS, HIDDEN, ZONES, GARDEN, PATHS, GATES, W, H, grid, zoneAt, AMBIENT, SIDE_TOTAL, ambient, placeItems };
+  return { folkHides, hides, DOORWAYS, sourceOf, SHORTCUTS, HIDDEN, ZONES, GARDEN, PATHS, GATES, W, H, grid, zoneAt, AMBIENT, SIDE_TOTAL, ambient, placeItems };
 })();

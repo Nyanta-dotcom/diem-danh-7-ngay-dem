@@ -3,6 +3,17 @@
 import { FIXTURES } from './lights.js';
 
 const S = 48;
+// Lối lát đá trong vườn: từ sân trước vào đài phun nước rồi xuống cửa sau thư viện
+export const gardenWalk = (x, y) => (y >= 4 && y <= 5 && x <= 10) || (x >= 9 && x <= 10 && y >= 4) || (x >= 8 && x <= 11 && y >= 3 && y <= 6);
+
+// Cột đèn đường: chân, thân, chụp đèn
+export function lampPost(g, X, Y) {
+  const p = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), w, h); };
+  p(X - 6, Y + 26, 13, 5, 'rgba(4,4,10,.5)'); p(X - 5, Y + 21, 10, 7, '#23272e'); p(X - 5, Y + 21, 10, 1, '#4a525e');
+  p(X - 2, Y - 14, 4, 36, '#2e333c'); p(X - 2, Y - 14, 1, 36, '#5a6472');
+  p(X - 9, Y - 19, 18, 5, '#1c2026'); p(X - 9, Y - 19, 18, 1, '#525c6a'); p(X - 7, Y - 14, 14, 5, '#fff0c2'); p(X - 5, Y - 9, 10, 2, '#ffd98a');
+}
+
 const SOLID = new Set(['#', 'W', 'E', 'L', 'B', 'S', 'C']);
 
 export function applyDetail(g, name, at, rnd) {
@@ -10,7 +21,7 @@ export function applyDetail(g, name, at, rnd) {
   const pick = list => list[rnd() * list.length | 0];
   const each = fn => { for (let y = 0; y < 13; y++) for (let x = 0; x < 20; x++) fn(at(x, y), x, y); };
   const floorAt = (x, y) => at(x, y) === '.';
-  const spot = () => { for (let i = 0; i < 60; i++) { const x = rnd() * 20 | 0, y = rnd() * 13 | 0; if (floorAt(x, y)) return [x, y]; } return null; };
+  const spot = () => { for (let i = 0; i < 60; i++) { const x = rnd() * 20 | 0, y = rnd() * 13 | 0; if (floorAt(x, y) && !(name === 'garden' && gardenWalk(x, y))) return [x, y]; } return null; };
 
   // ---------- Mảng sáng tối lớn: phá cái đều tăm tắp của gạch lát ----------
   function blotches(n, color, lo, hi, a) {
@@ -90,18 +101,13 @@ export function applyDetail(g, name, at, rnd) {
     p(X + 36, Y + 25, 3, 9, '#7c8188'); p(X + 31, Y + 13, 9, 4, '#202026'); p(X + 28, Y + 12, 6, 2, '#0e0e12');     // phuộc, tay lái
     p(X + 38, Y + 17, 4, 5, '#f4ecc8'); p(X + 34, Y + 27, 11, 3, body); p(X + 28, Y + 8, 3, 4, '#8a9098');           // đèn pha, dè trước, gương
   }
-  // Cột đèn đường: chân, thân, chụp đèn
-  function post(X, Y) {
-    p(X - 6, Y + 26, 13, 5, 'rgba(4,4,10,.5)'); p(X - 5, Y + 21, 10, 7, '#23272e'); p(X - 5, Y + 21, 10, 1, '#4a525e');
-    p(X - 2, Y - 14, 4, 36, '#2e333c'); p(X - 2, Y - 14, 1, 36, '#5a6472');
-    p(X - 9, Y - 19, 18, 5, '#1c2026'); p(X - 9, Y - 19, 18, 1, '#525c6a'); p(X - 7, Y - 14, 14, 5, '#fff0c2'); p(X - 5, Y - 9, 10, 2, '#ffd98a');
-  }
-
   // ---------- Theo từng phòng ----------
   if (name === 'classroom') {
     blotches(7, '30,16,8', 90, 210, .16); blotches(4, '255,214,150', 80, 170, .05);
     for (const y of [5, 7, 9]) for (let i = 0; i < 26; i++) p(60 + rnd() * 820, y * S + 8 + rnd() * 32, 18 + rnd() * 40, 1, 'rgba(255,226,180,.07)');   // lối đi mòn bóng
     for (let i = 0; i < 90; i++) p(6 * S + rnd() * 8 * S, 50 + rnd() * rnd() * 60, 2, 2, `rgba(236,240,232,${.05 + rnd() * .13})`);                     // bụi phấn dưới bảng
+    // Dãy cửa sổ bên trái ngó ra đường Bến Sông và sông Hàn: ghế số 1 ngồi cạnh đây
+    for (const y of [2, 3, 6, 7, 9, 10]) if (at(0, y) === '#') { p(16, y * S + 3, 16, 42, '#8a7452'); p(18, y * S + 5, 12, 38, '#3c5a86'); p(20, y * S + 5, 3, 38, '#86aee0'); p(16, y * S + 23, 16, 2, '#8a7452'); for (let i = 0; i < 7; i++) p(S + i * 11, y * S + 4 + i * 2, 11, 40, `rgba(126,164,226,${.13 * (1 - i / 7)})`); }
     for (let i = 0; i < 5; i++) { const s = spot(); if (s) { const x = s[0] * S + rnd() * 34, y = s[1] * S + rnd() * 34; p(x, y + 5, 8, 2, 'rgba(0,0,0,.25)'); p(x, y, 7, 5, '#b8b2a2'); p(x + 1, y, 3, 2, '#d8d2c2'); } }   // giấy vo
   } else if (name === 'hall') {
     blotches(8, '34,40,36', 70, 170, .17); blotches(4, '255,255,240', 90, 160, .06);
@@ -134,10 +140,26 @@ export function applyDetail(g, name, at, rnd) {
   } else if (name === 'yard') {
     blotches(10, '20,18,24', 80, 200, .22); blotches(4, '90,110,70', 60, 120, .1);
     for (const [x, y, w, h] of [[3.2, 4.4, 92, 27], [11.1, 3.5, 74, 21], [15, 8.6, 88, 27], [6.2, 9.4, 116, 33], [8.7, 6.7, 52, 15], [1.4, 9.7, 58, 18], [12.2, 10.4, 66, 18]]) puddle(x * S, y * S, w, h);
-    for (let i = 0; i < 34; i++) { const near = rnd() < .6, x = near ? rnd() * 17 * S : 50 + rnd() * 800, y = near ? 2 * S + rnd() * 70 : 100 + rnd() * 460; if (at(x / S | 0, y / S | 0) === '.') leaf(x, y); }
+    for (let i = 0; i < 34; i++) { const near = rnd() < .6, x = near ? rnd() * 19 * S : 50 + rnd() * 860, y = near ? 2 * S + rnd() * 70 : 100 + rnd() * 460; if (at(x / S | 0, y / S | 0) === '.') leaf(x, y); }
     for (const [x, y] of [[9.05, 9.9], [4.6, 5.3]]) { p(x * S, y * S, 32, 20, '#1e2026'); for (let k = 3; k < 30; k += 6) p(x * S + k, y * S + 3, 3, 14, '#4a4e58'); p(x * S, y * S, 32, 1, '#6c727e'); }   // nắp cống
-    for (let x = 1; x < 18; x++) if (rnd() < .7) for (let i = 0; i < 5; i++) p(x * S + rnd() * 44, 2 * S + rnd() * 9, 3, 2, 'rgba(74,100,56,.6)');   // rêu chân hàng cây
-    each((c, x, y) => { if (c === 'P') palm(x * S, y * S); });
+    for (let x = 1; x < 19; x++) if (rnd() < .7 && at(x, 1) === 'G') for (let i = 0; i < 5; i++) p(x * S + rnd() * 44, 2 * S + rnd() * 9, 3, 2, 'rgba(74,100,56,.6)');   // rêu chân hàng cây
+    each((c, x, y) => {   // vỉa hè ngoài cổng
+      if (c !== 'R') return;
+      for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) { const k = 124 + rnd() * 26; p(x * S + i * 12, y * S + j * 12, 11, 11, `rgb(${k | 0},${k - 3 | 0},${k - 9 | 0})`); }
+      if (x > 8 && x < 11) p(x * S, y * S, S, S, 'rgba(30,30,38,.28)');
+    });
+  } else if (name === 'backyard') {
+    // Sân bóng kẻ vạch sơn đã phai, đất ẩm dưới mái, rác lá
+    blotches(10, '16,18,22', 80, 190, .24);
+    const X0 = 6 * S + 14, Y0 = 3 * S + 10, X1 = 14 * S - 14, Y1 = 11 * S + 20, my = (Y0 + Y1) / 2, mx = (X0 + X1) / 2;
+    p(X0, Y0, X1 - X0, Y1 - Y0, 'rgba(58,104,82,.3)');
+    const worn = (x, y, w, h) => { for (let k = 0; k < Math.max(w, h); k += 5) if (rnd() < .84) p(x + (w > h ? k : 0), y + (h > w ? k : 0), w > h ? 5 : 4, h > w ? 5 : 4, 'rgba(226,224,204,.6)'); };
+    worn(X0, Y0, X1 - X0, 4); worn(X0, Y1, X1 - X0, 4); worn(X0, Y0, 4, Y1 - Y0); worn(X1, Y0, 4, Y1 - Y0); worn(X0, my, X1 - X0, 4);
+    for (let a = 0; a < 6.283; a += .07) if (rnd() < .84) p(mx + Math.cos(a) * 58, my + Math.sin(a) * 50, 5, 4, 'rgba(226,224,204,.6)');
+    for (const [y, dir] of [[Y0, 1], [Y1, -1]]) for (let a = 0; a <= 3.15; a += .06) if (rnd() < .84) p(mx + Math.cos(a) * 74, y + dir * Math.sin(a) * 66, 5, 4, 'rgba(226,224,204,.5)');
+    for (const [x, y, w, h] of [[2.2, 4.6, 84, 24], [14.6, 5.4, 96, 27], [7.1, 8.8, 104, 27], [11.5, 1.3, 70, 18], [3.4, 10.3, 66, 18], [15.8, 10.6, 60, 18]]) puddle(x * S, y * S, w, h);
+    for (let i = 0; i < 7; i++) { const s = spot(); if (s) crack(s[0] * S + 6, s[1] * S + 10 + rnd() * 24, 6, 'rgba(40,42,40,.6)'); }
+    for (let i = 0; i < 26; i++) { const s = [1 + rnd() * 18, rnd() < .6 ? 10.4 + rnd() * 1.3 : 1.2 + rnd() * 9]; if (floorAt(s[0] | 0, s[1] | 0)) leaf(s[0] * S, s[1] * S); }
   } else if (name === 'garden') {
     blotches(12, '8,20,12', 70, 190, .3); blotches(6, '150,180,90', 60, 130, .08);
     for (let i = 0; i < 260; i++) {   // túm cỏ cao thấp
@@ -153,7 +175,7 @@ export function applyDetail(g, name, at, rnd) {
     if (name === 'ham') for (let i = 0; i < 4; i++) { const s = spot(); if (s) puddle(s[0] * S + 2, s[1] * S + 10, 40 + rnd() * 26, 15); }
   }
 
-  if (name === 'yard' || name === 'garden') each((c, x, y) => { if (c === 'G') tree(x * S, y * S, 23 + rnd() * 4); });
+  if (name === 'yard' || name === 'garden' || name === 'backyard') { each((c, x, y) => { if (c === 'P') palm(x * S, y * S); }); each((c, x, y) => { if (c === 'G') tree(x * S, y * S, 23 + rnd() * 4); }); }
 
   // Cột cờ: vẽ sau tán cây để lá cờ không bị che
   each((c, x, y) => {
@@ -177,9 +199,9 @@ export function applyDetail(g, name, at, rnd) {
     if (solid(x, y + 1)) for (let i = 0; i < 3; i++) p(X, Y + S - 3 - i * 3, S, 3, `rgba(3,4,10,${.22 * (1 - i / 3)})`);
   });
   each((c, x, y) => {   // gầm bàn đổ bóng xuống sàn phía trước
-    if (c !== 'D' && c !== 'B') return;
+    if (c !== 'D' && c !== 'B' && c !== 'T') return;
     if (at(x, y + 1) === '.') for (let i = 0; i < 4; i++) p(x * S + 2, (y + 1) * S - (c === 'D' ? 6 : 0) + i * 3, S - 4, 3, `rgba(3,4,10,${.3 * (1 - i / 4)})`);
   });
 
-  if (FIXTURES[name] && FIXTURES[name].post) for (const [x, y] of FIXTURES[name].lamps) post(x * S, y * S);
+  if (FIXTURES[name] && FIXTURES[name].post) for (const [x, y] of FIXTURES[name].lamps) lampPost(g, x * S, y * S);
 }

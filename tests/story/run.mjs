@@ -1,9 +1,10 @@
 // Chạy toàn bộ "Bảy đêm" với bộ máy giả: kiểm tra bản đồ, đường đi, vòng lặp và 4 kết thúc.
 // Chạy: npm run test:story (mất vài phút vì chơi thử hơn 200 lượt)
+// Muốn nhanh thì chạy song song hai phần: PHAN=1 (các tình huống) và PHAN=2 (150 lượt ngẫu nhiên)
 import { Story } from '../../src/story/story.js';
 import { Campus } from '../../src/world/campus.js';
 const CG = Campus.grid(Story.MAPS);
-if (CG.length !== 39 || CG.some(r => r.length !== 60)) throw new Error('campus size');
+if (CG.length !== Campus.H || CG.some(r => r.length !== Campus.W)) throw new Error('campus size');
 for (const [n, m] of Object.entries(Story.MAPS))
   if (m.length !== 13 || m.some(r => r.length !== 20)) throw new Error('bad map size ' + n);
 
@@ -162,7 +163,7 @@ async function play(over = {}, opt = {}) {
     }
     for (const e of ents) if (e.stand && !e.flat && e.kind !== 'pc') stands.add(mapName + ':' + e.id + ' ' + e.name);
     else if (e.stand) stands.add(mapName + ':' + e.id + ' ' + e.name);
-    for (const e of ents) if (!e.id.startsWith('lp_') && (!grid[e.y]?.[e.x] || '#GWR'.includes(grid[e.y][e.x]))) throw new Error('entity in wall ' + mapName + ' ' + e.id + ' ' + e.x + ',' + e.y);
+    for (const e of ents) if (!e.id.startsWith('lp_') && (!grid[e.y]?.[e.x] || '#GWR~P'.includes(grid[e.y][e.x]))) throw new Error('entity in wall ' + mapName + ' ' + e.id + ' ' + e.x + ',' + e.y);
     if (grid === CG) for (const e of ents) if (!e.flat && !e.lock && !e.fixed && !e.push && !e.on && e.id !== 'odd')
       for (const [x1, y1, x2, y2] of Campus.PATHS) if (Math.max(x1 - e.x, 0, e.x - x2) + Math.max(y1 - e.y, 0, e.y - y2) <= 2) throw new Error('blocks doorway ' + mapName + ' ' + e.id + ' ' + e.x + ',' + e.y);
     if (o.night && !o.solo) hide();
@@ -311,13 +312,13 @@ async function play(over = {}, opt = {}) {
     code: async (q, hint, ui) => { if (opt.closeEach && !closed.has(q)) { closed.add(q); closes++; return null; } if (opt.wrong && q.startsWith(opt.wrong.q) && opt.wrong.n > 0) { opt.wrong.n--; return opt.wrong.late ? Story.TIMEOUT : '0000x'; } return String(solveCode(q, heard, state, ui)); },
     order: async (q, items) => (opt.closeEach && !closed.has(q) && (closed.add(q), closes++, true)) ? null : solveOrder(q, items, heard),
     react: async q => q.startsWith('Ổ khóa') ? (opt.badNhien && !opt.caught ? (opt.caught = 1, 1) : 0) : q.includes('"Huy') ? 0 : q.includes('"Nhiên') ? 1 : -1,
-    chase: async ({ from, ids, seconds, speed }) => { reach(ids); escapes++; route(from, ids[0], seconds, speed); return opt.slow && !opt.slowed ? (opt.slowed = 1, null) : ids[0]; },
+    chase: async ({ from, zone, ids, seconds, speed = 270 }) => { const z = Campus.ZONES[zone]; reach(ids); escapes++; route([from[0] + z.ox, from[1] + z.oy], ids[0], seconds, speed); return opt.slow && !opt.slowed ? (opt.slowed = 1, null) : ids[0]; },
     level: () => 'normal', gloom: () => {},
     calm: () => { order3.push('calm'); },
     focus: () => {}, update: (id, change) => { const e = ents.find(v => v.id === id); if (e) Object.assign(e, change); }, light: () => {}, sound: () => {}, mood: () => {}, refresh: () => {}, beep: () => {}, toast: () => {},
     jumpscare: async () => {}, gameOver: async () => { loopDied = true; deathsSeen++; },
     clock: { start() {}, set() {}, stop() {} },
-    remove: id => { ents = ents.filter(e => e.id !== id); }, add: e => ents.push(e),
+    remove: id => { ents = ents.filter(e => e.id !== id); }, add: ({ zone, ...e }) => { const o = grid === CG && zone ? Campus.ZONES[zone] : { ox: 0, oy: 0 }; ents.push({ ...e, x: e.x + o.ox, y: e.y + o.oy }); },
   };
   await Story.run(E, opt.from || 0);
   if (!opt.failOnce && !opt.closeEach && !opt.trapOnce) night3Order = order3.join(' > ');
@@ -325,8 +326,9 @@ async function play(over = {}, opt = {}) {
   return `knock ${knocks}, esc ${escapes}, long ${state.flags.long}, loc ${state.flags.loc}, push ${pushes}, sw ${switches}, worlds ${worlds}, lost ${state.lost.length}, combos ${combos}, box ${state.box.length}, nulls ${nulls}, resumed ${resumed}, ending ${state.flags.ending}, inv ${state.inv.length}, clues ${state.clues.length}, docs ${state.docs.length}, closes ${closes}, dusks ${dusks}, autos ${autos}, resumedDark ${resumedDark}, kept ${kept}, deaths ${state.deaths}, sonar ${sonarScenes}, quiet ${[...quietRoutes].join('/')}, pages ${state.pages.length}, trust ${state.trust}, loops ${state.loops}, notes ${state.notes.length}, desks ${desks}, uv ${uvs}, files ${files}, insights ${insights}, scenes ${scenes}, calls ${calls}, traps ${traps}, pressured ${pressured}, drains ${drains}, nooks ${nooks}, inPlace ${[...inPlace].join('/')}`;
 }
 
+const PART = process.env.PHAN || '';
 (async () => {
-  let n = 0;
+  if (PART !== '2') {
   const smart = new Proxy(RIGHT, { get: (t, k) => k === k === 'unused' ? 0 : t[k] });
   console.log('true      :', await play(smart));
   console.log('lose Phú  :', await play({}, { loseBuddy: 'Phú' }));
@@ -352,7 +354,7 @@ async function play(over = {}, opt = {}) {
   console.log('wrong sw  :', await play({}, { wrongBreaker: true }));
   console.log('close each:', await play({}, { closeEach: true }));
   // Thư viện khóa thì không được có đường vòng nào lọt vào
-  const locked = new Set(Campus.GATES.library.map(([x, y]) => x + ',' + y)), seen = new Set(['30,10']), q = [[30, 10]];
+  const locked = new Set(Campus.GATES.library.map(([x, y]) => x + ',' + y)), seen = new Set(['36,10']), q = [[36, 10]];
   while (q.length) { const [x, y] = q.shift(); for (const [dx, dy] of [[1,0],[-1,0],[0,1],[0,-1]]) { const k = (x+dx) + ',' + (y+dy); if (CG[y+dy]?.[x+dx] === '.' && !locked.has(k) && !seen.has(k)) { seen.add(k); q.push([x+dx, y+dy]); } } }
   if ([...seen].some(k => { const [x, y] = k.split(',').map(Number); return Campus.zoneAt(x, y) === 'library'; })) throw new Error('library can be entered without the card');
   console.log('locked library: no way around');
@@ -376,6 +378,8 @@ async function play(over = {}, opt = {}) {
   // Lối tắt: đứng đúng phía thì tới được cửa, và hai phía vẫn thông bằng đường vòng
   for (const sc of Campus.SHORTCUTS) for (const [x, y] of sc.cells) if (CG[y][x] !== '.') throw new Error('shortcut cell is wall ' + sc.id);
   for (const [zone, x, y] of Campus.HIDDEN) { const z = Campus.ZONES[zone]; if (CG[z.oy + y][z.ox + x] !== '.') throw new Error('hidden ink not on floor ' + zone + ' ' + x + ',' + y); }
+  }
+  if (PART === '1') return;
   for (let i = 0; i < 30; i++) await play();
   console.log('code variants seen:', codesSeen.size);
   console.log('different hallway oddities seen:', oddSeen.size);

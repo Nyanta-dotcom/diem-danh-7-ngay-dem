@@ -91,6 +91,14 @@ export function paintFixture(g, ch, x, y, at, name) {
       if (!L && !R) { b.ball(24, 25, 8.4, 8.4, '#f4f6f6', { base: .66 }); b.box(22, 20, 5, 11, '#d0232c'); b.box(19, 23, 11, 5, '#d0232c'); }
       b.line(24, 10, 24, 18, '#e4ecee');
     });
+  } else if (ch === 'T') {   // bàn bóng bàn xi măng, dài hai ô, lưới sắt ở giữa
+    stamp(g, `T${+L}`, 48, 52, X, Y - 4, ({ face }, b) => {
+      face(L ? 12 : 26, 32, 9, 17, '#7a7a76', .42); const x0 = L ? 3 : 0, x1 = R ? 45 : 48;
+      b.poly([[x0, 8], [x1, 8], [x1, 30], [x0, 30]], '#3f7468', (i, j) => .56 - (j - 8) / 120 + (hash(i >> 2, j >> 2) > .93 ? -.14 : 0) + (hash(i, j) > .97 ? .12 : 0));
+      for (const j of [9, 28]) b.line(x0 + 1, j, x1 - 2, j, '#d8ded0'); b.line(x0, 18.5, x1, 18.5, '#9ab8a8'); if (L) b.line(4, 9, 4, 28, '#d8ded0'); if (R) b.line(43, 9, 43, 28, '#d8ded0');
+      face(x0, 30, x1 - x0, 6, '#8c8c86', .5);
+      if (R) { face(0, 1, 2, 29, '#5a626c', .6); } else { face(46, 1, 2, 29, '#7a828c', .6); }
+    });
   } else if (ch === 'Q') {
     stamp(g, 'Q', 48, 48, X, Y, ({ face }, b) => { for (const px of [9, 36]) { face(px, 34, 3, 12, '#5e676c', .5); face(px - 2, 44, 7, 2, '#5e676c', .6); } b.poly([[9, 6], [39, 6], [41, 25], [7, 25]], '#2f63bc', (i, j) => .62 - (j - 6) / 90 - (i - 9) / 160 + (j < 8 ? .16 : 0)); for (let i = 0; i < 3; i++) b.line(18 + i * 5, 11, 18 + i * 5, 19, '#1c3f80'); b.poly([[5, 25], [43, 25], [45, 34], [3, 34]], '#3a76d8', (i, j) => .76 - (j - 25) / 40); face(3, 34, 42, 4, '#234a90', .4); });
   }
@@ -98,18 +106,20 @@ export function paintFixture(g, ch, x, y, at, name) {
 
 // Mặt tường: chỉ ô có sàn ngay bên dưới mới thấy mặt trước, còn lại là nóc tường tối
 export function paintWall(g, x, y, at, name) {
-  const X = x * 48, Y = y * 48, front = at(x, y + 1) !== '#' && y < 12, r = hash(x * 3 + 1, y + name.length * 5), inner = x > 0 && x < 19;
+  const X = x * 48, Y = y * 48, front = !'#W'.includes(at(x, y + 1)) && y < 12, r = hash(x * 3 + 1, y + name.length * 5), inner = x > 0 && x < 19;
   if (!front) {
     const edge = ['#', undefined].includes(at(x, y + 1)) ? 0 : 1;
     stamp(g, `top|${name === 'ham'}|${Math.floor(r * 5)}|${edge}`, 48, 48, X, Y, (f, b) => b.poly([[0, 0], [48, 0], [48, 48], [0, 48]], name === 'ham' ? '#17151b' : '#1d1a27', (i, j) => .42 + (hash(i >> 2, (j >> 2) + r * 90) > .9 ? .1 : 0) + (hash(i >> 1, (j >> 1) + r * 50) > .95 ? -.12 : 0) + (j % 16 === 0 || (i + (j >> 4) % 2 * 12) % 24 === 0 ? -.1 : 0)), 0);
     return;
   }
-  const kind = name === 'wc' ? (at(x, y + 1) === 'N' ? 'guong' : x === 15 ? 'bien' : 'gach')
+  const kind = name === 'wc' ? (at(x, y + 1) === 'N' ? 'guong' : y > 0 ? 'gach' : x === 15 ? 'bien' : 'gach')
+    : name === 'hall' ? (y !== 3 ? 'tron' : x === 4 || x === 14 ? 'cua' : r < .4 ? 'giay' : 'tron')
+    : name === 'classroom' || name === 'yard' || name === 'backyard' ? (inner && y === 0 && r < .4 && name === 'classroom' ? 'giay' : 'tron')
     : name === 'room' ? (x === 4 || x === 8 ? 'cuaso' : x === 15 ? 'thap' : x === 12 ? 'bang' : 'tron')
       : name === 'ham' ? (r < .4 ? 'ong' : 'tron') : inner && r < .3 ? 'cuaso' : inner && r < .44 ? 'giay' : 'tron';
   stamp(g, `w|${name}|${kind}|${Math.floor(r * 7)}`, 48, 48, X, Y, ({ face }, b) => {
-    const base = { wc: '#cfdcdf', room: '#dde8e2', hall: '#c9cfd6', library: '#5c3a34', ham: '#34303a', classroom: '#b3a27c', nhaxe: '#6a6872' }[name] || '#8a7f8a';
-    const low = { wc: '#2f7a8a', room: '#7fbaa2', hall: '#2f5ea8', library: '#3e2420', ham: '#26232b', classroom: '#4c6a5a', nhaxe: '#4a4854' }[name] || '#4a4458';
+    const base = { wc: '#cfdcdf', room: '#dde8e2', hall: '#c9cfd6', library: '#5c3a34', ham: '#34303a', classroom: '#b3a27c', nhaxe: '#6a6872', yard: '#cdb780', backyard: '#cdb780' }[name] || '#8a7f8a';
+    const low = { wc: '#2f7a8a', room: '#7fbaa2', hall: '#2f5ea8', library: '#3e2420', ham: '#26232b', classroom: '#4c6a5a', nhaxe: '#4a4854', yard: '#8c6a48', backyard: '#8c6a48' }[name] || '#4a4458';
     const dirt = (i, j) => (hash(Math.floor(i / 1.6) + r * 200, 4) > .84 && j < 14 + hash(i, 6) * 22 ? -.09 : 0) + (hash((i >> 2) + r * 70, j >> 2) > .95 ? -.08 : 0);
     b.poly([[0, 0], [48, 0], [48, 48], [0, 48]], base, (i, j) => .6 - j / 260 + dirt(i, j) + (name === 'wc' && (j % 12 === 0 || (i + (j / 12 | 0) % 2 * 8) % 16 === 0) ? -.14 : 0) + (name === 'ham' && (j % 12 === 0 || (i + (j / 12 | 0) % 2 * 12) % 24 === 0) ? -.12 : 0));
     b.poly([[0, 32], [48, 32], [48, 44], [0, 44]], low, (i, j) => .54 - (j - 32) / 90 + (name === 'library' || name === 'classroom' ? (i % 16 === 0 ? -.2 : i % 16 === 1 ? .16 : 0) : 0) + dirt(i, j));
@@ -119,9 +129,11 @@ export function paintWall(g, x, y, at, name) {
     if (kind === 'cuaso') {   // cửa sổ kính, ngoài trời mưa
       face(7, 6, 35, 25, name === 'room' ? '#8a989e' : '#6a5a46', .6); b.poly([[10, 9], [39, 9], [39, 28], [10, 28]], '#1c2c50', (i, j) => .5 - (j - 9) / 90 + (hash(i, j >> 2) > .93 ? .3 : 0) + ((i + j) % 21 < 3 ? .14 : 0)); b.box(24, 9, 2, 19, name === 'room' ? '#8a989e' : '#6a5a46'); b.line(10, 18, 38, 18, name === 'room' ? '#8a989e' : '#5a4a3a'); face(5, 30, 39, 3, '#b8b0a0', .7);
       if (name === 'room') for (const [a, c] of [[9, 16], [34, 41]]) b.poly([[a, 6], [c, 6], [c - 1, 30], [a + 1, 30]], '#e0d2ba', (i) => .6 + Math.sin(i * 1.3) * .16);
+    } else if (kind === 'cua') {   // phòng học khác, đã khóa
+      face(6, 7, 37, 41, '#d6dbe2', .6); face(9, 10, 31, 38, '#3f6a9a', .5, rust); for (const cx of [11, 26]) { b.poly([[cx, 13], [cx + 12, 13], [cx + 12, 27], [cx, 27]], '#141c2c', (i, j) => .36 + ((i + j) % 17 < 3 ? .2 : 0)); face(cx, 31, 12, 14, '#355a86', .5); } b.line(24, 10, 24, 47, '#223a5a'); b.box(21, 30, 7, 3, '#c8ccd2'); face(22, 32, 5, 6, '#c8a24a', .62);
     } else if (kind === 'giay') { b.poly([[14, 11], [30, 10], [31, 27], [15, 28]], '#e6dcc0', .66); b.line(17, 14, 27, 13.6, '#a8202c'); for (const j of [17, 20, 23]) b.line(17, j, 28 - j % 4, j - .4, '#7a7466'); b.dot(22, 11, '#d8343a'); b.poly([[34, 14], [42, 13], [43, 23], [35, 24]], '#c8d4e0', .6); b.line(36, 17, 41, 16.6, '#4a5a78'); }
     else if (kind === 'guong') { face(5, 6, 38, 36, '#7e8a92', .6); b.poly([[8, 9], [40, 9], [40, 39], [8, 39]], '#7fa4b8', (i, j) => .52 + ((i + j) % 27 < 5 ? .22 : (i + j) % 27 < 8 ? .09 : 0) - j / 220); if (r > .66) { let i = 30, j = 10; for (let k = 0; k < 26; k++) { b.dot(i, j, k % 4 ? '#e4f4fc' : '#33505e'); j++; i += hash(k, x) > .5 ? 1 : -1; } } }
-    else if (kind === 'bien') { face(4, 8, 40, 22, '#1f5a8a', .6); b.box(10, 12, 2, 13, '#ffffff'); b.box(18, 12, 2, 13, '#ffffff'); for (let k = 0; k < 7; k++) { b.dot(12 + k * .9, 13 + k * 1.7, '#ffffff'); } b.limb(30, 13, 1, 26, 16, 1, '#ffffff'); b.limb(26, 16, 1, 26, 21, 1, '#ffffff'); b.limb(26, 21, 1, 32, 24, 1, '#ffffff'); b.limb(30, 13, 1, 34, 13, 1, '#ffffff'); }
+    else if (kind === 'bien') { face(4, 8, 40, 22, '#1f5a8a', .6); for (const [a, c, d, e] of [[8, 13, 11, 24], [11, 24, 14, 16], [14, 16, 17, 24], [17, 24, 20, 13]]) b.limb(a, c, 1, d, e, 1, '#ffffff'); b.limb(30, 13, 1, 26, 16, 1, '#ffffff'); b.limb(26, 16, 1, 26, 21, 1, '#ffffff'); b.limb(26, 21, 1, 32, 24, 1, '#ffffff'); b.limb(30, 13, 1, 34, 13, 1, '#ffffff'); }
     else if (kind === 'thap') { face(6, 6, 36, 25, '#f6f8f8', .7); b.box(20, 9, 8, 19, '#d0232c'); b.box(14, 14, 20, 8, '#d0232c'); b.line(20, 9, 27, 9, '#f07a78'); }
     else if (kind === 'bang') { face(9, 7, 31, 23, '#e4eef2', .7); b.line(12, 11, 34, 11, '#d0232c'); for (const j of [15, 18, 21, 24]) b.line(12, j, 24 + j % 5, j, '#7a8a94'); b.poly([[30, 15], [37, 15], [37, 26], [30, 26]], '#7fbaa2', .6); }
     else if (kind === 'ong') { b.limb(-2, 18, 3.4, 50, 18, 3.4, '#6a5240', { tex: rust }); b.box(12, 14, 3, 8, '#4a3a30'); b.box(36, 14, 3, 8, '#4a3a30'); if (r < .16) for (let k = 0; k < 16; k++) b.dot(26, 22 + k, k % 5 ? '#5a4030' : '#7ab0c8'); }

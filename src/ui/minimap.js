@@ -25,6 +25,10 @@ export function createMinimap(api) {
     }
     for (const e of api.ents) if (e.lock) { x.fillStyle = '#b51e28'; x.beginPath(); x.arc((e.x + .5) * scale, (e.y + .5) * scale, 10, 0, 7); x.fill(); x.drawImage(iconCanvas('🔒'), (e.x + .5) * scale - 8, (e.y + .5) * scale - 8.5, 16, 16); }
     if (api.campusMode) {
+      // Tên sông, tên đường: để biết trường quay mặt về đâu
+      const side = (str, cx, cy, turn, color, size) => { x.save(); x.translate(cx * scale, cy * scale); x.rotate(turn); x.font = `italic bold ${Math.round(scale * size)}px "Segoe UI", sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineWidth = 3; x.strokeStyle = '#05070ed0'; x.strokeText(str, 0, 0); x.fillStyle = color; x.fillText(str, 0, 0); x.restore(); };
+      side('SÔNG HÀN', 1.5, 13, -Math.PI / 2, '#8fc4ff', 1.5); side('đường Bến Sông', 4.6, 24, -Math.PI / 2, '#f0e6c8', 1.15);
+      side('đường Hoa Phượng', 16, .95, 0, '#f0e6c8', 1.15); side('Cổng trường', 36, .95, 0, '#ffd24a', 1.15); side('Cổng phụ', 5.7, 34, -Math.PI / 2, '#ffd24a', 1);
       x.font = `bold ${Math.max(8, Math.round(scale * 1.9))}px "Segoe UI", sans-serif`; x.textAlign = 'center';
       for (const z of Object.values(Campus.ZONES)) {
         // Bảng tên phòng, phòng đang đứng viền vàng

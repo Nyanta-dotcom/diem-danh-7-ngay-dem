@@ -1,7 +1,9 @@
 // Hình pixel: nhân vật, đồ vật và nền bản đồ.
 // Mỗi ô rộng 16 x 16 điểm, khi vẽ ra màn hình được phóng to 3 lần.
 import { Campus } from './campus.js';
-import { applyDetail } from './detail.js';
+import { applyDetail, gardenWalk, lampPost } from './detail.js';
+import { paintDoorway, paintFacade, paintRoof, paintSideGate, paintStreets, rooftop, streetSign } from './outside.js';
+import { STREET } from './lights.js';
 import { foliage } from './foliage.js';
 import { paintFurniture, paintNook, PAINTED } from './furniture.js';
 import { paintFixture, paintWall, paintBlackboard, paintPlanks } from './rooms.js';
@@ -253,61 +255,31 @@ export const Sprites = (() => {
     return out;
   }
 
-  // Tán cây pixel nhiều tầng ở độ phân giải 48x48 (thay thế khối tròn phẳng)
-  function hdTree(g, X, Y, rnd, small = false) {
-    const sc = small ? .75 : 1;
-    const leaf = (ox, oy, w, h, col) => { g.fillStyle = col; g.fillRect(Math.round(X + ox * sc), Math.round(Y + oy * sc), Math.round(w * sc), Math.round(h * sc)); };
-    leaf(6, 36, 36, 10, 'rgba(8,14,8,.42)');
-    const blobs = [[8, 18, 14, 14], [24, 16, 16, 16], [14, 8, 20, 16], [6, 22, 12, 12], [28, 22, 14, 12]];
-    for (const [bx, by, bw, bh] of blobs) leaf(bx - 1, by - 1, bw + 2, bh + 2, '#0b160a');
-    for (const [bx, by, bw, bh] of blobs) leaf(bx, by, bw, bh, '#1b3418');
-    for (let i = 0; i < (small ? 7 : 12); i++) {
-      const lx = 8 + (rnd() * 24 | 0), ly = 6 + (rnd() * 20 | 0);
-      leaf(lx, ly, 8, 6, i % 3 === 0 ? '#3a6830' : '#294c24');
-      if (ly < 18) leaf(lx + 1, ly + 1, 4, 3, '#528640');
-    }
-  }
-
   // Nền bản đồ 1:1 (960 x 624, 48px/ô): vẽ nền chuẩn 3x rồi phủ vân vật liệu, bóng đổ tường và lá cây HD
-  // tag: phân biệt bản đã sửa lưới (trên bản đồ trường) với bản vẽ riêng của phòng đó
-  function map(name, grid, night, tag = '') {
-    if (name !== 'yard') night = true;   // chỉ mặt tiền ngoài sân đổi theo sáng tối; phòng khác dùng chung một nền
-    const key = `map|${name}|${night}|${tag}`;
+  // around: phòng nằm trên bản đồ trường ({ G, ox, oy }): lấy lưới đã trổ cửa, nhìn được cả ô của khu bên cạnh
+  function map(name, grid, night, around = null) {
+    if (name !== 'backyard') night = true;   // chỉ cửa sổ mặt sau tòa nhà đổi theo sáng tối; phòng khác dùng chung một nền
+    const key = `map|${name}|${night}|${+!!around}`;
     if (cache.has(key)) return cache.get(key);
     const c = canvas(960, 624), g = c.getContext('2d'), p = pen(g);
     let seed = 1234 + name.length * 977;
     const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-    const at = (x, y) => (grid[y] || '')[x] || '#';
-    const circle = (x, y, r, col) => { g.fillStyle = col; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
+    const at = around ? (x, y) => (around.G[y + around.oy] || '')[x + around.ox] || '#' : (x, y) => (grid[y] || '')[x] || '#';
     g.save();
     g.scale(3, 3);
 
     function floor(x, y) {
       const X = x * 16, Y = y * 16, ch = at(x, y);
-      if (ch === 'R') {
-        // Đường nhựa: Hoa Phượng chạy ngang phía trên, Bến Sông chạy dọc bên phải
-        p(X, Y, 16, 16, '#3a3c40');
-        for (let i = 0; i < 5; i++) p(X + (rnd() * 15 | 0), Y + (rnd() * 15 | 0), 1, 1, '#4a4c50');
-        if (y === 0 && x < 18 && x % 2 === 0) p(X + 3, Y + 7, 10, 2, '#d8d4c0');
-        if (x === 18 && y > 0 && y % 2 === 1) p(X + 15, Y + 3, 2, 10, '#d8d4c0');
-        if (x === 18 && y > 0) p(X, Y, 1, 16, '#8a8a84');
-        if (y === 0 && x < 18) p(X, Y + 15, 16, 1, '#8a8a84');
+      if ('RWEA~'.includes(ch)) { p(X, Y, 16, 16, '#4a4c50'); return; }   // vẽ sau, ở lớp 48 điểm
+      if ((name === 'yard' && y === 12) || (name === 'backyard' && y === 0)) {   // sảnh: gạch hành lang, bậc thềm
+        for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) p(X + i * 8, Y + j * 8, 8, 8, (i + j) % 2 ? '#8e9284' : '#a3a596');
+        for (let k = 0; k < 3; k++) { const sy = name === 'yard' ? Y + k * 3 : Y + 13 - k * 3; p(X, sy, 16, 2, ['#c8c4b8', '#b4b0a4', '#a29e92'][k]); p(X, sy + 2, 16, 1, '#5a574e'); }
         return;
       }
-      if (ch === 'W' || ch === 'E') {
-        // Mặt tiền tòa nhà: dải xanh dương và trắng
-        p(X, Y, 16, 16, '#e4e8ee');
-        p(X, Y, 16, 3, '#2f5ea8'); p(X, Y + 9, 16, 2, '#2f5ea8');
-        if (ch === 'E') {
-          p(X, Y + 3, 16, 2, '#c8ccd4');
-          p(X + 1, Y + 5, 14, 11, night ? '#26384a' : '#7a9ab4'); p(X + 8, Y + 5, 1, 11, '#c8ccd4');
-          p(X + 2, Y + 6, 3, 1, '#b8d0e0');
-        } else {
-          p(X + 3, Y + 4, 10, 4, '#1a2a40');
-          if (night && rnd() < .3) p(X + 4, Y + 5, 8, 2, '#e8c870');
-          else p(X + 4, Y + 4, 3, 1, '#5a7a98');
-          p(X + 3, Y + 12, 10, 3, '#1a2a40');
-        }
+      if (name === 'yard' && (x === 9 || x === 10)) {   // trục chính từ cổng vào sảnh: đá xanh lát thẳng hàng
+        p(X, Y, 16, 16, '#625c54');
+        for (const j of [0, 8]) p(X + (x === 9 ? 1 : 0), Y + j, 15, 7, rgb([0xae, 0xa8, 0x9a], .9 + rnd() * .16));
+        p(X + (x === 9 ? 0 : 15), Y, 1, 16, '#4c4840');
         return;
       }
       if (name === 'yard') {
@@ -347,6 +319,14 @@ export const Sprites = (() => {
         for (let i = 0; i < 6; i++) p(X + (rnd() * 15 | 0), Y + (rnd() * 15 | 0), 2, 1, rnd() < .5 ? '#323236' : '#46464a');
         if (rnd() < .12) { p(X + 3, Y + 6, 9, 4, '#2a3444'); p(X + 4, Y + 7, 3, 1, '#4a5a70'); }
         if (rnd() < .15) p(X + (rnd() * 10 | 0), Y + (rnd() * 14 | 0), 5, 1, '#2a2a2e');
+      } else if (name === 'backyard') {   // nền xi măng đổ từng ô lớn, cỏ mọc kẽ nứt
+        p(X, Y, 16, 16, rgb([0x80, 0x82, 0x7c], .93 + ((x >> 1) * 7 + (y >> 1) * 5) % 4 * .035));
+        for (let i = 0; i < 7; i++) p(X + (rnd() * 15 | 0), Y + (rnd() * 15 | 0), 2, 1, rnd() < .5 ? '#73756f' : '#8d8f88');
+        if (x % 2) p(X + 15, Y, 1, 16, '#5a5c56'); if (y % 2) p(X, Y + 15, 16, 1, '#5a5c56');
+        if (rnd() < .22) p(X + (rnd() * 14 | 0), Y + (y % 2 ? 14 : rnd() * 14 | 0), 2, 2, '#4c6a3a');
+      } else if (name === 'garden' && gardenWalk(x, y)) {   // lối đi lát đá trong vườn
+        p(X, Y, 16, 16, '#4c5a3c');
+        for (const [sx, sy, w, h] of (x + y) % 2 ? [[1, 1, 8, 6], [10, 1, 5, 6], [1, 8, 5, 7], [7, 8, 8, 7]] : [[1, 1, 5, 7], [7, 1, 8, 5], [1, 9, 8, 6], [10, 7, 5, 8]]) { const k = .86 + rnd() * .2; p(X + sx, Y + sy, w, h, rgb([0x9c, 0x98, 0x8a], k)); p(X + sx, Y + sy, w, 1, rgb([0xb4, 0xb0, 0xa0], k)); }
       } else if (name === 'garden') {
         p(X, Y, 16, 16, '#3d6634');
         for (let i = 0; i < 10; i++) p(X + (rnd() * 15 | 0), Y + (rnd() * 15 | 0), 1, 2, rnd() < .5 ? '#2f5228' : '#4f7d42');
@@ -371,8 +351,12 @@ export const Sprites = (() => {
     if (name === 'classroom' || name === 'kho' || name === 'secret') paintPlanks(g, 960, 624);
     for (let y = 0; y < 13; y++) for (let x = 0; x < 20; x++) if (at(x, y) === '#') paintWall(g, x, y, at, name);
     if (name === 'classroom') paintBlackboard(g, 6 * 48, 1);
-    for (let y = 0; y < 13; y++) for (let x = 0; x < 20; x++) if (!'#.RWEGPMF'.includes(at(x, y))) paintFixture(g, at(x, y), x, y, at, name);
+    for (let y = 0; y < 13; y++) for (let x = 0; x < 20; x++) if (!'#.RWEGPMFA~'.includes(at(x, y))) paintFixture(g, at(x, y), x, y, at, name);
     applyDetail(g, name, at, rnd);
+    for (let x = 0; x < 20; x++) {
+      if (name === 'yard' && 'WE'.includes(at(x, 12))) paintRoof(g, x, 12, 'n', false, 'top');
+      if (name === 'backyard' && 'WE'.includes(at(x, 0))) paintFacade(g, x * 48, 0, x, !night);
+    }
     cache.set(key, c);
     return c;
   }
@@ -382,118 +366,29 @@ export const Sprites = (() => {
     const names = Object.keys(Campus.ZONES);
     const key = 'campus|' + names.map(n => (nightOf(n) ? 1 : 0)).join('');
     if (cache.has(key)) return cache.get(key);
-    const c = canvas(Campus.W * 48, Campus.H * 48), g = c.getContext('2d'), p = pen(g);
-    const lane = new Set();
-    for (const [x1, y1, x2, y2] of Campus.PATHS) for (let y = y1; y <= y2; y++) for (let x = x1; x <= x2; x++) lane.add(x + ',' + y);
-    const ground = {};
-    for (const n of names) {
-      const z = Campus.ZONES[n];
-      const src = z.map === 'garden' ? Campus.GARDEN : maps[z.map];
-      ground[n] = src.map((row, y) => [...row].map((c, x) =>
-        (c === 'G' && x > 0 && x < 19 && y > 0 && y < 12 && lane.has((z.ox + x) + ',' + (z.oy + y)) ? '.' : c)).join(''));
-      const changed = ground[n].some((row, y) => row !== src[y]);
-      g.drawImage(map(z.map, ground[n], nightOf(n), changed ? 'campus' : ''), z.ox * 48, z.oy * 48);
-    }
-    const G = Campus.grid(maps);
-    let seed = 99;
-    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-    const wallAt = (x, y) => !G[y] || G[y][x] === undefined || G[y][x] === '#';
-    const dot = (x, y, r, col) => { g.fillStyle = col; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
-    const deepTrees = [];
+    const c = canvas(Campus.W * 48, Campus.H * 48), g = c.getContext('2d'), G = Campus.grid(maps);
+    paintStreets(g, Campus.W, Campus.H, STREET.lamps);
+    for (const n of names) { const z = Campus.ZONES[n]; g.drawImage(map(z.map, Campus.sourceOf(maps, z), nightOf(n), { G, ox: z.ox, oy: z.oy }), z.ox * 48, z.oy * 48); }
 
-    g.save();
-    g.scale(3, 3);
-    // Ô tường nằm sâu (xung quanh toàn tường) vẽ thành vườn cỏ, bụi cây, vũng nước
-    for (let y = 0; y < Campus.H; y++) for (let x = 0; x < Campus.W; x++) {
-      let deep = true;
-      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (!wallAt(x + dx, y + dy)) deep = false;
-      if (!deep) continue;
-      const X = x * 16, Y = y * 16;
-      p(X, Y, 16, 16, '#1c2a1e');
-      for (let i = 0; i < 7; i++) p(X + (rnd() * 15 | 0), Y + (rnd() * 14 | 0), 1, 2, rnd() < .5 ? '#25382a' : '#152018');
-      const r = rnd();
-      if (r < .13) deepTrees.push([x * 48, y * 48]);
-      else if (r < .17) { dot(X + 5, Y + 8, 2, '#55584e'); dot(X + 10, Y + 10, 3, '#43463e'); dot(X + 9, Y + 9, 1, '#6a6e62'); }
-      else if (r < .21) { p(X + 3, Y + 7, 9, 4, '#223040'); p(X + 5, Y + 6, 5, 6, '#223040'); p(X + 5, Y + 8, 3, 1, '#4a6078'); }
-      else if (r < .23) { p(X + 4, Y + 5, 2, 2, '#8a8aa8'); p(X + 10, Y + 9, 2, 2, '#a89a60'); }
+    // Mái tòa nhà chính: các ô tường nằm sâu hai bên hành lang, nóc chạy ngang, hai mái đổ về hai sân
+    const solid = (x, y) => '#WG'.includes((G[y] || '')[x] || '#'), { ox, oy } = Campus.ZONES.hall;
+    const deep = (x, y) => { for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if (!solid(x + i, y + j)) return false; return true; };
+    for (const y of [0, 1, 2, 9, 10, 11, 12]) for (let x = 0; x < 20; x++) {
+      if (!deep(ox + x, oy + y) && !(y === 12 && solid(ox + x, oy + 12) && solid(ox + x, oy + 11) && x !== 8 && x !== 11)) continue;
+      paintRoof(g, ox + x, oy + y, y === 0 || y < 3 && y > 8 ? 'n' : y === 9 ? 'n' : 's', y === 1 || y === 10, y === 12 ? 'bottom' : '');
     }
-    // Lối nối các khu. Chỉ lát ở chỗ vốn là tường hay đồ đạc: nền sẵn có của phòng thì giữ nguyên.
-    const outdoor = new Set(), indoor = new Set();
-    Campus.PATHS.forEach(([x1, y1, x2, y2], i) => {
-      for (let y = y1; y <= y2; y++) for (let x = x1; x <= x2; x++) (Campus.OUTDOOR.includes(i) ? outdoor : indoor).add(x + ',' + y);
-    });
-    const carved = (x, y) => {
-      const n = Campus.zoneAt(x, y);
-      if (!n) return true;
-      const z = Campus.ZONES[n];
-      return ground[n][y - z.oy][x - z.ox] !== '.';
-    };
-    // Hành lang trong nhà được tường bao quanh, không để trống ra vườn
-    for (const k of indoor) {
-      const [x, y] = k.split(',').map(Number);
-      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
-        if (!wallAt(x + dx, y + dy)) continue;
-        const X = (x + dx) * 16, Y = (y + dy) * 16;
-        p(X, Y, 16, 16, '#2b2637'); p(X, Y, 16, 1, '#48425c'); p(X, Y + 5, 16, 1, '#211d2b'); p(X, Y + 10, 16, 1, '#211d2b'); p(X + ((x + dx) % 2 ? 5 : 11), Y + 1, 1, 4, '#211d2b'); p(X + ((x + dx) % 2 ? 11 : 4), Y + 6, 1, 4, '#211d2b'); p(X, Y + 15, 16, 1, '#17141f');
-      }
-    }
-    for (const k of [...outdoor, ...indoor]) {
-      const [x, y] = k.split(',').map(Number), X = x * 16, Y = y * 16, out = outdoor.has(k);
-      if (!carved(x, y)) continue;
-      for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) {
-        if (out) {   // đá lát ngoài trời
-          p(X + i * 8, Y + j * 8, 8, 8, (i + j) % 2 ? '#8c877c' : '#a09a8d');
-          p(X + i * 8, Y + j * 8 + 7, 8, 1, '#6a655b'); p(X + i * 8 + 7, Y + j * 8, 1, 8, '#6a655b');
-        } else {     // gạch hành lang trong nhà
-          p(X + i * 8, Y + j * 8, 8, 8, (i + j) % 2 ? '#8e9284' : '#a3a596');
-          p(X + i * 8, Y + j * 8, 8, 1, '#00000022'); p(X + i * 8, Y + j * 8, 1, 8, '#00000022');
-        }
-      }
-      if (out && rnd() < .3) p(X + (rnd() * 12 | 0), Y + (rnd() * 12 | 0), 3, 1, '#5f6a50');
-      const edge = out ? '#4f5a44' : '#2a2430';
-      if (wallAt(x - 1, y)) p(X, Y, 2, 16, edge);
-      if (wallAt(x + 1, y)) p(X + 14, Y, 2, 16, edge);
-      if (wallAt(x, y - 1)) p(X, Y, 16, 2, edge);
-      if (wallAt(x, y + 1)) p(X, Y + 14, 16, 2, edge);
-    }
-    // Đèn và chậu cây đặt cạnh lối ngoài trời (đặt trên ô tường nên không chặn đường)
-    let n2 = 0;
-    for (const key2 of outdoor) {
-      const [x, y] = key2.split(',').map(Number);
-      for (const dx of [-1, 1]) {
-        if (!wallAt(x + dx, y) || ++n2 % 2) continue;
-        const X = (x + dx) * 16, Y = y * 16;
-        if (n2 % 4) {
-          dot(X + 8, Y + 4, 8, '#ffdc8028'); p(X + 7, Y + 4, 2, 11, '#3a3a40'); p(X + 5, Y + 1, 6, 4, '#2a2a30'); p(X + 6, Y + 2, 4, 3, '#ffe9a0');
-        } else {
-          p(X + 5, Y + 10, 6, 5, '#a8603a'); dot(X + 8, Y + 8, 4, '#2f6a2a'); dot(X + 7, Y + 6, 2, '#4a8a3a');
-        }
-      }
-    }
-    // Khung cửa: gỗ (trong nhà), xanh trắng của tòa nhà (ra vào), cổng sắt (ngoài trời)
-    const FRAME = { indoor: ['#5a3a22', '#8a5f38', '#8a5f38'], entry: ['#d6dbe2', '#2f5ea8', '#7fa6c8'], gate: ['#2a2e34', '#5a626c', '#9aa0a8'] };
-    for (const [axis, x, y, len, style] of Campus.DOORWAYS) {
-      const [post, top, leaf] = FRAME[style], X = x * 16, Y = y * 16, L = len * 16;
-      if (axis === 'h') {
-        p(X - 3, Y - 4, 4, 20, post); p(X + L - 1, Y - 4, 4, 20, post); p(X - 3, Y - 4, L + 6, 4, top);
-        if (style === 'gate') for (const bx of [X + 2, X + 5, X + L - 6, X + L - 3]) p(bx, Y, 1, 14, leaf);
-        else { p(X + 1, Y, 3, 14, leaf); p(X + L - 4, Y, 3, 14, leaf); }
-        p(X + 1, Y + 14, L - 2, 2, '#00000050');
-      } else {
-        p(X - 4, Y - 3, 8, 5, post); p(X - 4, Y + L - 2, 8, 5, post); p(X - 4, Y - 4, 8, 2, top);
-        p(X - 1, Y + 2, 2, L - 4, '#00000050');
-        p(X + 3, Y + 1, 9, 2, leaf); p(X + 3, Y + L - 3, 9, 2, leaf);
-      }
-    }
-    g.restore();
+    for (const [kind, x, y] of [['tank', 2, 0], ['tank', 3, 0], ['ac', 6, 1], ['vent', 13, 0], ['ac', 16, 1], ['ac', 17, 1], ['vent', 3, 10], ['ac', 6, 10], ['tank', 14, 9], ['vent', 17, 10]]) rooftop(g, kind, ox + x, oy + y);
 
-    for (const [tx, ty] of deepTrees) hdTree(g, tx, ty, rnd, true);
+    for (const d of Campus.DOORWAYS) paintDoorway(g, d);
+    { const z = Campus.ZONES.nhaxe; paintSideGate(g, z.ox * 48, (z.oy + 5) * 48); }
+    { const z = Campus.ZONES.yard; streetSign(g, (z.ox + 14) * 48, z.oy * 48 - 8, 'Đường HOA PHƯỢNG'); }
+    for (const [x, y] of STREET.lamps) lampPost(g, x * 48, y * 48);
     cache.set(key, c);
     return c;
   }
 
   // Cổng trường: hai trụ gạch có đèn, cánh sắt rộng 2 ô, biển tên.
-  const GATE = { x: 7 * 16 - 24, y: 0, lamps: [[19, 8], [61, 8]], guide: [4, 6, 8, 10].map(row => [8 * 16, row * 16]) };
+  const GATE = { x: 9 * 16 - 24, y: 0, lamps: [[19, 8], [61, 8]], guide: [3.4, 5, 8.6, 10.4].map(row => [10 * 16, row * 16]) };
   function gate(open) {
     const key = 'gate|' + !!open;
     if (cache.has(key)) return cache.get(key);

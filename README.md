@@ -88,7 +88,7 @@ Vòng đỏ lan quanh chấm nghĩa là **nó đã thấy bạn**.
 
 | | |
 | :--- | :--- |
-| 🗺️ **Cả trường là một bản đồ** | lớp học, hành lang, thư viện, sân, vườn, nhà xe, phòng y tế |
+| 🗺️ **Cả trường là một bản đồ** | đi liền mạch từ cổng qua sân, hành lang, ra sân sau; có lối tắt phải tự mở |
 | 🫁 **Ba trò nín thở ngẫu nhiên** | thanh lực, vòng củ hành, bấm mũi tên |
 | 🔦 **Sinh tồn** | máu, thể lực, pin đèn, thuốc, lon rỗng để ném dụ quái |
 | 🔍 **Điều tra thật sự** | đồ lấp lánh, sổ tay, hồ sơ, ghép đồ, trình chứng cứ, lòng tin |
@@ -97,6 +97,10 @@ Vòng đỏ lan quanh chấm nghĩa là **nó đã thấy bạn**.
 | 🎬 **Cắt cảnh và cảnh chết** | máy quay lia, sấm chớp; chết theo đúng tình huống |
 | 🏆 **Chơi lại** | 4 kết thúc (1 bí mật), xếp hạng, New Game+, thử thách Ác mộng, phòng ảnh |
 | ⚙️ **Tùy chỉnh** | ba độ khó, âm lượng, tốc độ chữ, nhiễu hạt |
+
+<p align="center">
+  <img src="readme/ban-do.jpg" alt="Bản đồ trường: sông Hàn và đường Bến Sông bên trái, đường Hoa Phượng phía trên, chín khu của trường" width="660">
+</p>
 
 <a id="dieu-khien"></a>
 
@@ -201,6 +205,7 @@ diem-danh-7-ngay-dem/
 │       ├── people.js, monsters.js      # Nhân vật và quái
 │       ├── furniture.js, rooms.js      # Đồ vật, chỗ nấp, tường, bàn ghế
 │       ├── detail.js, foliage.js       # Cây, xe, vũng nước, vết bẩn
+│       ├── outside.js        # Sông Hàn, đường, mái nhà, khung cửa
 │       └── lights.js         # Đèn từng phòng
 ├── public/                   # Chép nguyên lên web
 │   ├── assets/anh/           # Ảnh chân dung trong hội thoại

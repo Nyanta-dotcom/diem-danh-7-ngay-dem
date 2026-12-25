@@ -77,8 +77,8 @@ export function createProps(api) {
     api.miniBase = null; api.held.clear(); api.snapCamera(); setMood(api.night ? 'night' : 'day'); api.refreshObjective(); SOUNDS.open();
   }
 
-  // Trả về id vật đã chạm tới, hoặc null nếu bị bắt / hết giờ
-  function chase({ from, ids, text, seconds = 30, speed = api.cfg().ke + 6 }) {
+  // Trả về id vật đã chạm tới, hoặc null nếu bị bắt / hết giờ. from tính theo ô trong khu zone (bỏ trống: theo cả bản đồ)
+  function chase({ from, zone, ids, text, seconds = 30, speed = api.cfg().ke + 6 }) {
     return new Promise(resolve => {
       let left = seconds, tick;
       const before = wantedMood();
@@ -88,7 +88,8 @@ export function createProps(api) {
         setMood(before);
         resolve(result);
       };
-      api.monster = { x: from[0], y: from[1], next: performance.now() + 1500, speed, caught: () => { if (api.cheat.god) return; SOUNDS.scare(); finish(null); } };
+      const o = zone ? Campus.ZONES[zone] : { ox: 0, oy: 0 };
+      api.monster = { x: from[0] + o.ox, y: from[1] + o.oy, next: performance.now() + 1500, speed, caught: () => { if (api.cheat.god) return; SOUNDS.scare(); finish(null); } };
       const show = () => api.objective(`${text} (${left}s)`);
       show();
       tick = setInterval(() => { if (api.busy() || api.cheat.god) return; if (--left <= 0) { SOUNDS.scare(); finish(null); } else show(); }, 1000);

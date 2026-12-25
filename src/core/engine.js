@@ -818,6 +818,7 @@ import { setText, iconCanvas, measureRich, fillRich } from '../ui/icons.js';
   }
 
   // Cổng trường ở mép trên sân trước. lit: đèn sáng xuyên bóng đêm; open: hai cánh đã mở. Sang cảnh mới thì tắt.
+  // trail: vệt đèn dẫn đường tới cổng, mỗi điểm [khu, x, y]
   let gateState = {};
   function setMap(name, opts) {
     gateState = {};
@@ -872,8 +873,10 @@ import { setText, iconCanvas, measureRich, fillRich } from '../ui/icons.js';
       }
       for (const e of r.ents) if (e.to && e.lock) {
         const target = zoneName(def.rooms[e.to[0]]);
-        (Campus.GATES[target] || []).forEach(([x, y, kind], i) => ents.push({ id: e.id + '_' + i, kind,
-          name: e.name, x, y, lock: e.lock, consume: e.consume }));
+        // Lối tắt còn cài then thì then đã chặn rồi, khỏi khóa thêm lần nữa
+        const latched = (x, y) => Campus.SHORTCUTS.some(sc => !(state.shortcuts || []).includes(sc.id) && sc.cells.some(c => c[0] === x && c[1] === y));
+        (Campus.GATES[target] || []).forEach(([x, y, kind], i) => { if (!latched(x, y)) ents.push({ id: e.id + '_' + i, kind,
+          name: e.name, x, y, lock: e.lock, consume: e.consume }); });
       }
     }
     const [room, x, y] = def.start, start = Campus.ZONES[zoneName(def.rooms[room])];
@@ -1498,11 +1501,13 @@ import { setText, iconCanvas, measureRich, fillRich } from '../ui/icons.js';
     const flicker = .8 + .08 * Math.sin(now / 130);
     for (const [x, y] of Sprites.GATE.lamps) glowAt(at.x + (Sprites.GATE.x + x) * 3, at.y + (Sprites.GATE.y + y) * 3, 80, flicker);
     // Vệt đèn dưới đất, sáng đuổi nhau hướng về phía cổng
-    Sprites.GATE.guide.forEach(([x, y], i) => {
+    const spark = (x, y, i) => {
       const wave = .45 + .4 * Math.max(0, Math.sin(now / 180 + i * 1.4));
-      glowAt(at.x + x * 3, at.y + y * 3, 34, wave);
-      g.fillStyle = `rgba(255,224,110,${wave + .15})`; g.fillRect(at.x + x * 3 - 5, at.y + y * 3 - 5, 10, 10);
-    });
+      glowAt(x, y, 34, wave);
+      g.fillStyle = `rgba(255,224,110,${wave + .15})`; g.fillRect(x - 5, y - 5, 10, 10);
+    };
+    Sprites.GATE.guide.forEach(([x, y], i) => spark(at.x + x * 3, at.y + y * 3, i));
+    if (campusMode) (gateState.trail || []).forEach(([zone, x, y], i) => spark((Campus.ZONES[zone].ox + x + .5) * T, (Campus.ZONES[zone].oy + y + .5) * T, -i));
     g.restore();
   }
   const titleScene = createTitleScene();
@@ -1937,7 +1942,7 @@ import { setText, iconCanvas, measureRich, fillRich } from '../ui/icons.js';
     mood: setMood,
     refresh: refreshHud,
     remove: id => { ents = ents.filter(e => e.id !== id); },
-    add: e => { ents.push({ ...e }); },
+    add: ({ zone, ...e }) => { const o = zone && campusMode ? Campus.ZONES[zone] : { ox: 0, oy: 0 }; ents.push({ ...e, x: e.x + o.ox, y: e.y + o.oy }); },
     setWorld,
     focus: keys => { focusKeys = keys; },
     update: updateEnt,

@@ -33,7 +33,9 @@ src/
   data/balance.json       mọi số cân bằng
   story/  story.js puzzles.js
   world/
-    sprites.js campus.js  hình nhân vật, đồ vật, bản đồ
+    campus.js             mặt bằng trường: chín khu, lối đi, lối tắt, chỗ trốn, đồ nền (xem bên dưới)
+    sprites.js            hình nhân vật, đồ vật; ghép nền các khu thành một ảnh
+    outside.js            phần ngoài các phòng: sông Hàn, hai con đường, mái nhà, khung cửa có biển tên, cổng phụ
     brush.js              cọ điểm ảnh: khối tròn, chi, mảng tự tính sáng về 6 nấc màu
     people.js             nhân vật 60 x 60, tám khung bước, món đồ riêng của từng người
     monsters.js           ba loại quái, ba mức khó
@@ -42,6 +44,22 @@ src/
     detail.js foliage.js  cây, xe, vũng nước, vết bẩn, bóng chân tường
     lights.js             đèn từng phòng, nướng sẵn thành bản đồ sáng
 ```
+
+### Mặt bằng trường (`campus.js`)
+
+```text
+          đường Hoa Phượng ─────────── [cổng trường] ───────────────
+ sông  Bến   Phòng y tế   │  Sân trước  │  Vườn trường     phía trước
+ Hàn   Sông  Lớp học      │  Hành lang  │  Thư viện        tòa nhà chính
+     [cổng phụ] Nhà xe    │  Sân sau    │  Vệ sinh         dãy C, phía sau
+```
+
+- 66 x 41 ô: chín khu 20 x 13, thêm 2 hàng đường phía trên và 6 cột sông, đường bên trái.
+- Trục chính thẳng một mạch: cổng, sân trước, sảnh, hành lang, sân sau. Lớp học còn cửa sau mở ra nhà xe.
+- Ba lối tắt cài then một phía (`SHORTCUTS`), mỗi cái khép một vòng: thư viện và nhà vệ sinh, vườn và thư viện, phòng y tế và lớp học.
+- `GATES.library` liệt kê mọi cửa vào thư viện, kể cả lối tắt. Thêm cửa mới vào thư viện thì phải thêm vào đây; `tests/unit/story.test.js` bắt được nếu quên.
+- Cốt truyện chỉ dùng tọa độ trong từng khu kèm tên khu (`zone`), nên dời cả khu đi chỗ khác không phải sửa `story.js`.
+- `AMBIENT` chỉ được thêm mục ở cuối: số thứ tự nằm trong bản lưu của người chơi.
 
 ### Cách các module nối với engine
 

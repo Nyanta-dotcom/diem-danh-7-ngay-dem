@@ -15,7 +15,7 @@ export function createVision(api) {
     const half = list => { const out = []; for (const q of list) { while (out.length > 1 && turn(out[out.length - 2], out[out.length - 1], q) <= 0) out.pop(); out.push(q); } out.pop(); return out; };
     return half(s).concat(half(s.reverse()));
   };
-  const CASTS = 'DPMQF';   // đồ đạc đổ bóng dài khi đèn pin rọi tới
+  const CASTS = 'DPMQFT';   // đồ đạc đổ bóng dài khi đèn pin rọi tới
 
   // Vẽ đường viền vùng nhìn thấy quanh điểm (cx, cy) của khung vẽ; ox, oy là độ lệch camera
   function sightPath(ctx, cx, cy, ox, oy, max = 14) {
