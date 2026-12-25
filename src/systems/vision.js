@@ -2,9 +2,20 @@
 // Tách từ engine.js. Biến dùng chung với engine đọc qua api (xem phần api trong engine.js).
 import { Sprites } from '../world/sprites.js';
 import * as Vision from '../logic/vision.js';
+import { fillRich } from '../ui/icons.js';
 
 export function createVision(api) {
   let aimAngle = Math.PI / 2, lastConeAt = 0;
+  const SOFT = 8, soft = document.createElement('canvas');   // khung nhỏ để làm mềm rìa đèn pin
+  soft.height = 78;
+  const sg = soft.getContext('2d');
+  // Hình bao lồi của một nhóm điểm (quét từ trái sang phải)
+  const hull = pts => {
+    const s = [...pts].sort((a, b) => a[0] - b[0] || a[1] - b[1]), turn = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+    const half = list => { const out = []; for (const q of list) { while (out.length > 1 && turn(out[out.length - 2], out[out.length - 1], q) <= 0) out.pop(); out.push(q); } out.pop(); return out; };
+    return half(s).concat(half(s.reverse()));
+  };
+  const CASTS = 'DPMQF';   // đồ đạc đổ bóng dài khi đèn pin rọi tới
 
   // Vẽ đường viền vùng nhìn thấy quanh điểm (cx, cy) của khung vẽ; ox, oy là độ lệch camera
   function sightPath(ctx, cx, cy, ox, oy, max = 14) {
@@ -38,7 +49,7 @@ export function createVision(api) {
     };
     const around = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]];
     mx.clearRect(0, 0, mask.width, mask.height);
-    mx.fillStyle = '#010104fd';
+    mx.fillStyle = '#03050bfa';
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
       let show = floorSeen(x, y);
       if (!show && api.opaque(x, y)) {
@@ -70,81 +81,83 @@ export function createVision(api) {
     lastConeAt = now;
 
     const coneReach = (flicker ? 5.2 : 7.4) * (api.tier() === 'nightmare' ? .92 : 1);
-    const cone = hasCone ? Vision.castCone(api.grid, (cx + ox) / api.T, (cy + oy) / api.T, aimAngle, .5, coneReach, 56) : null;
+    const cone = hasCone ? Vision.castCone(api.grid, (cx + ox) / api.T, (cy + oy) / api.T, aimAngle, .5, coneReach, 40) : null;
     // Mở rộng nhẹ gốc chùm tia quanh vai/tay cầm đèn để không bị thắt cổ chai ở đầu nhân vật
     const perpX = -Math.sin(aimAngle) * 14, perpY = Math.cos(aimAngle) * 14;
     const backX = cx - Math.cos(aimAngle) * 6, backY = cy - Math.sin(aimAngle) * 6;
-    const traceCone = ctx => {
+    const traceCone = (ctx, rays = cone) => {
       ctx.beginPath();
       ctx.moveTo(backX - perpX, backY - perpY);
-      for (const ray of cone) ctx.lineTo(cx + Math.cos(ray.angle) * ray.dist * api.T, cy + Math.sin(ray.angle) * ray.dist * api.T);
+      for (const ray of rays) ctx.lineTo(cx + Math.cos(ray.angle) * ray.dist * api.T, cy + Math.sin(ray.angle) * ray.dist * api.T);
       ctx.lineTo(backX + perpX, backY + perpY);
       ctx.closePath();
     };
 
-    api.gl.globalCompositeOperation = 'source-over';
-    api.gl.clearRect(0, 0, api.VW, 624);
-    api.gl.fillStyle = '#010208fd'; api.gl.fillRect(0, 0, api.VW, 624);
-    api.gl.globalCompositeOperation = 'destination-out';
-    const light = api.gl.createRadialGradient(cx, cy, 24, cx, cy, r);
-    light.addColorStop(0, '#000000ff'); light.addColorStop(.62, '#000000cc'); light.addColorStop(.85, '#00000050'); light.addColorStop(1, '#00000000');
-    api.gl.fillStyle = light; api.gl.fillRect(0, 0, api.VW, 624);
-
+    // Lớp sáng có màu, nhân lên hình: nền gần như đen, mắt quen tối thấy lờ mờ xanh, đèn pin vàng ấm viền mềm
+    const gl = api.gl, reachPx = coneReach * api.T;
+    gl.globalCompositeOperation = 'source-over';
+    gl.fillStyle = '#03050b'; gl.fillRect(0, 0, api.VW, 624);
+    gl.globalCompositeOperation = 'lighter';
+    const tone = hasCone ? '206,208,226' : api.hero === 'nhien' || api.dark ? '176,190,226' : '255,232,196';
+    const near = gl.createRadialGradient(cx, cy, 16, cx, cy, r);
+    for (const [at, a] of hasCone ? [[0, .92], [.38, .72], [.62, .4], [.82, .13], [1, 0]] : [[0, 1], [.5, .8], [.82, .3], [1, 0]]) near.addColorStop(at, `rgba(${tone},${a})`);
+    gl.fillStyle = near; gl.fillRect(cx - r, cy - r, r * 2, r * 2);
     if (cone) {
-      api.gl.save();
-      traceCone(api.gl);
-      api.gl.clip();
-      const beamG = api.gl.createRadialGradient(cx, cy, 18, cx, cy, coneReach * api.T);
-      beamG.addColorStop(0, '#000000ff');
-      beamG.addColorStop(.48, '#000000ec');
-      beamG.addColorStop(.82, '#00000080');
-      beamG.addColorStop(1, '#00000000');
-      api.gl.fillStyle = beamG;
-      api.gl.fillRect(cx - coneReach * api.T, cy - coneReach * api.T, coneReach * api.T * 2, coneReach * api.T * 2);
-      api.gl.restore();
+      // Nhiều chùm lồng nhau vẽ trên khung nhỏ rồi phóng lên: rìa tia sáng tan dần, không cắt cứng, không thành bậc
+      soft.width = Math.ceil(api.VW / SOFT); sg.setTransform(1 / SOFT, 0, 0, 1 / SOFT, 0, 0);
+      sg.globalCompositeOperation = 'lighter';
+      const beam = sg.createRadialGradient(cx, cy, 10, cx, cy, reachPx);
+      for (const [at, k] of [[0, 1], [.45, .86], [.75, .42], [1, 0]]) beam.addColorStop(at, `rgba(255,228,176,${.19 * k})`);
+      sg.fillStyle = beam;
+      for (let half = .7; half > .2; half -= .07) {
+        traceCone(sg, Vision.castCone(api.grid, (cx + ox) / api.T, (cy + oy) / api.T, aimAngle, half, coneReach, Math.round(half * 70)));
+        sg.fill();
+      }
+      gl.imageSmoothingEnabled = true;
+      gl.drawImage(soft, 0, 0, soft.width * SOFT, soft.height * SOFT);
     }
+    // Chớp: cả gian phòng hiện ra trong tích tắc (chỗ khuất sau tường vẫn tối, che ở bên dưới)
+    if (api.flash > 0 && !api.menuMode) { gl.fillStyle = `rgba(120,146,215,${api.flash * (api.outdoors() ? .8 : .42)})`; gl.fillRect(0, 0, api.VW, 624); }
 
     if (api.shot && api.shot.last) {   // đang quay ai thì người đó cũng được soi
       const sx = api.shot.last[0] * api.T + api.T / 2 - ox, sy = api.shot.last[1] * api.T + api.T / 2 - oy;
       const spot = api.gl.createRadialGradient(sx, sy, 20, sx, sy, 170);
-      spot.addColorStop(0, '#000000ee'); spot.addColorStop(.7, '#00000099'); spot.addColorStop(1, '#00000000');
+      spot.addColorStop(0, 'rgba(236,226,206,.95)'); spot.addColorStop(.7, 'rgba(236,226,206,.5)'); spot.addColorStop(1, 'rgba(236,226,206,0)');
       api.gl.fillStyle = spot; api.gl.fillRect(0, 0, api.VW, 624);
     }
 
     api.gl.globalCompositeOperation = 'source-over';
     // Bóng đổ mềm sau bàn học ('D') khi rọi đèn pin tới
     if (cone) {
-      const px = cx + ox, py = cy + oy, reachPx = coneReach * api.T;
+      const px = cx + ox, py = cy + oy;
       const x0 = Math.max(0, Math.floor((px - reachPx) / api.T)), x1 = Math.ceil((px + reachPx) / api.T);
       const y0 = Math.max(0, Math.floor((py - reachPx) / api.T)), y1 = Math.ceil((py + reachPx) / api.T);
-      api.gl.fillStyle = 'rgba(2,3,10,.46)';
+      api.gl.fillStyle = 'rgba(3,5,11,.42)';
       for (let ty = y0; ty <= y1 && ty < api.grid.length; ty++) {
         const row = api.grid[ty] || '';
         for (let tx = x0; tx <= x1 && tx < row.length; tx++) {
-          if (row[tx] !== 'D') continue;
+          if (!CASTS.includes(row[tx])) continue;
           const dx = (tx + .5) * api.T - px, dy = (ty + .5) * api.T - py, d = Math.hypot(dx, dy);
           if (d < 34 || d > reachPx) continue;
           if (Math.cos(Math.atan2(dy, dx) - aimAngle) < .58) continue;
-          const nx = dx / d, ny = dy / d, rx = tx * api.T - ox + 6, ry = ty * api.T - oy + 12, rw = api.T - 12, rh = api.T - 16;
-          const len = Math.min(44, 18 + d * .12);
-          const sx = nx * len, sy = ny * len;
-          api.gl.beginPath();
-          api.gl.moveTo(rx + (nx > 0 ? rw : 0), ry + (ny > 0 ? 0 : rh));
-          api.gl.lineTo(rx + (nx > 0 ? 0 : rw), ry + (ny > 0 ? rh : 0));
-          api.gl.lineTo(rx + (nx > 0 ? 0 : rw) + sx, ry + (ny > 0 ? rh : 0) + sy);
-          api.gl.lineTo(rx + (nx > 0 ? rw : 0) + sx, ry + (ny > 0 ? 0 : rh) + sy);
-          api.gl.closePath();
-          api.gl.fill();
+          const left = tx * api.T - ox, top = ty * api.T - oy, foot = [[left + 4, top + 26], [left + 44, top + 26], [left + 44, top + 42], [left + 4, top + 42]];
+          api.gl.save();
+          api.gl.beginPath(); api.gl.rect(0, 0, api.VW, 624); api.gl.rect(left, top + 6, api.T, 36); api.gl.clip('evenodd');
+          for (const len of [30, 64]) {
+            const pts = foot.concat(foot.map(([x, y]) => { const ux = x - cx, uy = y - cy, n = Math.hypot(ux, uy) || 1; return [x + ux / n * len, y + uy / n * len]; }));
+            api.gl.beginPath(); hull(pts).forEach(([x, y], i) => api.gl[i ? 'lineTo' : 'moveTo'](x, y)); api.gl.closePath(); api.gl.fill();
+          }
+          api.gl.restore();
         }
       }
     }
 
-    if (!api.menuMode && !api.shot) shadeUnseen(cx, cy, ox, oy, Math.max(r, cone ? coneReach * api.T : 0));
-    api.layGloom();
+    if (!api.menuMode && !api.shot) shadeUnseen(cx, cy, ox, oy, api.flash > 0 ? api.VW * .62 : Math.max(r, cone ? reachPx * 1.05 : 0));
+    api.multiplyLight();
     if (api.menuMode || snuffed) return;
 
     const warm = api.g.createRadialGradient(cx, cy, 8, cx, cy, r);
-    warm.addColorStop(0, hasCone ? 'rgba(255,214,150,.08)' : 'rgba(255,214,150,.13)');
+    warm.addColorStop(0, hasCone ? 'rgba(150,170,220,.03)' : 'rgba(255,214,150,.08)');
     warm.addColorStop(1, 'rgba(255,214,150,0)');
     api.g.fillStyle = warm; api.g.fillRect(cx - r, cy - r, r * 2, r * 2);
 
@@ -154,8 +167,8 @@ export function createVision(api) {
       traceCone(api.g);
       api.g.clip();
       const tint = api.g.createRadialGradient(cx, cy, 10, cx, cy, coneReach * api.T);
-      tint.addColorStop(0, 'rgba(255,236,184,.20)');
-      tint.addColorStop(.5, 'rgba(255,212,138,.09)');
+      tint.addColorStop(0, 'rgba(255,236,184,.12)');
+      tint.addColorStop(.5, 'rgba(255,212,138,.05)');
       tint.addColorStop(1, 'rgba(255,200,120,0)');
       api.g.fillStyle = tint;
       api.g.fillRect(cx - coneReach * api.T, cy - coneReach * api.T, coneReach * api.T * 2, coneReach * api.T * 2);
@@ -217,7 +230,7 @@ export function createVision(api) {
     api.g.fillStyle = '#0b0d14eb'; api.g.strokeStyle = '#2d3242'; api.g.lineWidth = 1.5;
     api.g.beginPath(); api.g.roundRect(8, y, 224, h, 4); api.g.fill(); api.g.stroke();
     api.g.fillStyle = '#e3ac4b'; api.g.fillRect(8, y + 4, 3, h - 8);
-    api.g.font = 'bold 13px "Segoe UI", sans-serif'; api.g.fillStyle = '#ede6d6'; api.g.fillText(`👤 Đang điều khiển: ${api.badge}`, 18, y + 19);
+    api.g.font = 'bold 13px "Segoe UI", sans-serif'; api.g.fillStyle = '#ede6d6'; fillRich(api.g, `👤 Đang điều khiển: ${api.badge}`, 16, y + 19, 18);
     if (!api.sonar) return;
     api.g.font = 'bold 11px "Segoe UI", sans-serif'; api.g.fillStyle = '#b9c2d4'; api.g.fillText('Tiếng ồn', 18, y + 37);
     api.g.fillStyle = '#1b1f2b'; api.g.beginPath(); api.g.roundRect(74, y + 28, 140, 8, 2); api.g.fill();
@@ -234,6 +247,19 @@ export function createVision(api) {
     }
   }
   // Một phản diện: chân đặt đáy ô, mắt được ghi lại để vẽ sáng lên sau bóng tối
+  // Bóng kéo theo sau khi quái đang săn: nhớ vài vị trí vừa qua, vẽ mờ dần
+  const wake = new WeakMap();
+  function drawWake(e, img, left, top, w, h, now) {
+    const list = wake.get(e) || [], last = list[list.length - 1];
+    if (!last || now - last[2] > 55) { list.push([left, top, now]); if (list.length > 5) list.shift(); wake.set(e, list); }
+    list.forEach(([x, y, t], i) => {
+      const far = Math.hypot(x - left, y - top);
+      if (now - t > 360 || far < 6 || far > 160) return;
+      api.g.globalAlpha = .07 + i * .05;
+      api.g.drawImage(img, x, y, w, h);
+    });
+    api.g.globalAlpha = 1;
+  }
   function drawMonster(e, px, py, now, ox, oy, ghost) {
     const type = e.look === 'blind' || e.look === 'mirror' ? e.look : 'ke';
     const wind = e.lunge && !e.lunge.dashing, fast = e.hunting || e === api.monster;
@@ -243,7 +269,8 @@ export function createVision(api) {
     const salt = ghost ? 40 : e === api.twin ? 50 : 0;
     const jitter = wind ? api.rnd60(now, salt + 3) * 10 - 5 : api.rnd60(now, salt + 4) < .1 ? api.rnd60(now, salt + 5) * 6 - 3 : 0;
     const w = m.w * 3, h = m.h * 3 * (wind ? .8 : 1), left = px + 24 - w / 2 + jitter, top = py + 46 - h;
-    if (!ghost) smoke(px + 24, py + 44, now, w);
+    if (!ghost) { api.reflect(m.c, left, top, w, h, py + 46, e.x, e.y, now); smoke(px + 24, py + 44, now, w); }
+    if (fast && !ghost && !stunned && !e.frozen) drawWake(e, m.c, left - jitter, top, w, h, now);
     api.g.globalAlpha = ghost ? .4 : stunned ? .25 + api.rnd60(now, salt + 6) * .3 : .9 + api.rnd60(now, salt + 6) * .1;
     api.g.drawImage(m.c, left, top, w, h);
     api.g.globalAlpha = 1;

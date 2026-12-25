@@ -17,7 +17,9 @@
 | `public/assets/anh/` | 16 ảnh chân dung bạn bè (`an`, `dung`, `duyanh`, `hung`, `huy`, `loc`, `long`, `namphuc`, `nguyen`, `nhien`, `phat`, `phu`, `sy`, `tdung`, `triet`, `vyan`) | PNG, 40–245 KB | Bạn bè đã đồng ý. **Không thêm ảnh hay tên thật của thầy cô** |
 | `public/assets/icons/` | `icon-180`, `icon-192`, `icon-512` | PNG vuông | Biểu tượng màn hình chính, chữ 7 đỏ |
 | `readme/` | banner.svg, 5 ảnh chụp game | SVG, JPG | Chỉ cho README, game không tải |
-| (trong code) | Nhân vật, đồ vật, bản đồ | Vẽ điểm ảnh 16 x 16 trong `sprites.js` | Không có file ảnh |
+| (trong code) | Nhân vật, đồ vật, bản đồ | Vẽ bằng cọ ở `src/world/brush.js`: người ở `people.js`, quái ở `monsters.js`, đồ ở `furniture.js`, phòng ở `rooms.js` | Không có file ảnh. Ngoại hình từng người khai báo ở `CAST` trong `sprites.js` |
+| (trong code) | Trang chủ | 480 x 312 phóng gấp đôi, `src/ui/titlescene.js` | Dãy trường là hư cấu, không ghi tên trường thật |
+| (trong code) | Biểu tượng giao diện | Lưới chữ 12 x 12 trong `src/ui/icons.js` | Emoji mới trong chữ thì vẽ thêm hình vào `ART`, chưa vẽ thì hiện emoji của máy |
 
 ## Quy ước
 

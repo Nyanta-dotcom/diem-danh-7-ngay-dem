@@ -160,9 +160,10 @@ Vòng đỏ lan quanh chấm nghĩa là **nó đã thấy bạn**.
 <br>
 
 - **Không thư viện lúc chạy:** HTML, CSS và JavaScript thuần; Vite chỉ dùng để chạy thử và đóng gói.
-- **Hình pixel vẽ bằng code:** nhân vật, đồ vật, bản đồ sinh trong `src/world/sprites.js`; chỉ ảnh chân dung trong hội thoại là file ảnh.
+- **Hình pixel vẽ bằng code:** nhân vật (tám khung bước), quái, đồ vật, bản đồ và cả trang chủ sinh trong `src/world/` và `src/ui/titlescene.js`; chỉ ảnh chân dung trong hội thoại là file ảnh.
 - **Âm thanh tổng hợp bằng Web Audio API:** mưa, nhạc, tiếng gõ, tiếng thở, tiếng hét; không có file âm thanh nào.
-- **Bóng đêm có tầm nhìn:** dò tia để tường chắn sáng, phòng bên kia tường vẫn tối.
+- **Ánh sáng thật từng phòng:** mỗi bóng đèn một vệt sáng bị tường chắn, nướng sẵn nên không tốn máy; đèn chập chờn, mưa sáng lên khi qua đèn, sàn ướt phản chiếu.
+- **Bóng đêm có tầm nhìn:** dò tia để tường chắn sáng, phòng bên kia tường vẫn tối; đèn pin làm bàn ghế đổ bóng.
 - **Quái biết tìm đường** và phản ứng theo tầm nhìn, tiếng động.
 - **Chạy theo thời gian thật:** hiệu ứng giống nhau trên màn 60 Hz và 144 Hz.
 - **Điện thoại:** khung nới theo tỉ lệ từng máy, chừa tai thỏ, cài được lên màn hình chính.
@@ -195,7 +196,12 @@ diem-danh-7-ngay-dem/
 │   │   └── puzzles.js        # Thao tác từng câu đố: ổ khóa, bàn phím, đồng hồ
 │   └── world/
 │       ├── campus.js         # Ghép các khu thành bản đồ trường
-│       └── sprites.js        # Hình pixel vẽ bằng code
+│       ├── sprites.js        # Bảng nhân vật, ghép nền các phòng
+│       ├── brush.js          # Cọ điểm ảnh tự đổ khối
+│       ├── people.js, monsters.js      # Nhân vật và quái
+│       ├── furniture.js, rooms.js      # Đồ vật, chỗ nấp, tường, bàn ghế
+│       ├── detail.js, foliage.js       # Cây, xe, vũng nước, vết bẩn
+│       └── lights.js         # Đèn từng phòng
 ├── public/                   # Chép nguyên lên web
 │   ├── assets/anh/           # Ảnh chân dung trong hội thoại
 │   ├── assets/icons/         # Biểu tượng cài lên màn hình chính

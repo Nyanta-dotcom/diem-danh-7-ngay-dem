@@ -1,5 +1,6 @@
 // Nín thở khi bị lục chỗ trốn: bắt đầu, nhận phím, vẽ. Luật trúng trượt ở src/logic/breath.js
 // Tách từ engine.js. Biến dùng chung với engine đọc qua api (xem phần api trong engine.js).
+import { iconCanvas } from '../ui/icons.js';
 import balance from '../data/balance.json' with { type: 'json' };
 import * as Breath from '../logic/breath.js';
 import { BREATHS } from '../logic/breath.js';
@@ -84,7 +85,9 @@ export function createBreath(api) {
   }
   function drawBreath() {
     const h = api.holding, cx = api.VW / 2, hot = h.flash > .1 ? '#6ada7a' : h.flash < -.1 ? '#c0282d' : '#2f9a5a';
-    api.g.fillStyle = '#000000c8'; api.g.fillRect(0, 0, api.VW, 624);
+    const now = performance.now(), fog = api.g.createRadialGradient(cx, 340, 60, cx, 340, 430);
+    fog.addColorStop(0, 'rgba(16,14,26,.8)'); fog.addColorStop(1, 'rgba(0,0,0,.94)');
+    api.g.fillStyle = fog; api.g.fillRect(0, 0, api.VW, 624);
     api.g.textAlign = 'center'; api.g.font = 'bold 20px "Segoe UI", sans-serif'; api.g.fillStyle = '#ffe3a0';
     api.g.fillText('Nó đang đứng ngay ngoài chỗ trốn. NÍN THỞ!', cx, 92);
     const how = { bar: 'Bấm E / Space khi vạch trắng nằm trong vùng xanh', rings: 'Bấm E / Space khi chấm trắng đi vào cung xanh',
@@ -109,7 +112,11 @@ export function createBreath(api) {
         api.g.beginPath(); api.g.arc(cx, cy, radius(i), 0, Math.PI * 2); api.g.stroke();
       }
       const r = radius(h.hits), arc = h.half * Math.PI * 2;
+      api.g.save(); api.g.shadowColor = hot; api.g.shadowBlur = 16;
       api.g.strokeStyle = hot; api.g.beginPath(); api.g.arc(cx, cy, r, h.mid - arc, h.mid + arc); api.g.stroke();
+      api.g.restore();
+      const beat = 44 * (1 + .16 * Math.max(0, Math.sin(now / 130)));   // tim đập giữa vòng
+      api.g.drawImage(iconCanvas('❤'), cx - beat / 2, cy - beat / 2, beat, beat);
       api.g.fillStyle = '#ffffff';
       api.g.beginPath(); api.g.arc(cx + Math.cos(h.angle) * r, cy + Math.sin(h.angle) * r, 10, 0, Math.PI * 2); api.g.fill();
     } else {

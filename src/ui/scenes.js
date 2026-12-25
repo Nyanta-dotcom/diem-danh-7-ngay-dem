@@ -194,7 +194,7 @@ export function createScenes(api) {
     beam_.addColorStop(0, 'rgba(255,240,190,.55)'); beam_.addColorStop(1, 'rgba(255,240,190,.12)');
     x.fillStyle = beam_; x.beginPath(); x.moveTo(gx, 380); x.lineTo(860, 220); x.lineTo(860, 520); x.closePath(); x.fill();
     who_(x, look, 'left', 720, 500, 190);
-    who_(x, 'thinh', 'right', gx, 520, 260, walk < 1 ? 1 + (now / 160 | 0) % 4 : 0);
+    who_(x, 'thinh', 'right', gx, 520, 260, walk < 1 ? 1 + (now / 80 | 0) % 8 : 0);
     if (t > .5) keys_(x, gx + 90, 330 - 150 * clamp((t - .5) / .25), now / 90);
     if (t > .82) box_(x, 0, 0, 960, 624, `rgba(255,255,255,${1 - clamp((t - .82) / .1)})`);
     if (t > .92) box_(x, 0, 0, 960, 624, '#000');

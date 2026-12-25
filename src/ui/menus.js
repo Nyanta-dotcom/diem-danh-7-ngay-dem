@@ -4,13 +4,15 @@ import { Sprites } from '../world/sprites.js';
 import { Story } from '../story/story.js';
 import { settings } from '../core/settings.js';
 import { SOUNDS, setMood } from '../audio/audio.js';
+import { setText } from './icons.js';
+import { paintLogo } from './titlescene.js';
 
 export function createMenus(api) {
   // ---------- Menu chính, tạm dừng, hướng dẫn, cài đặt ----------
   function mk(tag, cls, text) {
     const e = document.createElement(tag);
     if (cls) e.className = cls;
-    if (text != null) e.textContent = text;
+    if (text != null) setText(e, text);
     return e;
   }
   function page(build, cls = 'page') {
@@ -58,7 +60,7 @@ export function createMenus(api) {
       ['📡', 'Dò trên radar', ['Đỏ: Điểm Danh. Tím: Tiếng gõ.', 'Xanh: Gương. Ô cam: bác Vinh.']],
     ]],
     ['🏁 Kết thúc', [
-      ['4️⃣', 'Bốn kết', ['Có một kết bí mật.', 'Lựa chọn của bạn đổi đoạn kết.']],
+      ['📖', 'Bốn kết', ['Có một kết bí mật.', 'Lựa chọn của bạn đổi đoạn kết.']],
       ['⭐', 'Kết thật', ['Đủ 7 trang sổ, đủ bằng chứng.', 'Đối chất bác Vinh, không mất ai.']],
       ['🏆', 'Xếp hạng', ['Số lần chết, lần lưu, tài liệu, thời gian.', 'Phá đảo mở New Game+, Ác mộng, Chọn đêm.']],
       ['📚', 'Bí mật', ['8 tài liệu rải rác.', 'Đủ 7 manh mối phụ mở phòng bí mật.']],
@@ -277,6 +279,7 @@ export function createMenus(api) {
     api.setMap('classroom', { at: [10, 7], night: true, ents: [
       { id: 'menu-ke', look: 'ke', x: 13, y: 4 }, { id: 'menu-chair', kind: 'chair', x: 7, y: 5 },
     ] });
+    api.titleNights = saved && (saved.chapter > 0 || saved.stage > 0) ? saved.chapter : -1;
     setMood('title');
     return new Promise(resolve => {
       const done = v => { closeScreen(); api.menuMode = false; api.$('hud').style.display = ''; resolve(v); };
@@ -291,15 +294,10 @@ export function createMenus(api) {
       };
       const show = () => page(s => {
         const logo = mk('h1', 'logo', 'BẢY ĐÊM');
-        logo.dataset.text = 'BẢY ĐÊM';
-        for (const [left, delay] of [[38, 0], [128, 1.7], [262, .8], [372, 2.6]]) {
-          const d = mk('span', 'drip');
-          d.style.left = left + 'px'; d.style.animationDelay = delay + 's';
-          logo.append(d);
-        }
+        logo.append(paintLogo('BẢY ĐÊM'));
         const sub = mk('div', 'sub');
-        sub.append(mk('b', '', 'Sông Hàn, 14/11. '), document.createTextNode('Đêm nào cũng mưa. Đêm nào cũng có một người vắng mặt, và Kẻ Điểm Danh chưa gọi xong tên.'));
-        s.append(mk('div', 'kicker', 'TRINH THÁM · KINH DỊ · SINH TỒN'), logo, sub);
+        sub.textContent = 'Ngày 14/11, trời mưa. Có một người vắng mặt, và Kẻ Điểm Danh chưa gọi xong tên.';
+        s.append(mk('div', 'river', 'Sông Hàn'), logo, sub);
         const resume = saved && (saved.chapter > 0 || saved.stage > 0);
         if (resume) {
           const card = mk('div', 'savecard'), bar = mk('div', 'nights');
@@ -336,18 +334,6 @@ export function createMenus(api) {
         if (!api.TOUCH) foot.append(keys);
         if (c.endings && c.endings.length) foot.append(mk('span', '', `Kết thúc ${c.endings.length}/4 · Hạng cao nhất ${c.best}`));
         s.append(nav, foot);
-        // Sổ điểm danh 2010: dòng cuối bị đóng dấu VẮNG
-        const roll = mk('div', 'roll');
-        roll.append(mk('div', 'h', 'SỔ ĐIỂM DANH · 14/11/2010'));
-        for (const [name, mark] of [['Đinh Phùng Duy Huy', 'có'], ['Trương Đình Nhiên', '?'], ['Võ Xuân Phú', 'có'], ['Nguyễn Thành Long', '?'], ['Phạm Trọng Nghĩa', '']]) {
-          const row = mk('div', mark ? '' : 'miss');
-          row.append(mk('span', '', name), mk('span', '', mark || '...'));
-          roll.append(row);
-        }
-        const stamp = mk('span', 'stamp', 'VẮNG');
-        roll.append(stamp);
-        setTimeout(() => { if (stamp.isConnected) { stamp.classList.add('on'); SOUNDS.knock(1); } }, 1300);
-        s.append(roll);
       }, 'page menu');
       show();
     });

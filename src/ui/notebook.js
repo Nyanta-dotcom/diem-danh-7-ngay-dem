@@ -426,6 +426,23 @@ export function createNotebook(api) {
     });
   }
 
+  // Màn sang đêm: tên đêm bên trái, trang sổ điểm danh bên phải, đêm nay bị khoanh đỏ. Đêm chưa tới để trống.
+  const NIGHTS = ['Ghế trống', 'Thư viện', 'Hai cái bóng', 'Người sống sót', 'Sổ nợ', 'Kho cũ', 'Điểm danh'];
+  function nightPage(s, h, p, n, body) {
+    s.className = 'night';
+    const [name, ...rest] = body.split('\n\n'), left = api.mk('div', 'nleft'), sheet = api.mk('div', 'nsheet');
+    p.textContent = '';
+    p.append(api.mk('b', '', name), '\n', api.mk('span', '', rest.join('\n')));
+    left.append(h, p);
+    sheet.append(api.mk('div', 'h', 'SỔ ĐIỂM DANH'));
+    NIGHTS.forEach((label, i) => {
+      const k = i + 1, row = api.mk('div', 'nrow' + (k < n ? ' done' : k === n ? ' now' : ''));
+      row.append(api.mk('span', '', `Đêm ${k}`), api.mk('span', 'nm', k <= n ? label : ''), api.mk('span', 'mk', k < n ? 'có mặt' : k === n ? '?' : ''));
+      if (k === n) row.insertAdjacentHTML('beforeend', '<svg viewBox="0 0 300 40" preserveAspectRatio="none" aria-hidden="true"><path d="M8 27C-6 8 90 1 160 2c80 1 136 8 134 20-3 14-90 17-160 16C60 37-4 34 1 18 5 6 60 1 126 0"/></svg>');
+      sheet.append(row);
+    });
+    s.append(left, sheet);
+  }
   function title(heading, body, buttons = ['Tiếp tục'], opts = {}) {
     return new Promise(resolve => {
       const s = api.$('screen');
@@ -433,13 +450,15 @@ export function createNotebook(api) {
       const h = document.createElement('h1'); h.textContent = heading;
       const p = document.createElement('p'); p.textContent = body; p.style.whiteSpace = 'pre-line';
       s.append(h);
+      const night = /^ĐÊM ([1-7])$/.exec(heading);
+      if (night) { nightPage(s, h, p, +night[1], body); }
       if (opts.cg) {
         const img = document.createElement('img');
         img.className = 'ending-cg'; img.src = opts.cg; img.alt = heading;
         s.append(img);
       }
-      s.append(p);
-      buttons.forEach((label, i) => api.addButton(s, label, () => { s.style.display = 'none'; resolve(i); }));
+      if (!night) s.append(p);
+      buttons.forEach((label, i) => api.addButton(night ? s.querySelector('.nleft') : s, label, () => { s.style.display = 'none'; resolve(i); }));
       s.style.display = 'flex';
       s.querySelector('button').focus();
     });

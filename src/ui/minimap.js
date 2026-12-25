@@ -1,6 +1,7 @@
 // Bản đồ nhỏ góc màn hình và bản đồ trường (M / Tab)
 // Tách từ engine.js. Biến dùng chung với engine đọc qua api (xem phần api trong engine.js).
 import { Campus } from '../world/campus.js';
+import { iconCanvas } from './icons.js';
 
 export function createMinimap(api) {
   // ---------- Bản đồ nhỏ ----------
@@ -8,20 +9,31 @@ export function createMinimap(api) {
     const c = document.createElement('canvas');
     c.width = Math.ceil(api.W() * scale); c.height = Math.ceil(api.H() * scale);
     const x = c.getContext('2d');
-    for (let j = 0; j < api.H(); j++) for (let i = 0; i < api.W(); i++) {
+    if (api.campusMode && api.bg) {   // bản đồ trường: thu nhỏ chính hình nền thật
+      x.imageSmoothingQuality = 'high';
+      x.drawImage(api.bg, 0, 0, c.width, c.height);
+      x.fillStyle = 'rgba(8,10,20,.34)'; x.fillRect(0, 0, c.width, c.height);
+    } else for (let j = 0; j < api.H(); j++) for (let i = 0; i < api.W(); i++) {
       const ch = api.grid[j][i], z = api.campusMode ? Campus.zoneAt(i, j) : null;
       x.fillStyle = ch === '.' ? (z ? Campus.ZONES[z].color : '#7a746a') : ch === '#' ? '#0c0a10' : '#2a2430';
       x.fillRect(Math.floor(i * scale), Math.floor(j * scale), Math.ceil(scale), Math.ceil(scale));
     }
-    for (const e of api.ents) if (e.hide) { x.fillStyle = '#3ce07a'; x.fillRect(e.x * scale, e.y * scale, scale, scale); }
-    for (const e of api.ents) if (e.lock) { x.fillStyle = '#ff3030'; x.fillRect(e.x * scale - 1, e.y * scale - 1, scale + 2, scale + 2); }
+    // Chỗ trốn: hình thoi xanh có viền. Cửa khóa: ổ khóa
+    for (const e of api.ents) if (e.hide) {
+      const cx = (e.x + .5) * scale, cy = (e.y + .5) * scale;
+      for (const [r, c2] of [[6, '#06140c'], [4.2, '#46e88a']]) { x.fillStyle = c2; x.beginPath(); x.moveTo(cx, cy - r); x.lineTo(cx + r, cy); x.lineTo(cx, cy + r); x.lineTo(cx - r, cy); x.fill(); }
+    }
+    for (const e of api.ents) if (e.lock) { x.fillStyle = '#b51e28'; x.beginPath(); x.arc((e.x + .5) * scale, (e.y + .5) * scale, 10, 0, 7); x.fill(); x.drawImage(iconCanvas('🔒'), (e.x + .5) * scale - 8, (e.y + .5) * scale - 8.5, 16, 16); }
     if (api.campusMode) {
-      x.font = `bold ${Math.max(8, Math.round(scale * 2.7))}px "Segoe UI", sans-serif`; x.textAlign = 'center';
+      x.font = `bold ${Math.max(8, Math.round(scale * 1.9))}px "Segoe UI", sans-serif`; x.textAlign = 'center';
       for (const z of Object.values(Campus.ZONES)) {
-        x.fillStyle = '#000000a0';
-        x.fillText(z.short, (z.ox + 10) * scale + 1, (z.oy + 7) * scale + 1);
-        x.fillStyle = '#f2ead8';
-        x.fillText(z.short, (z.ox + 10) * scale, (z.oy + 7) * scale);
+        // Bảng tên phòng, phòng đang đứng viền vàng
+        const cx = (z.ox + 10) * scale, cy = (z.oy + 2.6) * scale, w = x.measureText(z.short).width + 18, h = scale * 2.7;
+        const here = api.player.x >= z.ox && api.player.x < z.ox + 20 && api.player.y >= z.oy && api.player.y < z.oy + 13;
+        x.fillStyle = here ? '#e3ac4b' : '#0a0c14d8'; x.fillRect(Math.round(cx - w / 2), Math.round(cy - h / 2), Math.round(w), Math.round(h));
+        x.fillStyle = here ? '#fff2cc' : '#4a5268'; x.fillRect(Math.round(cx - w / 2), Math.round(cy - h / 2), Math.round(w), 1);
+        if (here) { x.strokeStyle = '#e3ac4b'; x.lineWidth = 2; x.strokeRect(z.ox * scale + 2, z.oy * scale + 2, 20 * scale - 4, 13 * scale - 4); }
+        x.fillStyle = here ? '#1a1206' : '#f2ead8'; x.textBaseline = 'middle'; x.fillText(z.short, cx, cy + 1); x.textBaseline = 'alphabetic';
       }
     }
     return c;
@@ -97,9 +109,10 @@ export function createMinimap(api) {
       const r = Math.max(3, scale) + Math.sin(now / 200);
       x.fillRect(left + (e.x + .5) * scale - r / 2, top + (e.y + .5) * scale - r / 2, r, r);
     }
-    x.fillStyle = '#ffffff';
-    x.strokeStyle = '#2a7aff'; x.lineWidth = 2;
-    x.beginPath(); x.arc(left + (api.player.x + .5) * scale, top + (api.player.y + .5) * scale, Math.max(4, scale * .8), 0, 7); x.fill(); x.stroke();
+    // Người chơi: chấm trắng viền xanh, có vòng lan ra
+    const px = left + (api.player.x + .5) * scale, py = top + (api.player.y + .5) * scale, wave = now % 1400 / 1400;
+    x.strokeStyle = `rgba(90,160,255,${1 - wave})`; x.lineWidth = 2; x.beginPath(); x.arc(px, py, 6 + wave * 14, 0, 7); x.stroke();
+    x.fillStyle = '#ffffff'; x.strokeStyle = '#1f6aff'; x.lineWidth = 3; x.beginPath(); x.arc(px, py, 5.5, 0, 7); x.fill(); x.stroke();
   }
   // Phím Tab: xem bản đồ trường cỡ lớn
   function showSchoolMap() {
@@ -109,12 +122,12 @@ export function createMinimap(api) {
     const scale = Math.min(660 / api.W(), 429 / api.H()), base = buildMini(scale);
     const c = document.createElement('canvas');
     c.width = base.width; c.height = base.height;
-    c.style.cssText = 'width:100%;max-width:660px;display:block;margin:8px auto';
+    c.style.cssText = 'width:100%;max-width:660px;display:block;margin:8px auto;border:1px solid #3a4258;box-shadow:0 0 0 4px #0a0c14,0 0 0 5px #2a3040';
     const x = c.getContext('2d');
-    x.drawImage(base, 0, 0);
-    drawMiniMarks(x, 0, 0, scale, performance.now());
+    const tick = now => { x.drawImage(base, 0, 0); drawMiniMarks(x, 0, 0, scale, now); if (c.isConnected && p.style.display === 'block') requestAnimationFrame(tick); };
     p.appendChild(c);
-    p.appendChild(api.mk('div', 'muted', 'Chấm trắng xanh: bạn · Ô vàng: mục tiêu · Ô đỏ: cửa đang khóa · Ô xanh lá: chỗ trốn'));
+    tick(performance.now());
+    p.appendChild(api.mk('div', 'muted', 'Chấm trắng: bạn · Ô vàng: mục tiêu · Ổ khóa đỏ: cửa đang khóa · Thoi xanh: chỗ trốn'));
     api.addClose(p, api.closePanel);
   }
 

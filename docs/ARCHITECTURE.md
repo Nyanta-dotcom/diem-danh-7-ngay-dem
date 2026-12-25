@@ -23,13 +23,24 @@ src/
     vision.js             vật chắn ánh sáng, đường nhìn
     foes.js               nhịp bước, máu mất, người đi tuần nhìn thấy
   systems/                từng hệ của lối chơi
-    breath.js  foes.js  vision.js  companion.js  props.js (thùng, cầu dao, phòng bí mật, màn rượt đuổi)
+    atmosphere.js (nhân lớp sáng lên cảnh, mưa, sương, phản chiếu, viền đỏ khi bị săn)
+    breath.js  foes.js  vision.js (bóng đêm, đèn pin)  companion.js  props.js (thùng, cầu dao, phòng bí mật, màn rượt đuổi)
   ui/
     menus.js  scenes.js (cuộc gọi, cảnh chết)  notebook.js (sổ tay, túi, câu đố)  minimap.js  hotbar.js  touch.js
+    icons.js              biểu tượng pixel; setText() đổi emoji trong chữ thành hình
+    titlescene.js         cảnh động và logo ở trang chủ; số cửa sổ sáng = số đêm đã qua
   audio/audio.js          tiếng và nhạc
   data/balance.json       mọi số cân bằng
   story/  story.js puzzles.js
-  world/  sprites.js campus.js
+  world/
+    sprites.js campus.js  hình nhân vật, đồ vật, bản đồ
+    brush.js              cọ điểm ảnh: khối tròn, chi, mảng tự tính sáng về 6 nấc màu
+    people.js             nhân vật 60 x 60, tám khung bước, món đồ riêng của từng người
+    monsters.js           ba loại quái, ba mức khó
+    furniture.js          đồ rời, đồ nhặt được, chỗ nấp
+    rooms.js              tường, bảng đen, bàn ghế, kệ, giường... nướng vào nền
+    detail.js foliage.js  cây, xe, vũng nước, vết bẩn, bóng chân tường
+    lights.js             đèn từng phòng, nướng sẵn thành bản đồ sáng
 ```
 
 ### Cách các module nối với engine

@@ -17,12 +17,15 @@ import { createScenes } from '../ui/scenes.js';
 import { createBreath } from '../systems/breath.js';
 import { createTouch } from '../ui/touch.js';
 import { createVision } from '../systems/vision.js';
+import { createAtmosphere } from '../systems/atmosphere.js';
 import { createFoes } from '../systems/foes.js';
 import { createHotbar } from '../ui/hotbar.js';
 import { createCompanion } from '../systems/companion.js';
 import { createProps } from '../systems/props.js';
 import { createNotebook } from '../ui/notebook.js';
 import { createMinimap } from '../ui/minimap.js';
+import { createTitleScene } from '../ui/titlescene.js';
+import { setText, iconCanvas, measureRich, fillRich } from '../ui/icons.js';
 
 (() => {
   const T = 48;
@@ -43,6 +46,7 @@ import { createMinimap } from '../ui/minimap.js';
     get loadNights() { return loadNights; },
     get menuMode() { return menuMode; },
     set menuMode(v) { menuMode = v; },
+    set titleNights(v) { titleNights = v; },
     get saveSettings() { return saveSettings; },
     get setBeep() { return setBeep; },
     get setMap() { return setMap; },
@@ -244,6 +248,11 @@ import { createMinimap } from '../ui/minimap.js';
     set miniBase(v) { miniBase = v; },
     set monster(v) { monster = v; },
     get night() { return night; },
+    get multiplyLight() { return multiplyLight; },
+    get outdoors() { return outdoors; },
+    get eyeX() { return eyeX; },
+    get eyeY() { return eyeY; },
+    get reflect() { return reflect; },
     set night(v) { night = v; },
     get nightOf() { return nightOf; },
     set pathLength(v) { pathLength = v; },
@@ -396,7 +405,7 @@ import { createMinimap } from '../ui/minimap.js';
       const el = document.createElement(onClick ? 'button' : 'span');
       el.className = 'chip'; el.title = title;
       for (const part of parts) {
-        if (typeof part === 'string') { const t = document.createElement('span'); t.textContent = part; el.appendChild(t); }
+        if (typeof part === 'string') { const t = document.createElement('span'); setText(t, part); el.appendChild(t); }
         else el.appendChild(part);
       }
       if (onClick) el.onclick = () => { el.blur(); onClick(); };
@@ -418,7 +427,7 @@ import { createMinimap } from '../ui/minimap.js';
     chip('Bản đồ trường', ['🗺', key('M')], free(showSchoolMap));
     chip('Bật / tắt âm thanh', [settings.sound ? '🔊' : '🔇', key('V')], toggleMute);
   }
-  const objective = text => { $('objective').textContent = text || ''; };
+  const objective = text => { setText($('objective'), text || ''); };
 
   // Ảnh thật lấy từ file dàn nhân vật (thư mục anh/), hiện bên phải hộp thoại.
   // [file ảnh, cỡ ảnh, vị trí] — ảnh chụp chung thì phóng to rồi chỉ lấy một bên.
@@ -452,7 +461,7 @@ import { createMinimap } from '../ui/minimap.js';
     face.style.display = showFace ? 'block' : 'none';
     if (showFace) {
       fg.fillStyle = '#0d1017'; fg.fillRect(0, 0, 96, 84);
-      fg.drawImage(Sprites.person(look, 'down'), 0, 0, 48, 42, 0, 0, 96, 84);
+      fg.drawImage(Sprites.person(look, 'down'), 8, 0, 32, 28, 0, 0, 96, 84);
     }
     $('who').textContent = who || '';
     $('who').style.display = who ? 'inline-block' : 'none';
@@ -463,13 +472,13 @@ import { createMinimap } from '../ui/minimap.js';
       const opened = performance.now();
       let shown = settings.text ? 0 : text.length - 1;
       const typing = setInterval(() => {
-        el.textContent = text.slice(0, ++shown);
+        setText(el, text.slice(0, ++shown));
         if (shown % 4 === 1) SOUNDS.blip();
         if (shown >= text.length) clearInterval(typing);
       }, Math.max(1, settings.text));
       advance = () => {
         if (performance.now() - opened < 150) return;
-        if (shown < text.length) { shown = text.length; clearInterval(typing); el.textContent = text; return; }
+        if (shown < text.length) { shown = text.length; clearInterval(typing); setText(el, text); return; }
         advance = null; $('box').style.display = 'none'; resolve();
       };
     });
@@ -491,7 +500,7 @@ import { createMinimap } from '../ui/minimap.js';
     const h = document.createElement('div');
     h.style.whiteSpace = 'pre-line';
     h.style.paddingRight = '42px';
-    h.textContent = title.replace(/^\[\w+\]\s*/, '');   // [mã] ở đầu chỉ để cốt truyện nhận ra câu hỏi
+    setText(h, title.replace(/^\[\w+\]\s*/, ''));   // [mã] ở đầu chỉ để cốt truyện nhận ra câu hỏi
     p.appendChild(h);
     p.style.display = 'block';
     SOUNDS.open();
@@ -510,7 +519,7 @@ import { createMinimap } from '../ui/minimap.js';
   }
   function addButton(parent, label, onClick) {
     const b = document.createElement('button');
-    b.textContent = label; b.onclick = onClick; b.type = 'button';
+    setText(b, label); b.onclick = onClick; b.type = 'button';
     parent.appendChild(b);
     return b;
   }
@@ -832,6 +841,7 @@ import { createMinimap } from '../ui/minimap.js';
     if (campusMode) { campusExtras(); ents.push(...Campus.ambient(ents, huntZones.map(h => h.zone), [player.x, player.y])); }
     Campus.placeItems(ents, campusMode ? Campus.grid(Story.MAPS) : grid, [player.x, player.y]);
     if (stay) stepAside(campusMode ? Campus.grid(Story.MAPS) : grid);
+    Sprites.warm([hero, ...new Set(ents.filter(e => !e.kind).map(e => e.look || e.id))]);
     if (campusMode || opts.guard) ents.push(...Campus.hides(ents, campusMode ? Campus.grid(Story.MAPS) : grid, [player.x, player.y], opts.guard && opts.guard.path));
     for (const h of huntZones) scatterCans(campusMode ? Campus.grid(Story.MAPS) : grid, h.zone, 2);
     if (campusMode) for (const h of huntZones) scatterBars(Campus.grid(Story.MAPS), h.zone);
@@ -872,6 +882,7 @@ import { createMinimap } from '../ui/minimap.js';
     ents.push(...Campus.ambient(ents, huntZones.map(h => h.zone), [player.x, player.y]));
     Campus.placeItems(ents, Campus.grid(Story.MAPS), [player.x, player.y]);
     if (stay) stepAside(Campus.grid(Story.MAPS));
+    Sprites.warm([hero, ...new Set(ents.filter(e => !e.kind).map(e => e.look || e.id))]);
     ents.push(...Campus.hides(ents, Campus.grid(Story.MAPS), [player.x, player.y]));
     for (const h of huntZones) { scatterCans(Campus.grid(Story.MAPS), h.zone, 2); scatterBars(Campus.grid(Story.MAPS), h.zone); }
     startScene();
@@ -1345,26 +1356,25 @@ import { createMinimap } from '../ui/minimap.js';
 
   // ---------- Vẽ (hình pixel trong sprites.js) ----------
   g.imageSmoothingEnabled = false;
-  let bg = null, mapName = 'room', flash = 0;
+  let bg = null, mapName = 'room', flash = 0, eyeX = 0, eyeY = 0;
   const dirName = ([dx, dy]) => dx > 0 ? 'right' : dx < 0 ? 'left' : dy < 0 ? 'up' : 'down';
   const toward = (e, t) => dirName(Math.abs(t.x - e.x) >= Math.abs(t.y - e.y) ? [Math.sign(t.x - e.x), 0] : [0, Math.sign(t.y - e.y)]);
   const dist = e => Math.abs(e.x - player.x) + Math.abs(e.y - player.y);
 
   // Lớp nhiễu hạt kiểu băng VHS
   const grain = document.createElement('canvas');
-  grain.width = 160; grain.height = 104;
+  grain.width = 400; grain.height = 260;
   {
-    const gg = grain.getContext('2d'), img = gg.createImageData(160, 104);
+    const gg = grain.getContext('2d'), img = gg.createImageData(400, 260);
     for (let i = 0; i < img.data.length; i += 4) {
       img.data[i] = img.data[i + 1] = img.data[i + 2] = Math.random() * 255;
-      img.data[i + 3] = Math.random() < .3 ? 9 : 0;
+      img.data[i + 3] = Math.random() < .4 ? 6 : 0;
     }
     gg.putImageData(img, 0, 0);
   }
-  const drops = Array.from({ length: 90 }, () => ({ x: Math.random() * 1100, y: Math.random() * 624, v: 9 + Math.random() * 6 }));
   const makeVignette = () => {
     const v = g.createRadialGradient(VW / 2, 312, 230, VW / 2, 312, 620 * VW / 960);
-    v.addColorStop(0, '#00000000'); v.addColorStop(1, '#000000b0');
+    v.addColorStop(0, '#02040a00'); v.addColorStop(1, '#02040aa8');
     return v;
   };
   let vignette = makeVignette();
@@ -1407,8 +1417,8 @@ import { createMinimap } from '../ui/minimap.js';
   function poseOf(e, a, now) {
     const me = e === player;
     if (a.moving) {
-      const rate = me || e === comp ? 1.6 : 2.4;   // số khung trên mỗi ô
-      return { step: Math.floor(a.dist * rate) % 4 + 1, run: me && player.running };
+      const rate = me && player.running ? 4.2 : 5.2;   // số khung trên mỗi ô, tám khung một chu kỳ
+      return { step: Math.floor(a.dist * rate) % 8 + 1, run: me && player.running };
     }
     const tired = me && exhausted, seed = Math.abs(e.x * 7 + e.y * 13) % 20;
     return { step: 0, tired, breath: Math.floor((now + seed * 137) / (tired ? 230 : 900)) % 2 === 1, blink: (now + seed * 311) % 3200 < 130 };
@@ -1460,7 +1470,6 @@ import { createMinimap } from '../ui/minimap.js';
     gloom.width = Math.ceil(VW / 3);
     gl.setTransform(1 / 3, 0, 0, 1 / 3, 0, 0);
     vignette = makeVignette();
-    for (const d of drops) d.x = Math.random() * (VW + 140);
   }
   // ---------- Tầm nhìn: tường, tủ, kệ và hàng cây chắn ánh sáng ----------
   const opaque = (x, y) => Vision.opaque(grid, x, y);
@@ -1496,7 +1505,10 @@ import { createMinimap } from '../ui/minimap.js';
     });
     g.restore();
   }
+  const titleScene = createTitleScene();
+  let titleNights = -1;   // số đêm đã qua, để thắp đèn cửa sổ ở trang chủ
   function draw(now) {
+    if (menuMode) { titleScene.draw(g, VW, now, titleNights); lastDraw = now; return; }
     if (!bg) bg = Sprites.map(mapName, grid, night);
     if (animGrid !== grid) { resetMotion(); animGrid = grid; }
     const dt = Math.min(.05, (now - (lastDraw || now)) / 1000);
@@ -1574,14 +1586,13 @@ import { createMinimap } from '../ui/minimap.js';
         }
         continue;
       }
-      g.fillStyle = '#00000055';
-      g.beginPath(); g.ellipse(px + 24, py + 44, 14, 4, 0, 0, 7); g.fill();
       const dir = me ? dirName(player.dir) : e.dir ? dirName(e.dir) : a.moving && a.dir ? dirName(a.dir) : dist(e) <= 2 ? toward(e, player) : 'down';
       const pose = poseOf(e, a, now);
-      g.drawImage(Sprites.actor(me ? hero : e.look || e.id, dir, pose), px - 6, py - 9, 60, 60);
-      g.globalAlpha = 1;
-      const trait = !me && dir === 'down' && TRAITS[e.look || e.id];
-      if (trait) trait(traitPen(px, py - 3), now);
+      const body = Sprites.actor(me ? hero : e.look || e.id, dir, pose);
+      reflect(body, px - 6, py - 9, 60, 60, py + 46, Math.round(a.x), Math.round(a.y), now);
+      g.fillStyle = 'rgba(3,4,12,.42)';
+      g.beginPath(); g.ellipse(px + 24, py + 44, 15, 5, 0, 0, 7); g.fill();
+      g.drawImage(body, px - 6, py - 9, 60, 60);
       if (pose.tired) {   // thở dốc
         const k = (now % 620) / 620;
         g.fillStyle = `rgba(210,225,255,${.8 * (1 - k)})`;
@@ -1602,32 +1613,15 @@ import { createMinimap } from '../ui/minimap.js';
     }
     g.restore();
 
-    if (campusMode ? !!Campus.ZONES[curZone]?.outdoor : mapName === 'yard') {
-      g.strokeStyle = night ? '#9ab8f048' : '#b8ccf055'; g.lineWidth = 1.4;
-      g.beginPath();
-      for (const d of drops) {
-        d.y += d.v * pace; d.x -= d.v * .28 * pace;
-        if (d.y > 640) { d.y = -20; d.x = Math.random() * (VW + 140); }
-        g.moveTo(d.x, d.y); g.lineTo(d.x + 4, d.y - 14);
-      }
-      g.stroke();
-      // Gợn nước mưa li ti trên sân ướt
-      for (let i = 0; i < 12; i++) {
-        const phase = ((now * .0016 + i * .37) % 1);
-        const rx = ((i * 193 + 71) % Math.max(200, VW - 40)) + 20;
-        const ry = ((i * 131 + 53) % 560) + 32;
-        g.strokeStyle = `rgba(175,205,245,${(.28 * (1 - phase)).toFixed(2)})`;
-        g.lineWidth = 1;
-        g.beginPath(); g.ellipse(rx, ry, 2 + phase * 10, 1 + phase * 4, 0, 0, 7); g.stroke();
-      }
-    }
+    drawRain(now, ox, oy, pace);
     const psx = snap(mine.x) + T / 2 - ox, psy = snap(mine.y) + T / 2 - oy;   // vị trí nhân vật trên màn hình
+    eyeX = psx; eyeY = psy;
     if (sonar && !menuMode && !cheat.bright && !shot) drawSonar(now, psx, psy, ox, oy);   // đang quay cận thì cho thấy
     else if (night && !cheat.bright) {
       drawNight(now, psx, psy);
       if (flash <= 0 && !busy() && Math.random() < pace / 1500) { flash = 1; SOUNDS.thunder(); }
     } else {
-      if (!night && !menuMode) { g.fillStyle = 'rgba(14,24,42,.13)'; g.fillRect(0, 0, VW, 624); }
+      if (!night) layLight(now, ox, oy);
       g.fillStyle = vignette; g.fillRect(0, 0, VW, 624);
     }
     if (cursed) { g.fillStyle = 'rgba(130,8,24,.17)'; g.fillRect(0, 0, VW, 624); }
@@ -1647,13 +1641,10 @@ import { createMinimap } from '../ui/minimap.js';
       g.restore();
       beam -= .04 * pace;
     }
-    if (stalker && stalker.hunting) {
-      g.strokeStyle = `rgba(200,0,0,${.35 + .25 * Math.sin(now / 110)})`;
-      g.lineWidth = 18; g.strokeRect(0, 0, VW, 624);
-    }
+    if (stalker && stalker.hunting) drawThreat(now, Math.max(0, Math.min(1, 1.15 - dist(stalker) / 9)));
     if (redFlash > 0) { g.fillStyle = `rgba(160,0,0,${redFlash * .55})`; g.fillRect(0, 0, VW, 624); redFlash -= .025 * pace; }
-    if (flash > 0) { g.fillStyle = `rgba(200,210,255,${flash * .45})`; g.fillRect(0, 0, VW, 624); flash -= .05 * pace; }
-    if (settings.grain) g.drawImage(grain, -rnd60(now, 7) * 160, -rnd60(now, 8) * 104, VW + 160, 728);
+    if (flash > 0) { g.fillStyle = `rgba(200,215,255,${flash * .16})`; g.fillRect(0, 0, VW, 624); flash -= .05 * pace; }   // chớp soi cảnh vật ở lớp sáng, đây chỉ là lóa mắt
+    if (settings.grain) for (let x = -Math.floor(rnd60(now, 7) * 160); x < VW; x += 800) g.drawImage(grain, x, -Math.floor(rnd60(now, 8) * 100) - 50, 800, 780);
 
     // Đèn pin của bác Vinh
     g.save();
@@ -1728,9 +1719,9 @@ import { createMinimap } from '../ui/minimap.js';
       const wait = Math.ceil((skillAt - now) / 1000);
       const label = `👥 ${comp.name}${comp.shield ? ' 💊' : ''}  ·  ${TOUCH ? '' : 'T '}${SKILLS[comp.look][0]}${wait > 0 ? ` (${wait}s)` : ''}${TOUCH ? '' : '  ·  G đưa thuốc'}`;
       g.font = 'bold 13px "Segoe UI", sans-serif'; g.textAlign = 'left';
-      const w = g.measureText(label).width + 20;
+      const w = measureRich(g, label, 18) + 20;
       g.fillStyle = '#120d17e0'; g.beginPath(); g.roundRect(8 + SAFE.l, 590 - SAFE.b, w, 26, 13); g.fill();
-      g.fillStyle = '#ffe3a0'; g.fillText(label, 18 + SAFE.l, 608 - SAFE.b);
+      g.fillStyle = '#ffe3a0'; fillRich(g, label, 18 + SAFE.l, 608 - SAFE.b, 18);
     }
     if (now < blackUntil) { g.fillStyle = '#000000f5'; g.fillRect(0, 0, VW, 624); }
     drawEmotes(now, ox, oy);
@@ -1741,11 +1732,11 @@ import { createMinimap } from '../ui/minimap.js';
     }
     if (now < toastUntil) {
       g.textAlign = 'center'; g.font = 'bold 16px "Segoe UI", sans-serif';
-      const w = g.measureText(toastText).width + 30;
+      const w = measureRich(g, toastText, 22) + 30;
       g.fillStyle = '#120d17ee'; g.strokeStyle = '#6a4a2a'; g.lineWidth = 1.5;
       const ty = advance ? 420 : 520;   // đang có hộp thoại thì đưa thông báo lên trên
       g.beginPath(); g.roundRect(VW / 2 - w / 2, ty, w, 32, 16); g.fill(); g.stroke();
-      g.fillStyle = '#ffe3a0'; g.fillText(toastText, VW / 2, ty + 21);
+      g.fillStyle = '#ffe3a0'; fillRich(g, toastText, VW / 2, ty + 21, 22);
     }
     if (!menuMode && hero === 'huy' && !cutscene && !holding) drawRadar(now);
     if (badge && !menuMode && !cutscene) { g.save(); g.translate(SAFE.l, -SAFE.b); drawBadge(); g.restore(); }
@@ -1799,76 +1790,12 @@ import { createMinimap } from '../ui/minimap.js';
     g.restore();
   }
 
-  // Mỗi người một món đồ riêng, thấy cả ban ngày lẫn lúc đang nấp: nhìn là nhận ra ai.
-  // r(x, y, rộng, cao, màu) tính theo điểm ảnh của hình 16 x 16.
-  const TRAITS = {
-    laocong: r => { r(7, -1, 2, 1, '#c8b070'); r(5, 0, 6, 1, '#f0e0a8'); r(3, 1, 10, 1, '#f0e0a8'); r(1, 2, 14, 1, '#b89a60'); },   // nón lá
-    yta: r => { r(7, 0, 2, 3, '#d0232c'); r(6, 1, 4, 1, '#d0232c'); },                                  // mũ y tá chữ thập đỏ
-    baove: r => { r(13, 8, 2, 5, '#1a1a1a'); r(13, 7, 2, 1, '#fff6a0'); },                              // đèn pin cầm tay
-    sv1: r => { r(4, 0, 8, 1, '#ffffff'); r(3, 1, 1, 5, '#ffffff'); r(12, 1, 1, 5, '#ffffff'); r(2, 4, 2, 3, '#e8a030'); r(12, 4, 2, 3, '#e8a030'); },   // tai nghe
-    thuthu: r => { r(10, 10, 6, 4, '#2b5a8a'); r(11, 11, 4, 1, '#f4f4f4'); r(11, 13, 3, 1, '#f4f4f4'); },   // ôm cuốn sách
-    dung: r => { r(4, 1, 8, 2, '#f4f4f4'); r(10, 1, 2, 2, '#c0282d'); },                               // đầu băng trắng
-    duyanh: r => { r(14, 1, 1, 11, '#8a6a3a'); r(13, 12, 3, 3, '#e8c040'); },                          // cây chổi trực nhật
-    vy: r => { r(10, 2, 3, 3, '#ff8ac0'); r(11, 3, 1, 1, '#fff2a0'); },                                // hoa cài mũ trùm
-    an: r => { r(0, 9, 5, 4, '#f0ead8'); r(1, 10, 3, 1, '#777777'); r(1, 11, 2, 1, '#777777'); },       // cuốn vở
-    thay: r => { r(7, 9, 2, 5, '#8a1828'); r(13, 9, 1, 4, '#ffffff'); },                                // cà vạt và viên phấn
-    hung: (r, now) => { r(11, 8, 5, 7, '#111111'); r(12, 9, 3, 4, '#2a4a6a'); if (now % 900 < 500) r(14, 9, 1, 1, '#ff2a2a'); },   // điện thoại đang quay
-    phat: r => { r(0, 9, 6, 4, '#5ab860'); r(1, 10, 4, 2, '#8ae090'); r(2, 10, 2, 2, '#2a6a34'); },      // xấp tiền
-    sy: r => { r(12, 8, 3, 3, '#e8c040'); r(13, 9, 1, 1, '#3a2a10'); r(13, 11, 1, 4, '#e8c040'); r(14, 13, 1, 1, '#e8c040'); },   // chùm chìa
-    loc: r => { r(0, 12, 4, 3, '#a8a098'); r(4, 13, 3, 3, '#8a847a'); r(1, 10, 3, 2, '#8a847a'); },       // mấy hòn đá
-    long: r => { r(12, 8, 3, 3, '#e8c040'); r(13, 11, 1, 3, '#e8c040'); r(11, 13, 5, 3, '#c0282d'); },   // móc chìa "HẦM C"
-    triet: r => { r(3, 5, 1, 6, '#ffffff'); r(2, 4, 2, 2, '#ffffff'); },                                // dây tai nghe
-    tdung: r => { r(10, 10, 6, 4, '#d8d8e8'); r(10, 11, 6, 1, '#2a4a8a'); },                             // thẻ ngân hàng
-    nam: (r, now) => { r(5, 4, 3, 1, '#ffffff'); r(8, 4, 3, 1, '#ffffff'); if (now % 1400 < 200) r(10, 3, 1, 3, '#ffffff'); },   // kính gọng bạc lóe sáng
-    phu: r => { r(2, 11, 3, 1, '#f0d040'); r(11, 11, 3, 1, '#f0d040'); },                                // vòng tay vàng
-  };
-  const traitPen = (left, top) => (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(left + x * 3, top + y * 3, w * 3, h * 3); };
-  // Người đang nấp: đồ che phía trước, đầu và món đồ riêng vẫn lộ ra
+  // Người đang nấp: lớp sau, nửa người thò ra nhấp nhô theo hơi thở, rồi lớp che phía trước
   function drawHiding(e, px, py, now) {
-    const look = e.look || e.id, bob = (now + e.x * 977) % 2800 < 1400 ? 0 : 1;
-    const r = traitPen(px, py);
-    // Phần đầu (và vai) của đúng người đó; sx, sw: chỉ lộ một dải dọc qua khe
-    const peek = (dy, rows = 11, sx = 0, sw = 16) => {
-      g.drawImage(Sprites.person(look, 'down'), sx * 3, 0, sw * 3, rows * 3, px + sx * 3, py + dy * 3, sw * 3, rows * 3);
-      return dy;
-    };
-    let head = 0;
-    if (e.nook === 'bed') {
-      r(0, 4, 16, 12, '#8f9aa2'); r(1, 5, 14, 10, '#f7f9fb');
-      head = peek(bob);
-      r(0, 8, 16, 8, '#6fb6c8'); r(0, 8, 16, 2, '#e8f4f6'); r(2, 11, 12, 1, '#5a9cae'); r(7, 10, 1, 6, '#5a9cae');
-    } else if (e.nook === 'shelf') {
-      r(0, 0, 16, 16, '#3e2414'); r(1, 1, 14, 14, '#0e0704');
-      head = peek(1 + bob);
-      [['#8a2b2b', 1, 4], ['#2b5a8a', 3, 3], ['#a8843a', 11, 4], ['#2b6a3a', 13, 3]].forEach(([c, x, h]) => r(x, 15 - h, 2, h, c));
-      r(5, 13, 6, 2, '#c8c0a8'); r(0, 15, 16, 1, '#5a3620');
-    } else if (e.nook === 'bin') {
-      head = peek(1 + bob);
-      r(2, 9, 12, 7, '#4a6a4a'); r(1, 8, 14, 2, '#6a8a6a'); r(4, 11, 1, 4, '#35503a'); r(11, 11, 1, 4, '#35503a'); r(14, 6, 2, 9, '#6a8a6a');
-    } else if (e.nook === 'bush') {
-      head = peek(1 + bob);
-      r(1, 10, 14, 6, '#1e4a1c'); r(0, 11, 4, 5, '#265a22'); r(4, 9, 3, 3, '#2f6a2a'); r(10, 8, 5, 5, '#265a22'); r(6, 12, 5, 3, '#2f6a2a'); r(12, 13, 4, 3, '#3a7a32');
-    } else if (e.nook === 'box') {
-      head = peek(1 + bob);
-      r(1, 9, 14, 7, '#a87c48'); r(1, 9, 14, 1, '#c89c62'); r(0, 7, 3, 2, '#c89c62'); r(13, 7, 3, 2, '#c89c62'); r(7, 10, 2, 6, '#6a4a28');
-    } else if (e.nook === 'bike') {
-      head = peek(bob);
-      r(0, 11, 5, 5, '#141414'); r(11, 11, 5, 5, '#141414'); r(1, 12, 3, 3, '#6a6a6a'); r(12, 12, 3, 3, '#6a6a6a');
-      r(2, 9, 12, 3, '#2a4a8a'); r(5, 8, 6, 1, '#1e1e1e'); r(12, 5, 1, 5, '#9a9a9a');
-    } else if (e.nook === 'desk') {
-      r(1, 5, 14, 11, '#120a06');
-      head = peek(5 + bob, 10);
-      r(0, 2, 16, 3, '#8a5f38'); r(0, 2, 16, 1, '#a8784a'); r(0, 5, 2, 11, '#5a3c22'); r(14, 5, 2, 11, '#5a3c22');
-    } else if (e.nook === 'curtain') {
-      r(0, 0, 16, 16, '#5a2438'); for (const x of [1, 4, 12, 14]) r(x, 0, 1, 16, '#7a3450'); r(5, 1, 7, 15, '#0c0406');
-      head = peek(2 + bob, 12, 5, 7);
-      r(0, 0, 5, 16, '#6a2c44'); r(12, 0, 4, 16, '#6a2c44'); r(2, 0, 1, 16, '#8a3c5a');
-    } else {   // tủ hé cửa
-      r(1, 0, 14, 16, '#4c5a66'); r(5, 1, 8, 14, '#08060a');
-      head = peek(2 + bob, 12, 5, 8);
-      r(1, 1, 4, 14, '#6f7f8c'); r(4, 7, 1, 2, '#c8a24a'); r(13, 1, 2, 14, '#5f6f7c');
-    }
-    if (TRAITS[look]) TRAITS[look](traitPen(px, py + head * 3), now);
+    const n = Sprites.nook(e.nook), bob = (now + e.x * 977) % 2800 < 1400 ? 0 : 1, [sx, sw] = n.slit;
+    if (n.back) g.drawImage(n.back, px, py);
+    g.drawImage(Sprites.person(e.look || e.id, 'down'), sx, 0, sw, n.rows, px + sx, py + n.low + bob, sw, n.rows);
+    if (n.front) g.drawImage(n.front, px, py);
   }
 
   // Ngôi sao bốn cánh chớp tắt trên đồ có manh mối
@@ -1888,7 +1815,7 @@ import { createMinimap } from '../ui/minimap.js';
     g.textAlign = 'left';
     const row = (i, icon, v, from, to, text) => {
       const ry = y + 8 + i * 18;
-      g.font = '12px "Segoe UI", sans-serif'; g.fillStyle = '#ede6d6'; g.fillText(icon, 16, ry + 11);
+      g.imageSmoothingEnabled = true; g.drawImage(iconCanvas(icon), 14, ry - 2, 18, 18); g.imageSmoothingEnabled = false;
       g.fillStyle = '#1b1f2b'; g.beginPath(); g.roundRect(36, ry + 2, 126, 9, 2); g.fill();
       const w = 126 * Math.max(0, Math.min(100, v)) / 100;
       if (w > 2) {
@@ -1990,6 +1917,7 @@ import { createMinimap } from '../ui/minimap.js';
   const { canHide, farTile, huntHere, hurt, passBy, setHunting, stalkerStep, twinStep } = createFoes(api);
   const { fitTouch, setupTouch, updateTouch } = createTouch(api);
   const { canSee, drawBadge, drawCurse, drawGuardBody, drawMonster, drawNight, drawSonar, sightPath } = createVision(api);
+  const { drawRain, drawThreat, layLight, multiplyLight, outdoors, reflect } = createAtmosphere(api);
   const { BAG, choose, code, hubTabs, invList, order, pcMenu, present, react, readFile, rhythm, showInventory, showNotebook, tickTension, title, unreadCount, watchPuzzle } = createNotebook(api);
   const { SKILLS, backOff, giveMed, loseCompanion, rescue, setCompanion, skill, waitFor } = createCompanion(api);
   const { calmDown, chase, checkPlates, leaveSecret, lightZone, monsterStep, openSecret, pathStep, resetCrates, updateEnt, walkable } = createProps(api);
